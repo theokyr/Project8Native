@@ -1,0 +1,30 @@
+# Upstream rexglue SDK generation only: appended to the rendered manifest by recomp/build/CMakeLists.txt (the fork
+# build never reads this file). The fork's codegen emitted runtime-dispatched REX_MM_* accesses at these four
+# instructions; upstream's MMIO analysis (codegen.mmio.json) emits plain loads/stores. A before-instruction probe
+# (compat/rexglue-upstream/mmio_site_probe.cpp, setting upstream_mmio_site_check) logs each site's first effective
+# address and flags any address in the fork's MMIO window 0x7F000000..0x7FFFFFFF.
+# Docs: docs/plans/2026-11-16-rexglue-upstream-merge.md section 7.6, "MMIO review".
+
+[[entrypoint.midasm_hook]]
+address = 0x823B4F0C  # sub_823B4E38 (graphics interrupt handler): stw r10,4(r11), r11 = *(device+10772)
+name = "ThpsP8UpstreamMmioSite823B4F0C"
+registers = ["r11"]
+after_instruction = false
+
+[[entrypoint.midasm_hook]]
+address = 0x823B552C  # sub_823B5388: lwz r11,28(r11), r11 = *(r3+0)
+name = "ThpsP8UpstreamMmioSite823B552C"
+registers = ["r11"]
+after_instruction = false
+
+[[entrypoint.midasm_hook]]
+address = 0x823BB5D4  # sub_823BB560: stw r9,4(r10), r10 = GPU register 0x7FC86530
+name = "ThpsP8UpstreamMmioSite823BB5D4"
+registers = ["r10"]
+after_instruction = false
+
+[[entrypoint.midasm_hook]]
+address = 0x82411D7C  # sub_82411D38: lhz r6,0(r11), r11 = byte-reversed pointer (lwbrx)
+name = "ThpsP8UpstreamMmioSite82411D7C"
+registers = ["r11"]
+after_instruction = false

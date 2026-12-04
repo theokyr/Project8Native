@@ -1,0 +1,29 @@
+<partial>
+	<!-- The support report preview (plan M6), a pushed screen. Not a document:
+	     LauncherApp reads this file and mounts everything between the <partial>
+	     tags into #shell_support of shell.rml. The preview box shows the exact
+	     retained bytes; saving writes those same bytes and nothing is ever sent
+	     anywhere. Ids are stable; every string comes from the catalog. Colours
+	     come only from the token classes. -->
+	<div class="support-head">
+		<span id="sup_title" class="t-heading fg-text-1"></span>
+		<span id="sup_percent" class="t-caption fg-text-2"></span>
+	</div>
+	<p id="sup_privacy" class="t-body fg-text-1"></p>
+	<div class="support-cols">
+		<div class="support-col bg-1 bd-line">
+			<span id="sup_inc_label" class="t-label fg-accent"></span>
+			<span id="sup_inc_body" class="t-caption fg-text-1"></span>
+		</div>
+		<div class="support-col bg-1 bd-line">
+			<span id="sup_exc_label" class="t-label fg-warn"></span>
+			<span id="sup_exc_body" class="t-caption fg-text-1"></span>
+		</div>
+	</div>
+	<div id="sup_preview" class="scroller textbox preview bg-0 bd-line t-mono fg-text-1" data-role="scroller"></div>
+	<div class="support-actions">
+		<button id="sup_save" class="btn primary t-label" data-role="button"></button>
+		<button id="sup_open" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+		<span id="sup_note" class="t-caption fg-text-2"></span>
+	</div>
+</partial>

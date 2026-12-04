@@ -1,0 +1,13 @@
+stable_id	label_key	help_key	detail_key	effect_key	dependency_key	kind	native_stage
+display.window_size	launcher.settings.display.window_size.label	launcher.settings.display.window_size.help	launcher.settings.display.window_size.detail	launcher.settings.effect.restart	launcher.settings.dep.window_size	choice	used
+display.monitor	launcher.settings.display.monitor.label	launcher.settings.display.monitor.help	launcher.settings.display.monitor.detail	launcher.settings.effect.restart		choice	used
+display.mode	launcher.settings.display.mode.label	launcher.settings.display.mode.help	launcher.settings.display.mode.detail	launcher.settings.effect.restart		choice	used
+display.output_fit	launcher.settings.display.output_fit.label	launcher.settings.display.output_fit.help	launcher.settings.display.output_fit.detail	launcher.settings.effect.restart		toggle	inert
+graphics.performance_preset	launcher.settings.graphics.performance_preset.label	launcher.settings.graphics.performance_preset.help	launcher.settings.graphics.performance_preset.detail	launcher.settings.effect.restart		toggle	inert
+graphics.frame_pacing	launcher.settings.graphics.frame_pacing.label	launcher.settings.graphics.frame_pacing.help	launcher.settings.graphics.frame_pacing.detail	launcher.settings.effect.restart		toggle	only
+display.aspect	launcher.settings.display.aspect.label	launcher.settings.display.aspect.help	launcher.settings.display.aspect.detail	launcher.settings.effect.restart		choice	only
+controls.gamepad_prompt_labels	launcher.settings.controls.gamepad_prompt_labels.label	launcher.settings.controls.gamepad_prompt_labels.help	launcher.settings.controls.gamepad_prompt_labels.detail	launcher.settings.effect.now		choice	used
+launcher.ui_scale	launcher.settings.launcher.ui_scale.label	launcher.settings.launcher.ui_scale.help	launcher.settings.launcher.ui_scale.detail	launcher.settings.effect.now		choice	used
+launcher.high_contrast	launcher.settings.launcher.high_contrast.label	launcher.settings.launcher.high_contrast.help	launcher.settings.launcher.high_contrast.detail	launcher.settings.effect.now		toggle	used
+launcher.reduce_motion	launcher.settings.launcher.reduce_motion.label	launcher.settings.launcher.reduce_motion.help	launcher.settings.launcher.reduce_motion.detail	launcher.settings.effect.now		toggle	used
+launcher.quick_start	launcher.settings.launcher.quick_start.label	launcher.settings.launcher.quick_start.help	launcher.settings.launcher.quick_start.detail	launcher.settings.effect.now		toggle	used

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "UiDdPush",
+  "qualification": "audited-pair-bootstrap-awaiting-pixel-parity",
+  "source_sha256": {
+    "vert": "e00a653cb0ed5a102f780d054100dd38a7591d5ac117ab650c3323485ad7319f",
+    "frag": "f2d2c891f3346f65cd98dcd8a9925efa7253a27ead4dc2ef4f3d21a35257522b"
+  },
+  "fields": ["c154", "c255", "ndc_scale", "ndc_offset", "alpha"],
+  "descriptors": [
+    {"name": "ui_texture", "type": "texture2D", "set": 0, "binding": 0},
+    {"name": "ui_sampler", "type": "sampler", "set": 0, "binding": 1}
+  ],
+  "specializations": [{"name": "alpha_test_enabled", "id": 0, "default": false}]
+}

@@ -1,0 +1,57 @@
+{
+ "schema": 1,
+ "prefix": "thp8-main-bd833a2-portable",
+ "status": "staged: approved for adoption; not the default until the cutover in patches/rexglue-sdk-v0.10.0/README.md",
+ "upstream": {
+  "repo": "https://github.com/rexglue/rexglue-sdk",
+  "branch": "development",
+  "commit": "bd833a2ab69d305f99ddf57418fc38ffec8af93d",
+  "describe": "nightly-20261002-bd833a2a (v0.10.0 + 24 commits)",
+  "absent_submodules": [
+   "thirdparty/moltenvk",
+   "thirdparty/vulkan-loader"
+  ],
+  "absent_submodules_reason": "macOS/Windows only; not configured on Linux and not in the local object store"
+ },
+ "fork": {
+  "remote": "<fork remote>/rexglue-thp8.git",
+  "branch": "thp8/main-native",
+  "commit": "2027824e4be26eba4236905a3cb4b701febdcbd2",
+  "runtime_commit": "44270eb",
+  "runtime_note": "the staged librexruntimerd.so (tools/build-container sdk-runtime, ~/.cache/.../sdk-runtime, sha256 61f0a659...) is built from 44270eb on thp8/runtime-allocfixed-mincore = e862324 (log_file_opens, on thp8/main-native) + AllocFixed's commit-on-reservation range check by mincore instead of a /proc/self/maps scan (2026-11-03 entry round: the main thread's 23-32 ms maps scans in MmAllocatePhysicalMemoryEx at the level entry, and a converter's 19-25 ms sleep on that heap's lock behind them; ab493 / mk494). The previous library (sha256 ff9b3c74..., e862324 - recorded here before as fe75cdd, which lacks log_file_opens) is kept beside it as librexruntimerd.so.e862324. fe75cdd itself serialises InputSystem's entries (the Deck menu heap aborts, gate-d8 3/8 -> gate-d9 0/6). Headers and the prefix stay at commit; both runtime changes are file-static and ABI-neutral (the exported symbol list is identical).",
+  "note": "source of truth for this base: the v1883 lineage (series.prefix-v1883) rebased onto upstream; regenerate by rebasing thp8/v0.10.0-prefix onto a newer upstream and re-applying the ports below; thp8/main-native is this branch plus the THP8 ports that change SDK source - currently the cvar fix that stops a value-carrying flag from consuming the next argument (0171 on v1883), the physical-window address helpers (b59eb72), and the unhandled-host-fault termination and report (55aaa56, 2027824: an unclaimed SIGSEGV used to re-execute its instruction forever, which was the presenter's silent stall)",
+  "runtime_branch": "thp8/runtime-allocfixed-mincore"
+ },
+ "lineage": {
+  "from": "series.prefix-v1883 (fork thp8/v0.10.0-prefix dc5af47)",
+  "dropped": [
+   "0002 (upstream e9d4425 bumps MoltenVK)",
+   "0138c (keeps upstream's Vulkan 1.4.357 / SPIR-V pins)"
+  ],
+  "ported": [
+   "0001 rexglue_cmake.inja: REXGLUE_MANIFEST_DIR kept, names.original per upstream 5cf287f",
+   "0001 xam_content.cpp: debug log kept, upstream X_ERROR_SUCCESS test (ee20900)",
+   "0001 init_command.cpp: manifest_file from names.original (snake_case removed upstream)",
+   "0003 rexglue_vulkan_stack.cmake: upstream MoltenVK pin",
+   "0091 rex_app.cpp: include lists merged"
+  ],
+  "added": [
+   "fix(rexglue): refreshed rexglue.cmake keeps the manifest's project name (upstream 5cf287f made it thpsp8_pch.h for thps_p8)"
+  ]
+ },
+ "source_manifest_sha256": "551897c4fd046e29c535d72efa90d908f73ecf54aac73af71f4f0edb375aed5d",
+ "build": {
+  "image": "localhost/gp-portable-build:ubuntu24.04",
+  "image_id": "a1f7ccf5f480",
+  "compiler": "Ubuntu clang version 20.1.8 (++20250804090239+87f0227cb601-1~exp1~20250804210352.139)",
+  "configurations": [
+   "RelWithDebInfo",
+   "Release"
+  ],
+  "source_date_epoch": 1790598360,
+  "cpuset": "0-3",
+  "optimization_level": "3",
+  "source_date_epoch_reason": "fixed so rebuilds of this base are byte-comparable"
+ },
+ "third_party": "the upstream development gitlinks (Vulkan-Headers 1.4.357, SDL 3.4.14), unmodified"
+}

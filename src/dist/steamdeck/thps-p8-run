@@ -1,0 +1,311 @@
+#!/usr/bin/env bash
+# Launch the port on a Steam Deck, from a Steam shortcut or from the desktop.
+#
+#   thps-p8-run launcher   the launcher (disc setup, settings, Play): the one advertised entry
+#   thps-p8-run game       straight into the game, no launcher window (scripting; not advertised)
+#
+# Both routes start the game from the SAME argv: `game` asks the launcher binary for it
+# (`thps_p8_gui --print-launch-argv`, built by the launcher's own BuildLaunchArgv from the
+# player's saved settings), so a setting changed in the launcher means the same thing here.
+#
+# Installed to ~/.local/opt/thps-p8/bin/ - OUTSIDE the versioned build directory,
+# because both the release installer (install.sh) and the dev deploy replace that
+# directory wholesale and would remove anything living in it.
+#
+# WHY THIS IS A SCRIPT AND NOT AN Exec= LINE
+#
+# A .desktop Exec does no shell expansion: no $HOME, no environment assignments,
+# no `cd`. This launch needs all three. LD_LIBRARY_PATH must point at the install
+# directory because librexruntime is not on the loader path, and the working
+# directory matters because the Xenos GPU plugin is dlopen'd from the
+# executable's own directory and nowhere else - without it the game boots, opens
+# a window, runs, and draws nothing, which reads as a broken port rather than a
+# missing flag.
+#
+# GAMESCOPE
+#
+# In Game Mode, Steam already runs the shortcut inside a gamescope, and nesting
+# a second would be a compositor inside a compositor on a machine with no frames
+# to spare. In Desktop Mode there is no gamescope, and the port cannot open a
+# window on KWin by itself: the bundled SDL3 is built with wayland, kmsdrm and
+# offscreen but NOT x11, so SDL's autodetect falls through to x11 and exits with
+# "x11 not available". Forcing the wayland driver gets the game running - audio
+# plays, the guest runs - but no window maps.
+#
+# So: start one only when we are not already inside one. This is also the exact
+# configuration every measurement in recomp/notes/deck-perf.md was taken under,
+# which makes what you play the thing that was benchmarked.
+set -u
+
+ROOT="${THPS_P8_ROOT:-$HOME/.local/opt/thps-p8}"
+INSTALL="$ROOT/current"
+# Disc tree: a sibling of the versioned installs so an update never re-copies or loses it.
+GAME_DATA="${THPS_P8_GAME_DATA:-$ROOT/game}"
+# Everything the player owns (settings, profiles, saves, logs, per-device caches) lives in
+# the XDG data dir, never under the replaceable install (release decision 2026-11-16).
+# Not ".../thps_p8": that name is the legacy ReXGlue runtime root, which is an adoption
+# SOURCE below, so the new root must be a different directory.
+XDG_DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+USER_DATA_DEFAULT="$XDG_DATA/project8native"
+USER_DATA="${THPS_P8_USER_DATA:-$USER_DATA_DEFAULT}"
+PROFILES_ROOT="$USER_DATA/profiles"
+# The one historic ReXGlue root is explicit so neither launcher nor C++ guesses
+# process environment. Override only when adopting an install whose old root
+# was deliberately placed elsewhere.
+LEGACY_USER_DATA="${THPS_P8_LEGACY_USER_DATA_ROOT:-$XDG_DATA/thps_p8}"
+# Launcher-owned config was historically stabilized here by this wrapper.
+LAUNCHER_STATE="${THPS_P8_LAUNCHER_STATE_ROOT:-$USER_DATA}"
+# Per-device cache: stable but profile-neutral (keeping it outside default/ also means
+# profile migration never copies or mistakes derived cache bytes for saves). A dev
+# install that already has a populated $ROOT/cache keeps using it - derived data is
+# never copied, and re-deriving a translated set would be minutes.
+if [ -n "${THPS_P8_CACHE_ROOT:-}" ]; then
+  CACHE_ROOT="$THPS_P8_CACHE_ROOT"
+elif [ -d "$ROOT/cache" ] && [ ! -e "$USER_DATA/cache" ]; then
+  CACHE_ROOT="$ROOT/cache"
+else
+  CACHE_ROOT="$USER_DATA/cache"
+fi
+
+die() { echo "thps-p8: $*" >&2; exit 1; }
+
+[ -d "$INSTALL" ]  || die "no install at $INSTALL - run install.sh from the unpacked Project 8 Native archive"
+[ -x "$INSTALL/thps_p8_launch" ] || die "$INSTALL has no thps_p8_launch"
+[ -x "$INSTALL/thps_p8_gui" ] || die "$INSTALL has no thps_p8_gui"
+# The launcher is how a first-time player supplies the disc, so only `game` mode
+# requires game data. Launcher mode makes the (empty) directory so the symlink below
+# gives the launcher's setup a stable place to put the copy: $ROOT/game outlives updates.
+case "${1:-launcher}" in
+  game) [ -f "$GAME_DATA/default.xex" ] || die "no game data at $GAME_DATA (expected default.xex) - open Project 8 Native (Launcher) and set up your disc first" ;;
+  *) mkdir -p "$GAME_DATA" 2>/dev/null || true ;;
+esac
+
+# ---------------------------------------------------------------- user data
+#
+# Launcher config and logs historically lived beside the executable. Keep only
+# those launcher-owned paths stable for install detection and diagnostics.
+# Runtime career state now has one explicit owner: profiles/default.
+#
+# Re-linked on every launch rather than once at install, because the deploy that
+# removes them is exactly the event nobody remembers to re-run an installer after.
+mkdir -p "$LAUNCHER_STATE/config" "$LAUNCHER_STATE/logs" "$PROFILES_ROOT" "$CACHE_ROOT"
+link_stable() {
+  local target="$INSTALL/$1" stable="$LAUNCHER_STATE/$1"
+  # A link is only a pointer: re-aim one that points anywhere else. Bench runs launch a stage through this
+  # script with their own THPS_P8_ROOT/USER_DATA, which plants a link into a per-run folder that is later
+  # deleted (dv528/dv529/dv532 shipped pointing at recomp-bench/<run>/config); never trusting a foreign
+  # link makes the player's launch heal it. Real directories still fall through to the rule below.
+  if [ -L "$target" ]; then
+    [ "$(readlink "$target")" = "$stable" ] || ln -sfn "$stable" "$target"
+    return 0
+  fi
+  if [ -d "$target" ]; then
+    if [ -z "$(ls -A "$target" 2>/dev/null)" ]; then
+      rmdir "$target" && ln -s "$stable" "$target"
+    else
+      # Never move or delete something with content in it. A stale real
+      # directory is a cosmetic problem; eating a save file is not.
+      echo "thps-p8: $target is a non-empty directory, leaving it alone." >&2
+      echo "         Move its contents into $stable to make it stable." >&2
+    fi
+  elif [ ! -e "$target" ]; then
+    ln -s "$stable" "$target"
+  fi
+}
+link_stable config
+link_stable logs
+
+# One-time COPY-ONLY adoption of the pre-XDG Deck layout, <install root>/userdata/. Guarded by
+# a marker written only after the copy succeeded; the source is never modified or deleted (a
+# rollback to an older wrapper keeps working from it). Existing files at the destination win
+# (cp -n). Skipped when the user-data root is overridden (bench runs must not import a
+# player's data). The legacy ReXGlue XDG root (.../thps_p8) is adopted by the launcher's own
+# transaction via --adopt-user-data-root below, because it needs a profile-layout mapping.
+ADOPT_MARKER="$USER_DATA/.adopted-install-userdata-v1"
+OLD_USERDATA="$ROOT/userdata"
+if [ -z "${THPS_P8_USER_DATA:-}" ] && [ ! -e "$ADOPT_MARKER" ] && [ -d "$OLD_USERDATA" ] &&
+   [ "$(cd "$OLD_USERDATA" 2>/dev/null && pwd -P)" != "$(cd "$USER_DATA" 2>/dev/null && pwd -P)" ]; then
+  echo "thps-p8: copying $OLD_USERDATA to $USER_DATA (one time; the original is left in place)" >&2
+  # cp -n exits non-zero on a skipped (already present) file in some coreutils releases, so the
+  # status is ignored and success is judged by every source file being present at the destination.
+  cp -a -n "$OLD_USERDATA/." "$USER_DATA/" 2>/dev/null
+  missing=0
+  while IFS= read -r -d '' f; do
+    [ -e "$USER_DATA/$f" ] || [ -L "$USER_DATA/$f" ] || { missing=1; break; }
+  done < <(cd "$OLD_USERDATA" && find . -mindepth 1 \( -type f -o -type l \) -print0)
+  if [ "$missing" = 0 ]; then
+    printf 'copied from %s\n' "$OLD_USERDATA" > "$ADOPT_MARKER"
+  else
+    echo "thps-p8: copying $OLD_USERDATA failed; will retry next launch" >&2
+  fi
+fi
+
+# Both routes use exactly the same copy-only adoption transaction before any
+# runtime can write the destination. The launcher consumes these itself; game
+# mode invokes its migration-only pre-SDL path and then starts the supervisor.
+PROFILE_ARGS=(
+  "--game-root=$GAME_DATA"
+  "--profiles-root=$PROFILES_ROOT"
+  "--profile=default"
+  "--adopt-launcher-root=$LAUNCHER_STATE"
+  "--adopt-user-data-root=$LEGACY_USER_DATA"
+)
+
+# ---------------------------------------------------------------- game data
+#
+# The launcher decides it is installed by looking for TWO things next to itself:
+# `game/default.xex` and `config/install.toml`. Neither is true of a deployed
+# Deck install, and both for layout reasons rather than anything being missing:
+#
+#   * The disc tree lives at $ROOT/game, a SIBLING of the versioned build, so it
+#     is not re-sent on every deploy. The launcher looks for it INSIDE.
+#   * install.toml is written by the launcher's own extraction step, and this
+#     install was extracted on the workstation and rsync'd across, so nothing
+#     ever wrote it here.
+#
+# The result is a launcher that asks a Deck with no keyboard to browse for a
+# disc image it already has. `make portable` solves the same problem the same
+# way on the workstation - tmp/portable/game is a symlink too.
+#
+# The symlink is remade every launch because it lives inside the versioned
+# directory that the next deploy replaces. install.toml lands in config/, which
+# is already redirected to stable storage above, so it is written once.
+if [ ! -e "$INSTALL/game" ] && [ -d "$GAME_DATA" ]; then
+  ln -sfn "$GAME_DATA" "$INSTALL/game"
+fi
+# The install marker is NOT written here. The launcher adopts an already-extracted
+# game directory by itself and writes it - one owner for that file, and it stays
+# correct for a portable directory copied anywhere, not only for a Deck deploy.
+# What the launcher cannot know is where this deployment keeps its disc tree,
+# which is why the symlink above is the wrapper's job and the marker is not.
+
+# ------------------------------------------------------------- renderdoc
+#
+# SteamOS ships /usr/lib/librenderdoc.so. The runtime looks for it at Vulkan
+# instance creation and, finding it, attaches RenderDoc: it hooks every Vulkan
+# call, draws a capture overlay across the top of the screen, and auto-enables
+# gpu_debug_markers through a branch that is taken precisely when that cvar is
+# false, so nothing can decline it from the command line.
+#
+# Measured on this hardware, 2026-08-21: 18.76 us/draw with it attached against
+# 11.78 without - 37% of per-draw cost, for a debugger nobody asked for. The
+# staged build carries a stub that exports no RENDERDOC_GetAPI; putting its
+# directory first means dlopen finds that instead and the runtime concludes
+# RenderDoc is absent.
+#
+# THPS_P8_RENDERDOC=1 to actually profile with it.
+#
+# NOTE the `env` in the exec lines below. gamescope does not pass
+# LD_LIBRARY_PATH to its child - measured: the game's /proc/PID/environ has no
+# LD_LIBRARY_PATH at all when launched through it. That goes unnoticed because
+# the binaries carry $ORIGIN and find their own libraries regardless; what it
+# breaks is exactly this shadow, because dlopen then falls through to
+# /usr/lib/librenderdoc.so. Re-setting it on the inner command is the fix.
+SHADOW="$INSTALL/no-renderdoc"
+if [ "${THPS_P8_RENDERDOC:-0}" != 1 ] && [ -f "$SHADOW/librenderdoc.so" ]; then
+  export LD_LIBRARY_PATH="$SHADOW${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
+export LD_LIBRARY_PATH="$INSTALL${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+cd "$INSTALL" || die "cannot enter $INSTALL"
+
+# tcmalloc. SteamOS ships /usr/lib/libtcmalloc_minimal.so.4 in its read-only
+# image (gperftools, a libjxl dependency; 2.16 on SteamOS 3.8.8). The native
+# renderer allocates per draw on four threads at once, and glibc's arenas cost
+# the Deck most of a core: measured 2026-10-24 at 1280x800, centre nodes route,
+# 33.0 -> 37.0 scenes/s with it preloaded and no change in faults. Prepended,
+# never replacing, so Steam's overlay preload still loads; skipped when an
+# image update drops the library. Passed through `env` like LD_LIBRARY_PATH
+# (see the note above), and only on the game side of a gamescope wrapper.
+# THPS_P8_TCMALLOC=0 runs on glibc's allocator.
+TCMALLOC=/usr/lib/libtcmalloc_minimal.so.4
+GAME_PRELOAD="${LD_PRELOAD:-}"
+if [ "${THPS_P8_TCMALLOC:-1}" != 0 ] && [ -f "$TCMALLOC" ]; then
+  GAME_PRELOAD="$TCMALLOC${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+
+# Detect an enclosing gamescope. Steam's Game Mode session exports
+# GAMESCOPE_WAYLAND_DISPLAY to everything it launches; Desktop Mode does not.
+# XDG_CURRENT_DESKTOP is the fallback signal.
+in_gamescope() {
+  [ -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ] && return 0
+  case "${XDG_CURRENT_DESKTOP:-}" in *[Gg]amescope*) return 0 ;; esac
+  return 1
+}
+
+# THPS_P8_GAMESCOPE=0 forces a direct launch, =1 forces a wrapper.
+WRAP=()
+case "${THPS_P8_GAMESCOPE:-auto}" in
+  0) ;;
+  1) WRAP=(gamescope -W 1280 -H 800 -f --) ;;
+  *) if ! in_gamescope && command -v gamescope >/dev/null 2>&1; then
+       WRAP=(gamescope -W 1280 -H 800 -f --)
+     fi ;;
+esac
+
+run_launcher() {
+  # The launcher execs thps_p8_launch itself on Play, so Steam keeps tracking
+  # one process tree either way.
+  exec "${WRAP[@]}" env LD_LIBRARY_PATH="$LD_LIBRARY_PATH" LD_PRELOAD="$GAME_PRELOAD" ./thps_p8_gui \
+    "${PROFILE_ARGS[@]}" -- "--cache_root=$CACHE_ROOT"
+}
+
+mode="${1:-launcher}"
+case "$mode" in
+  launcher)
+    run_launcher
+    ;;
+  game)
+    # Through thps_p8_launch, never straight at thps_p8: the launcher reclaims
+    # the guest-memory segment after the child exits however it went. /dev/shm
+    # is 7.2 GB on this machine, each instance holds a chunk of it, and only a
+    # clean shutdown unlinks it - a few dozen killed sessions fill the tmpfs and
+    # the next launch takes SIGBUS on memory it mapped but cannot back.
+    for argument in "${@:2}"; do
+      if [ "$argument" = --user_data_root ] ||
+         [[ "$argument" == --user_data_root=* ]]; then
+        die "game arguments cannot override the managed --user_data_root"
+      fi
+    done
+    # The launcher binary builds the argv (and runs the same copy-only profile adoption the launcher
+    # does, before anything can write the destination). NUL-separated: an argument may hold any
+    # byte but NUL. A refusal (unreadable settings, unprepared arguments) opens the launcher, which
+    # explains it, instead of starting the game on guessed flags.
+    argv_file="$(mktemp "${TMPDIR:-/tmp}/thps-p8-argv.XXXXXX")" || die "cannot create a temporary file"
+    if ! env LD_LIBRARY_PATH="$LD_LIBRARY_PATH" ./thps_p8_gui \
+           "${PROFILE_ARGS[@]}" --print-launch-argv -- "--cache_root=$CACHE_ROOT" "${@:2}" > "$argv_file"; then
+      rm -f -- "$argv_file"
+      echo "thps-p8: the game's launch arguments could not be built - opening the launcher" >&2
+      run_launcher
+    fi
+    mapfile -d '' -t LAUNCH_ARGV < "$argv_file"
+    rm -f -- "$argv_file"
+    [ "${#LAUNCH_ARGV[@]}" -gt 0 ] || die "the launcher printed no launch arguments"
+    #
+    # Not exec'd: the native product stage's supervisor exits 78 when the
+    # per-device graphics set has not been prepared yet (first launch), or no longer
+    # matches this install (after an update), or when this device's pipelines are not
+    # cooked for it (shader cooking, 2026-11-20: a new GPU or graphics driver - a
+    # SteamOS update - needs a new cook, or the first session stutters). Returning to Steam silently would look
+    # like a crash, so that one status opens the launcher, whose Play screen does
+    # the preparation. Every other status is passed through unchanged, and
+    # termination signals are forwarded so Steam still stops the game.
+    "${WRAP[@]}" env LD_LIBRARY_PATH="$LD_LIBRARY_PATH" LD_PRELOAD="$GAME_PRELOAD" "${LAUNCH_ARGV[@]}" &
+    game_pid=$!
+    trap 'kill -TERM "$game_pid" 2>/dev/null' TERM INT HUP
+    while :; do
+      wait "$game_pid"
+      status=$?
+      kill -0 "$game_pid" 2>/dev/null || break
+    done
+    trap - TERM INT HUP
+    if [ "$status" -eq 78 ]; then
+      echo "thps-p8: graphics (shaders and pipelines) are not prepared for this device and driver yet - opening the launcher to prepare them" >&2
+      run_launcher
+    fi
+    exit "$status"
+    ;;
+  *)
+    die "unknown mode '$mode' (launcher|game)"
+    ;;
+esac

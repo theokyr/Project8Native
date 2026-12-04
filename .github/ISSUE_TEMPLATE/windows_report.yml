@@ -1,36 +1,24 @@
 name: Windows report
-description: You ran the Windows build. Tell us what happened, working or not.
+description: Project8Native on Windows. Tell us what happened, working or not.
 title: "[Windows] "
 labels: [windows, needs-triage]
 body:
   - type: markdown
     attributes:
       value: |
-        The current complete build has not been maintainer-verified on real
-        Windows hardware. A report that it worked is as useful to us as a
-        crash, so please file either way.
+        Working or not, a Windows report is useful.
 
-        **Do not attach game files, disc images, or `default.xex`.**
+        How to make a support report: [docs/REPORTING.md](../blob/main/docs/REPORTING.md).
 
-  - type: dropdown
-    id: outcome
-    attributes:
-      label: What happened
-      options:
-        - It worked
-        - The launcher opened but something was wrong
-        - The launcher would not start
-        - Setup failed (disc check or copying)
-        - It handed off to the game and the game failed
-        - The game ran but performance or frame pacing was wrong
-    validations:
-      required: true
+        **Do not attach game files, disc images, `default.xex`, or anything
+        copied or prepared from your disc.**
 
   - type: input
     id: version
     attributes:
-      label: Project8Recomp version
-      placeholder: "e.g. v0.3.0"
+      label: Project8Native version
+      description: Shown in the launcher under Help > About, and in the download's name.
+      placeholder: "e.g. 1.0.0-beta"
     validations:
       required: true
 
@@ -45,31 +33,66 @@ body:
   - type: input
     id: hardware
     attributes:
-      label: CPU and GPU
-      placeholder: "e.g. Ryzen 5 5600X, Radeon RX 6700 XT"
+      label: CPU, GPU and driver
+      description: The GPU by name and the driver version. The support report only carries numeric IDs.
+      placeholder: "e.g. Ryzen 5 5600, RTX 4060, NVIDIA 580.xx"
+    validations:
+      required: true
 
   - type: input
-    id: performance
+    id: location
     attributes:
-      label: Performance, if the game started
-      description: Approximate fps and total CPU use from Task Manager are enough.
-      placeholder: "e.g. 60 fps, 35% total CPU"
+      label: Install location
+      description: >
+        Where you put Project8Native, and the kind of drive (internal SSD, HDD,
+        external, network). For example whether it is under Program Files, your
+        user folder, or synced by OneDrive.
+      placeholder: "e.g. D:\\Games\\Project8Native (internal SSD)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: What happened
+      options:
+        - It worked
+        - Windows blocked it (SmartScreen or antivirus)
+        - The launcher would not start
+        - The launcher opened but something was wrong
+        - Disc setup failed (disc check or copying)
+        - Prepare graphics failed
+        - The game started and then failed, or ran badly
+    validations:
+      required: true
 
   - type: textarea
     id: what
     attributes:
       label: Details
-      description: What you did, what you expected, what happened instead.
+      description: >
+        What you did, what you expected, what happened instead, and whether it
+        happens again. For a drop in smoothness, say which level and area.
     validations:
       required: true
 
   - type: textarea
+    id: report
+    attributes:
+      label: Support report
+      description: >
+        Paste or attach `support/report.json` from Help > Create a support report
+        in the launcher. You can read it before saving; it contains no paths,
+        saves or game files.
+      render: json
+
+  - type: textarea
     id: logs
     attributes:
-      label: Output and logs
+      label: Logs
       description: >
-        In the launcher, choose Open logs folder. Paste the relevant text files
-        here, along with any console output. Do not attach game files.
+        Optional: the launcher and game logs from the folder shown under
+        Help > Where are my files?, and any error message Windows showed.
       render: shell
 
   - type: checkboxes
@@ -77,5 +100,7 @@ body:
     attributes:
       label: Confirm
       options:
-        - label: This report contains no game files, disc images, or game assets.
+        - label: I have read docs/KNOWN_ISSUES.md.
+          required: true
+        - label: This report contains no game files, disc images, or anything prepared from them.
           required: true

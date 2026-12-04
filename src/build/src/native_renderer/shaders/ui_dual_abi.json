@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "name": "UiDualPush",
+  "qualification": "audited-dual-pair-bootstrap-awaiting-pixel-parity",
+  "source_sha256": {
+    "vert": "b3e8e36ae0a7067d2274e76cb1ad4aeff29e5f7f3d8981a71783f297c8276996",
+    "frag": "23bb75658d4715f990e95060ebb4e527a90b33403e5b35f62c76f3389929dd5b"
+  },
+  "fields": [
+    "c154",
+    "c255",
+    "ndc_scale",
+    "ndc_offset",
+    "alpha",
+    "pixel_c255"
+  ],
+  "descriptors": [
+    {
+      "name": "ui_texture",
+      "type": "texture2D",
+      "set": 0,
+      "binding": 0
+    },
+    {
+      "name": "ui_sampler",
+      "type": "sampler",
+      "set": 0,
+      "binding": 1
+    },
+    {
+      "name": "ui_texture1",
+      "type": "texture2D",
+      "set": 0,
+      "binding": 2
+    },
+    {
+      "name": "ui_sampler1",
+      "type": "sampler",
+      "set": 0,
+      "binding": 3
+    }
+  ],
+  "specializations": [
+    {
+      "name": "alpha_test_enabled",
+      "id": 0,
+      "default": false
+    }
+  ],
+  "namespace": "thps::native_renderer::dual"
+}

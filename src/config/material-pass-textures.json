@@ -1,0 +1,155 @@
+{
+ "note": "The material family texture order, single-sourced. Both C++ sites that used to hold their own copies call material_family_textures from the generated material_pass_textures.def, and tools/xenos_glsl_translate.py reads this file, so a generated fragment's descriptor bindings cannot disagree with the packet that binds them. Generation fails if a site reintroduces a literal.",
+ "provenance": "The named families' orders are the adapter's declared convention: each pads with duplicates to reach the descriptor count the adapter's positional checks expect, so those lists are a convention rather than a claim about which fetches exist. They are not derivable from the program - thirteen distinct first-occurrence fetch orders appear across the parsed fragments, only one ascending, and the compact material family's order is among none of them. When the R-C hook supplies the material pointer, the engine's own pass->texture[i] = {name, slot} list replaces the convention rows; the layout block below is already the contract that reads it.",
+ "families": {
+  "cinematic": {
+   "order": [
+    0,
+    1,
+    2,
+    13,
+    3,
+    3
+   ]
+  },
+  "compact": {
+   "order": [
+    0,
+    1,
+    2
+   ]
+  },
+  "simple_c7d3": {
+   "order": [
+    0,
+    0,
+    0,
+    13
+   ]
+  },
+  "simple_other": {
+   "order": [
+    13,
+    13,
+    13,
+    13
+   ]
+  }
+ },
+ "rules": {
+  "authored": {
+   "derivation": "the recipe's asset mask, bits ascending",
+   "minimum_slots": 4,
+   "reason": "below four slots the recipe does not describe a material draw's texture set, and the fallback stands in for it"
+  },
+  "fallback": {
+   "order": [
+    0,
+    1,
+    2,
+    13
+   ]
+  }
+ },
+ "layout": {
+  "source": {
+   "file": "decomp/src/game/bulk/material_pass_apply.cpp",
+   "function": "sub_82357268"
+  },
+  "technique_stride": 320,
+  "pass_stride": 140,
+  "variant_stride": 48,
+  "variant_offset_in_technique": 80,
+  "shader_variant_fields": [
+   {
+    "name": "vertex_program",
+    "offset": 8
+   },
+   {
+    "name": "pixel_program",
+    "offset": 20
+   },
+   {
+    "name": "vertex_ranges",
+    "offset": 24
+   },
+   {
+    "name": "vertex_range",
+    "offset": 28
+   },
+   {
+    "name": "pixel_ranges",
+    "offset": 32
+   },
+   {
+    "name": "pixel_range",
+    "offset": 36
+   }
+  ],
+  "material_pass_fields": [
+   {
+    "name": "states",
+    "offset": 4
+   },
+   {
+    "name": "state",
+    "offset": 8
+   },
+   {
+    "name": "sampler_states",
+    "offset": 12
+   },
+   {
+    "name": "sampler",
+    "offset": 16
+   },
+   {
+    "name": "vertex_constants",
+    "offset": 40
+   },
+   {
+    "name": "vertex_constant",
+    "offset": 44
+   },
+   {
+    "name": "pixel_constants",
+    "offset": 48
+   },
+   {
+    "name": "pixel_constant",
+    "offset": 52
+   },
+   {
+    "name": "textures",
+    "offset": 68
+   },
+   {
+    "name": "texture",
+    "offset": 72
+   }
+  ],
+  "pass_texture": {
+   "stride": 20,
+   "fields": [
+    {
+     "name": "name",
+     "offset": 8
+    },
+    {
+     "name": "slot",
+     "offset": 12
+    }
+   ],
+   "render_target_names": [
+    {
+     "name": "0x87455553",
+     "which": 0
+    },
+    {
+     "name": "0xA3C36BF1",
+     "which": 1
+    }
+   ]
+  }
+ }
+}

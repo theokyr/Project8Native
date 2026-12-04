@@ -1,0 +1,19 @@
+#!/bin/sh
+# clang (GNU driver) targeting x86_64-pc-windows-msvc against an xwin sysroot. The SDK and the game pass GNU-style flags
+# (-ffp-model=strict, -fno-char8_t, -mcmodel...), which clang-cl would ignore with a warning; the GNU driver honours them.
+# The Microsoft CRT / Windows SDK directories go in through INCLUDE and LIB, the way MSVC itself reads them: clang's MSVC
+# toolchain then searches them AFTER its own resource headers (intrin.h etc.), which an -isystem would not, and lld-link
+# reads LIB. THP8_XWIN overrides the sysroot (recomp/tools/cross/setup_windows_sysroot.sh makes one).
+[ -f "$(dirname "$0")/../defaults.private.sh" ] && . "$(dirname "$0")/../defaults.private.sh"   # this workspace's paths (not published)
+X="${THP8_XWIN:-${THP8_PORT_ROOT:-$PWD/thp8-port}/win/xwin-sysroot}"
+INCLUDE="$X/crt/include;$X/sdk/include/ucrt;$X/sdk/include/um;$X/sdk/include/shared;$X/sdk/include/winrt"
+LIB="$X/crt/lib/x86_64;$X/sdk/lib/ucrt/x86_64;$X/sdk/lib/um/x86_64;$X/lib"
+export INCLUDE LIB
+# _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR: the MSVC STL 14.40+ constexpr std::mutex needs msvcp140 14.40 or newer; Wine/Proton always load
+# their builtin msvcp140 (the app-local copy is ignored), and with it a constexpr-constructed mutex crashed in _Mtx_unlock (Deck,
+# Proton 10). Microsoft's documented switch: the mutex is initialised at run time, which every msvcp140 supports.
+DEFS="-D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR"
+case "$(basename "$0")" in
+  clang-win) exec clang --target=x86_64-pc-windows-msvc -fuse-ld=lld $DEFS "$@" ;;
+  *)         exec clang++ --target=x86_64-pc-windows-msvc -fuse-ld=lld $DEFS "$@" ;;
+esac

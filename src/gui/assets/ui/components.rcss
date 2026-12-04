@@ -1,0 +1,71 @@
+/* components.rcss - v1 controls built on the token classes (tokens-*.rcss).
+ * Shape, size and motion only: every colour of these components (resting,
+ * selected, focus) is emitted per theme by tools/gen_tokens.py.
+ * RmlUi limits as in base.rcss: no border-style, no grid, alpha only via rgba().
+ * Every colour below is opaque. Text sizes never go under 18dp. */
+
+button.tab, button.btn {
+	display: block;
+	box-sizing: border-box;
+	min-height: 56dp;
+	min-width: 56dp;
+	padding: 0dp 24dp;
+	border-width: 3dp;
+	border-color: rgba(0, 0, 0, 0);
+	text-align: center;
+	tab-index: auto;
+	nav: auto;
+	cursor: pointer;
+	transition: background-color border-color 0.12s linear-in-out;
+}
+
+/* Reduce motion (launcher.reduce_motion): LauncherApp sets `calm` on the shell. */
+body.calm button.tab, body.calm button.btn { transition: none; }
+
+button.tab {
+	line-height: 50dp;
+	border-radius: 12dp;
+}
+
+/* Selected tab (direction A): a 5 dp crimson bar along the bottom edge, drawn
+ * as the bottom border (colour in the token sheets). The line height gives up
+ * the 2 dp so the tab stays 56 dp tall. */
+button.tab.selected { border-bottom-width: 5dp; line-height: 48dp; }
+
+button.btn {
+	line-height: 50dp;
+	border-radius: 12dp;
+}
+
+
+/* A prompt chip: LB / RB hint, a button glyph in the prompt bar. Not focusable. */
+.chip {
+	display: inline-block;
+	padding: 4dp 12dp;
+	border-radius: 8dp;
+}
+/* A chip that draws the pad's own button (Kenney Input Prompts, CC0): the icon
+ * is the button, so no pill behind it; the pack's glyphs fill ~70% of the em. */
+.chip.glyph {
+	padding: 0dp 2dp;
+	background-color: transparent;
+	font-weight: normal;
+	font-size: 46dp;
+	line-height: 36dp;
+	vertical-align: middle;
+}
+.glyph-xbox { font-family: "Kenney Input Xbox Series"; }
+.glyph-ps { font-family: "Kenney Input PlayStation Series"; }
+.glyph-switch { font-family: "Kenney Input Nintendo Switch"; }
+
+.divider { height: 1dp; }
+
+/* Focus (direction A): white 3 dp ring (the border, coloured by the token
+ * sheets) on a raised fill, plus a 10 dp crimson edge bar down the left side of
+ * a focused list row. The bar is the row's left border, so the left padding
+ * gives back the 7 dp and the row content does not move. The vendored RmlUi
+ * draws neither `outline` nor `box-shadow` through the SDL renderer, so the
+ * design's outside ring and the primary button's crimson halo are carried by
+ * the border instead (docs/p8-native/branding/launcher-style.html). */
+button.btn.row:focus { border-left-width: 10dp; padding-left: 9dp; }
+button.btn.row.off:focus { border-left-width: 3dp; padding-left: 16dp; }

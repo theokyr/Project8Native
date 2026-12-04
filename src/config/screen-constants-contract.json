@@ -1,0 +1,78 @@
+{
+ "note": "The fixed screen-constant slots, from decomp/src/game/bulk/screen_constants_upload.cpp:sub_82367BA0. R-B names this file as the specification for the screen constants. Every claim here is checked against the decomp source by tools/tests/test_screen_constants_contract.py.",
+ "source": {
+  "file": "decomp/src/game/bulk/screen_constants_upload.cpp",
+  "function": "sub_82367BA0"
+ },
+ "addressing": {
+  "constant_setter": "sub_823B33A0 (vertex) and sub_823B34B0 (pixel), signature (device, first, values, count, mask)",
+  "setter_first_units": "word index - dirty_mask(first, count) starts at first >> 2, and a constant vector is four words, so first is a word index and first >> 2 is the float4 index",
+  "direct_upload_units": "byte offset into the device constant store - the file's `upload` helper writes *(float *)(device + offset + 4 * lane), so those offsets are bytes and offset / 16 is the float4 index",
+  "dirty_bits": "sub_823B33A0 marks the vertex bank's dirty word at device+0 with 0x02000000; sub_823B34B0 and the direct uploads mark device+8 with 0x02000000"
+ },
+ "slots": [
+  {
+   "what": "view matrix rows (three constant vectors, to both stages)",
+   "stage": "vertex and pixel",
+   "word_index": 224,
+   "float4_index": 56,
+   "count": 4,
+   "source": "render_state_block + 128",
+   "mask": 128,
+   "note": "224 >> 2 == 56, and the count of four words is one vector"
+  },
+  {
+   "what": "second view matrix row group",
+   "stage": "vertex and pixel",
+   "word_index": 236,
+   "float4_index": 59,
+   "count": 4,
+   "source": "render_state_block + 320",
+   "mask": 16
+  },
+  {
+   "what": "third view matrix row group",
+   "stage": "vertex and pixel",
+   "word_index": 244,
+   "float4_index": 61,
+   "count": 4,
+   "source": "render_state_block + 256",
+   "mask": 4
+  },
+  {
+   "what": "inverse projection fourth row, transposed",
+   "stage": "pixel",
+   "byte_offset": 8320,
+   "float4_index": 520,
+   "source": "render_state_block + 2432, assembled from + 780, + 796, + 812, + 828 in that order",
+   "note": "The source writes 2436, 2440, 2444 first and 2432 last, so the gather order is not the destination order; the value at +2432 is the one written last. Only the pixel stage gets this row - it is upload(), not upload_both()."
+  },
+  {
+   "what": "depth range with reciprocal target size",
+   "stage": "vertex and pixel",
+   "vertex_byte_offset": 4240,
+   "pixel_byte_offset": 8336,
+   "vertex_float4_index": 265,
+   "pixel_float4_index": 521,
+   "source": "set4(render_state_block + 2760, render_state_block + 2764, 1.0f / target->width, 1.0f / target->height)"
+  },
+  {
+   "what": "target size with twice its reciprocal",
+   "stage": "vertex and pixel",
+   "vertex_byte_offset": 4256,
+   "pixel_byte_offset": 8352,
+   "vertex_float4_index": 266,
+   "pixel_float4_index": 522,
+   "source": "set4(target->width, target->height, 2.0f / target->width, 2.0f / target->height)"
+  }
+ ],
+ "target": {
+  "access": "(*(viewport **)(render_state_block + 15112))->target, read fresh for each of the last two uploads",
+  "fields": {"width": 0, "height": 4},
+  "note": "The two later uploads re-read the target pointer rather than reusing the first one, so a reallocation between them would be observed."
+ },
+ "native_renderer_status": {
+  "capture": "build/src/native_renderer/title_shader_constants.h holds the whole constant file as a 2048-word array with write(first_word, words), so the guest's writes into these slots are captured by index rather than by name. The offsets in this contract are the guest's addressing and are not expected to appear in the native sources.",
+  "unverified": "whether the native path rebinds these slots for shaders that the packet rewrites, and whether any native shader reads float4 265/266 or 520..522 at all. Naming the slots here is what makes that checkable."
+ }
+}

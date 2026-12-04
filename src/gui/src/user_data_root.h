@@ -1,0 +1,100 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "profile_paths.h"
+
+namespace thps {
+
+// Where a player's data lives on every platform that has no explicit root
+// (release decision 2026-11-16, docs/plans/2026-11-16-v1.0.0-release.md section 4,
+// G1.1): the XDG data directory, never the install folder, which an update
+// replaces. The Steam Deck wrapper (recomp/dist/steamdeck/thps-p8-run) computes
+// the same directory and passes it explicitly; the two agree by construction
+// and by test (test_user_data_root.cpp, test_deck_profile_handoff.py).
+//
+//   <root>                 ${XDG_DATA_HOME:-$HOME/.local/share}/project8native
+//                          macOS: ${XDG_DATA_HOME:-$HOME/Library/Application Support}/project8native
+//   <root>/profiles/<name> one directory per profile: config/settings.toml,
+//                          saves/, logs/, first-view-seed/ ...
+//   <root>/cache           per-device derived data shared by every profile: the
+//                          pipeline cache (--cache_root)
+//   <root>/native-translations   the per-device translated shader set
+//
+// The legacy ReXGlue runtime root (.../thps_p8) is deliberately a different
+// directory: it stays an adoption SOURCE and is never written again.
+inline constexpr std::string_view kUserDataDirName = "project8native";
+inline constexpr std::string_view kLegacyRuntimeDirName = "thps_p8";
+inline constexpr std::string_view kDesktopAdoptionMarker = ".adopted-desktop-v1";
+// The marker the Deck wrapper writes after copying <install root>/userdata/.
+// Shared so either front end closes the same adoption.
+inline constexpr std::string_view kInstallUserdataMarker = ".adopted-install-userdata-v1";
+inline constexpr std::string_view kInstallUserdataDirName = "userdata";
+
+// Environment inputs, passed explicitly so resolution is pure and testable.
+// Empty means unset.
+struct UserDataEnvironment {
+  std::string xdg_data_home;
+  std::string home;
+};
+UserDataEnvironment CurrentUserDataEnvironment();
+
+struct UserDataRoot {
+  bool ok = false;
+  std::filesystem::path root;                 // <xdg data>/project8native
+  std::filesystem::path legacy_runtime_root;  // <xdg data>/thps_p8
+  std::string error;
+};
+
+// XDG_DATA_HOME when it is an absolute path (the XDG spec ignores a relative
+// one), else $HOME/.local/share ($HOME/Library/Application Support on macOS).
+// Fails only when neither is usable.
+UserDataRoot ResolveDesktopUserDataRoot(const UserDataEnvironment& environment);
+
+// Creates the root and proves it can be written. On failure `error` is a
+// player-readable sentence naming the folder and the way out.
+bool EnsureUserDataRootWritable(const std::filesystem::path& root, std::string* error);
+
+struct DesktopAdoptionRequest {
+  std::filesystem::path root;                 // the XDG user-data root
+  std::filesystem::path portable_dir;         // the install folder (beside the executable)
+  std::filesystem::path legacy_runtime_root;  // the legacy ReXGlue root
+};
+
+struct DesktopAdoptionResult {
+  bool ok = false;
+  // True only when this call copied something. The notice is shown for it.
+  bool adopted = false;
+  // The source folders that contributed, in the order they were copied.
+  std::vector<std::filesystem::path> from;
+  std::string error;
+};
+
+// One-time, copy-only adoption of pre-XDG data into `request.root`.
+//
+// Sources (nothing is ever moved, modified or deleted):
+//   1. <install>/userdata/        root-shaped (the pre-XDG Deck layout); merged
+//                                 with "existing destination files win".
+//   2. <install>/config/ and <install>/saves/   the portable layout; config/install.toml
+//                                 is install metadata and is not copied.
+//   3. <legacy runtime root>      ReXGlue's saves and profile-level state;
+//                                 cache/, config/ and logs/ are not copied.
+// 2 and 3 become profiles/default through AdoptPortableDefaultProfile (its own
+// receipt). When both hold saves/, the legacy runtime root wins and the
+// portable saves/ is left unadopted (they would collide on one destination).
+//
+// Authority afterwards: DesktopAdoptionMarker closes everything; the sources
+// are not even inspected on later launches, so the XDG copy always wins from
+// then on. If profiles/default already holds data that adoption never wrote
+// (the player has been using the XDG root), nothing from 2 and 3 is copied at
+// all and the marker is written: XDG wins.
+DesktopAdoptionResult AdoptDesktopUserData(const ResolvedProfilePaths& paths,
+                                           const DesktopAdoptionRequest& request);
+
+// "Your saves from <from> were copied to <to>; the originals were left in place."
+std::string AdoptionNoticeSources(const std::vector<std::filesystem::path>& from);
+
+}  // namespace thps

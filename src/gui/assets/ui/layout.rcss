@@ -1,0 +1,386 @@
+/* layout.rcss - the persistent v1 shell: top bar, section tab strip, content
+ * slot, prompt bar. Page margins 48 (left/right) and 32 (top/bottom,
+ * action-safe on TVs). Heights: top bar 72, tabs 56, prompt bar 56. */
+
+body {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	font-family: "Inter";
+	font-weight: normal;
+	font-size: 22dp;
+	line-height: 30dp;
+}
+
+div, header, footer, section, main, nav, h1, p {
+	display: block;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+span { display: inline; }
+
+.shell {
+	display: flex;
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	flex-direction: column;
+	padding: 32dp 48dp;
+	gap: 16dp;
+}
+
+.topbar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 0 0 72dp;
+	height: 72dp;
+	gap: 16dp;
+}
+
+.topbar img { width: 64dp; height: 64dp; flex: 0 0 64dp; }
+.topbar .names { display: flex; flex-direction: column; flex: 1 1 0dp; }
+.topbar .status { flex: 0 0 auto; }
+
+.tabstrip {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 0 0 56dp;
+	height: 56dp;
+	gap: 12dp;
+}
+
+.tabstrip .tabs { display: flex; flex-direction: row; flex: 1 1 0dp; gap: 12dp; }
+.tabstrip button.tab { flex: 1 1 0dp; }
+
+.content {
+	display: block;
+	flex: 1 1 0dp;
+	min-height: 0dp;
+	padding: 24dp;
+	border-width: 1dp;
+	border-radius: 20dp;
+	overflow-y: auto;
+}
+
+.promptbar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 0 0 56dp;
+	height: 56dp;
+	gap: 24dp;
+}
+
+.promptbar .prompt { display: flex; flex-direction: row; align-items: center; gap: 8dp; }
+
+/* Sized scrollbar, required wherever overflow is used (see base.rcss). */
+scrollbarvertical { width: 10dp; margin-left: 8dp; }
+scrollbarvertical slidertrack { border-radius: 999dp; }
+scrollbarvertical sliderbar {
+	width: 10dp;
+	min-height: 40dp;
+	border-radius: 999dp;
+}
+scrollbarvertical sliderarrowdec,
+scrollbarvertical sliderarrowinc { width: 0dp; height: 0dp; }
+scrollbarhorizontal { width: 0dp; height: 0dp; }
+
+/* Modal layer: a scrim over the whole shell and one centred card. Hidden
+ * (display: none) until the navigation core has a modal open. */
+.scrim {
+	display: none;
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	background-color: rgba(10, 12, 17, 235);
+}
+
+.modal {
+	display: flex;
+	flex-direction: column;
+	position: absolute;
+	top: 220dp;
+	left: 240dp;
+	right: 240dp;
+	padding: 32dp;
+	gap: 16dp;
+	border-width: 2dp;
+	border-radius: 20dp;
+}
+
+.modal-actions {
+	display: flex;
+	flex-direction: row;
+	gap: 16dp;
+	margin-top: 16dp;
+}
+
+.modal-actions button { flex: 1 1 0dp; }
+
+/* Play section (plan M3). Shape and spacing only; colours are token classes. */
+.play { display: none; flex-direction: column; gap: 12dp; }
+
+.play-hero { display: flex; flex-direction: column; }
+
+.banner {
+	display: none;
+	flex-direction: column;
+	padding: 12dp 20dp;
+	gap: 2dp;
+	border-width: 2dp;
+	border-radius: 12dp;
+}
+
+button.play-primary { width: 100%; min-height: 56dp; line-height: 50dp; border-radius: 16dp; }
+
+.play-actions { display: none; flex-direction: row; gap: 16dp; }
+.play-actions button { flex: 1 1 0dp; }
+
+.summary { display: flex; flex-direction: column; gap: 0dp; }
+.summary-row { display: flex; flex-direction: row; align-items: center; gap: 24dp; min-height: 30dp; }
+.summary-row .sum-label { flex: 0 0 160dp; }
+.summary-row .sum-value { flex: 1 1 0dp; }
+.summary-row button { flex: 0 0 auto; }
+
+.banner.inline { flex-direction: row; align-items: center; gap: 16dp; }
+.banner.inline span:nth-child(2) { flex: 1 1 0dp; min-width: 0dp; }
+.banner.inline button { flex: 0 0 auto; }
+
+/* Starting screen: a full-bleed layer over the whole shell. */
+.starting {
+	display: none;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	gap: 24dp;
+}
+.starting-mark { width: 128dp; height: 128dp; }
+.starting-hint { display: none; flex-direction: row; align-items: center; gap: 12dp; }
+.bar { width: 480dp; height: 12dp; border-radius: 6dp; overflow: hidden; }
+.bar-fill { width: 160dp; height: 12dp; border-radius: 6dp; }
+
+/* Settings section (plan M4): a scrolling list on the left, the detail pane on
+ * the right. The content slot stops scrolling itself (.content.fit) so only the
+ * list scrolls and the footer buttons stay on screen. */
+.content.fit { overflow-y: hidden; padding: 16dp; }
+
+.settings, .profiles {
+	display: none;
+	flex-direction: row;
+	height: 100%;
+	gap: 20dp;
+}
+
+.settings-left { display: flex; flex-direction: column; flex: 1 1 0dp; min-width: 0dp; gap: 8dp; }
+.settings-rows { display: flex; flex-direction: column; flex: 1 1 0dp; min-height: 0dp; overflow-y: auto; gap: 4dp; }
+.settings-foot { display: flex; flex-direction: row; flex: 0 0 56dp; gap: 12dp; }
+.settings-foot button { flex: 1 1 0dp; }
+
+.settings-detail {
+	display: flex;
+	flex-direction: column;
+	flex: 0 0 420dp;
+	padding: 12dp 20dp;
+	gap: 4dp;
+	border-width: 1dp;
+	border-radius: 16dp;
+	overflow-y: auto;
+}
+.settings-detail.hidden { display: none; }
+.settings-detail p { display: block; }
+
+.setting-group { display: block; padding: 6dp 4dp 0dp 4dp; line-height: 26dp; }
+
+button.btn.row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+	text-align: left;
+	padding: 0dp 16dp;
+	min-height: 56dp;
+	line-height: 26dp;
+}
+button.btn.row .row-label { flex: 1 1 0dp; min-width: 0dp; }
+button.btn.row .row-value { flex: 0 0 auto; text-align: right; white-space: nowrap; }
+button.btn.row .dot { flex: 0 0 12dp; width: 12dp; height: 12dp; border-radius: 6dp; }
+button.btn.row .dot.off { visibility: hidden; }
+button.btn.row .row-state { flex: 0 0 auto; }
+
+/* Value picker: a tall card so every value of a long list is a click away. */
+.modal.picker { top: 48dp; bottom: 48dp; left: 280dp; right: 280dp; }
+.picker-list { display: flex; flex-direction: column; flex: 1 1 0dp; min-height: 0dp; overflow-y: auto; gap: 4dp; }
+
+/* First-launch graphics preparation (plan M5): consent, progress, failure. The
+ * partial is mounted into #shell_prepare; shape and spacing only. */
+.prepare { display: none; flex-direction: column; gap: 12dp; }
+.prepare .summary-row { align-items: flex-start; }
+.prepare .summary-row .sum-label { flex: 0 0 200dp; }
+.prep-progress { display: none; flex-direction: column; gap: 8dp; }
+.bar.wide { width: 100%; }
+.prep-actions { display: flex; flex-direction: row; gap: 16dp; }
+.prep-actions button { flex: 1 1 0dp; min-height: 56dp; }
+
+/* First-run setup (plan M5): stepper, welcome, disc browser, checking, copy,
+ * failure. The partial is mounted into #shell_setup; shape and spacing only. */
+.setup { display: none; flex-direction: column; height: 100%; gap: 12dp; }
+.setup-head { display: flex; flex-direction: column; flex: 0 0 auto; gap: 8dp; }
+.setup-titlerow { display: flex; flex-direction: row; align-items: center; gap: 16dp; }
+#setup_title { flex: 1 1 0dp; }
+.setup-steps { display: flex; flex-direction: row; gap: 28dp; }
+.setup-step { display: flex; flex-direction: row; align-items: center; gap: 8dp; }
+.step-dot { display: block; flex: 0 0 12dp; width: 12dp; height: 12dp; border-radius: 6dp; }
+.setup-panel { display: none; flex-direction: column; gap: 10dp; }
+.setup-panel span { display: block; }
+.setup-panel button { width: 100%; }
+.setup-panel.browser { flex: 1 1 0dp; min-height: 0dp; }
+.browser-head { display: flex; flex-direction: row; align-items: center; gap: 16dp; }
+.browser-head span { flex: 1 1 0dp; min-width: 0dp; }
+.browser-head button { flex: 0 0 auto; width: auto; }
+.browser-list { display: flex; flex-direction: column; flex: 1 1 0dp; min-height: 0dp; overflow-y: auto; gap: 4dp; }
+.copy-head { display: flex; flex-direction: row; align-items: center; gap: 16dp; }
+.copy-head span:first-child { flex: 1 1 0dp; }
+.banner-box { display: flex; flex-direction: column; padding: 12dp 20dp; gap: 2dp; border-width: 2dp; border-radius: 12dp; }
+.setup-panel #setup_copy_fill { width: 0%; }
+#prep_setup_step { display: none; }
+
+/* Help, About, Controls, Support report, Settings recovery, toast (plan M6).
+ * Shape and spacing only; colours are token classes. The sections reuse the
+ * Settings two-pane classes (.settings-left/.settings-rows/.settings-foot and
+ * .settings-detail) for Profiles. */
+.help, .support, .recovery {
+	display: none;
+	flex-direction: column;
+	height: 100%;
+	gap: 10dp;
+}
+.recovery { height: auto; }
+.help-block { display: none; flex-direction: column; flex: 1 1 0dp; min-height: 0dp; gap: 8dp; }
+.help-block span, .help-block p { display: block; }
+button.btn.row .row-sub { flex: 2 1 0dp; min-width: 0dp; text-align: right; }
+
+.help-list { overflow-y: auto; }
+
+/* Where are my files? and Troubleshooting (plan M6). */
+.file-rows { display: flex; flex-direction: column; gap: 10dp; margin-bottom: 10dp; }
+.file-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16dp;
+	padding: 10dp 16dp;
+	border-width: 1dp;
+	border-radius: 12dp;
+}
+.file-text { display: flex; flex-direction: column; flex: 1 1 0dp; min-width: 0dp; gap: 2dp; }
+.file-text span { display: block; }
+.file-path { word-break: break-word; }
+.file-open { display: block; flex: 0 0 auto; width: 200dp; }
+.trouble-list { display: flex; flex-direction: column; flex: 1 1 0dp; min-height: 0dp; overflow-y: auto; gap: 8dp; }
+button.btn.row.stack { flex: 0 0 auto; flex-direction: column; align-items: stretch; gap: 2dp; padding: 10dp 16dp; }
+button.btn.row.stack span { display: block; text-align: left; }
+
+/* A scrolling text box that can take focus (About, Controls, support preview). */
+.textbox {
+	display: block;
+	flex: 1 1 0dp;
+	min-height: 0dp;
+	padding: 12dp 16dp;
+	border-width: 3dp;
+	border-radius: 12dp;
+	overflow-y: auto;
+	tab-index: auto;
+	nav: auto;
+}
+.textbox p { display: block; margin-bottom: 10dp; }
+.preview { min-height: 96dp; white-space: pre-wrap; word-break: break-word; }
+.topic-rows { display: flex; flex-direction: column; gap: 2dp; margin-bottom: 10dp; }
+.topic-row { display: flex; flex-direction: row; gap: 20dp; }
+.topic-row .keys { flex: 0 0 300dp; }
+.topic-row .what { flex: 1 1 0dp; min-width: 0dp; }
+
+.support-head { display: flex; flex-direction: row; align-items: center; gap: 16dp; flex: 0 0 auto; }
+.support-head span:first-child { flex: 1 1 0dp; }
+#sup_privacy { flex: 0 0 auto; }
+.support-cols { display: flex; flex-direction: row; gap: 16dp; flex: 0 0 auto; }
+.support-col {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0dp;
+	min-width: 0dp;
+	padding: 8dp 16dp;
+	border-width: 1dp;
+	border-radius: 12dp;
+}
+.support-col span { display: block; }
+.support-actions { display: flex; flex-direction: row; align-items: center; gap: 16dp; flex: 0 0 auto; }
+.support-actions button { flex: 0 0 auto; width: 260dp; }
+.support-actions span { flex: 1 1 0dp; min-width: 0dp; }
+
+.recovery-head { display: flex; flex-direction: row; align-items: center; gap: 16dp; }
+.recovery-head span:first-child { flex: 1 1 0dp; }
+.recovery p, .recovery span { display: block; }
+.recovery-head .chip { display: inline-block; flex: 0 0 auto; }
+.recovery button { width: 100%; }
+.rec-row { display: flex; flex-direction: row; gap: 16dp; }
+.rec-row button { flex: 1 1 0dp; width: auto; }
+.recovery-details {
+	display: none;
+	flex-direction: column;
+	padding: 10dp 16dp;
+	gap: 6dp;
+	border-width: 1dp;
+	border-radius: 12dp;
+}
+.recovery-details p { display: block; word-break: break-word; }
+
+.toast {
+	display: none;
+	position: absolute;
+	left: 240dp;
+	right: 240dp;
+	bottom: 104dp;
+	padding: 12dp 24dp;
+	text-align: center;
+	border-width: 2dp;
+	border-radius: 16dp;
+}
+
+/* Large text (plan 2.8): LauncherApp sets `big` on the shell at >= 130%. At 150%
+ * the 1280x720 window is only 853x480 dp, so the chrome is compacted (one-line
+ * top bar, tighter margins, a one-line prompt bar without the Sections hint), modals use the whole window and
+ * the detail pane becomes a drawer over the list that Y opens. The 18 dp text and
+ * 56 dp target floors are never relaxed. */
+body.big .shell { padding: 12dp 24dp; gap: 8dp; }
+body.big .topbar { flex: 0 0 56dp; height: 56dp; gap: 12dp; }
+body.big .topbar img { width: 48dp; height: 48dp; flex: 0 0 48dp; }
+body.big #shell_sublabel { display: none; }
+body.big .content { padding: 12dp; }
+body.big .content.fit { padding: 8dp; overflow-y: auto; }
+body.big .promptbar { flex: 0 0 auto; height: auto; min-height: 56dp; flex-wrap: wrap; gap: 0dp 14dp; }
+body.big .modal { top: 16dp; left: 32dp; right: 32dp; padding: 20dp; gap: 10dp; }
+body.big .modal.picker { top: 16dp; bottom: 16dp; left: 32dp; right: 32dp; }
+body.big .settings, body.big .profiles { position: relative; flex-direction: column; }
+body.big .settings-detail {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	flex: 0 0 auto;
+	max-height: 75%;
+}
+body.big .toast { left: 32dp; right: 32dp; bottom: 80dp; }

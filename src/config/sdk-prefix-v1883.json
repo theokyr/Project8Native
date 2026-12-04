@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "prefix": "0.10.0-thp8-v1883-adee-portable",
+ "series": "series.prefix-v1883",
+ "upstream": {
+  "tag": "v0.10.0",
+  "commit": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+  "absent_submodules": [
+   "thirdparty/moltenvk",
+   "thirdparty/vulkan-loader"
+  ],
+  "absent_submodules_reason": "macOS/Windows only; not configured on Linux and not in the local object store"
+ },
+ "fork": {
+  "remote": "<fork remote>/rexglue-thp8.git",
+  "branch": "thp8/v0.10.0-prefix",
+  "commit": "dc5af47a2eb602e174225c0334c41a8f5a56cc13",
+  "note": "one commit per series entry, generated from the series by applying it to v0.10.0; the series is the source of truth, the branch is its mirror"
+ },
+ "source_manifest_sha256": "e1f696bf4711ce2f2465ee77784637eb17ea934ad2ab6ba35a25151d45c2f977",
+ "build": {
+  "image": "localhost/gp-portable-build:ubuntu24.04",
+  "image_id": "a1f7ccf5f480",
+  "compiler": "Ubuntu clang version 20.1.8 (++20250804090239+87f0227cb601-1~exp1~20250804210352.139)",
+  "configurations": [
+   "RelWithDebInfo",
+   "Release"
+  ],
+  "source_date_epoch": 1790598360,
+  "source_date_epoch_reason": "the prefix's rex/version.h records REXGLUE_BUILD_TIMESTAMP 20260928_1226 (UTC)",
+  "version_string": "0.10.0.0-dev.unknown",
+  "cpuset": "0-3",
+  "optimization_level": "3",
+  "optimization_level_reason": "the prefix's CMakeCache.txt has REXGLUE_OPTIMIZATION_LEVEL=3 (patch 0059); without it every TU compiles at the configuration default",
+  "tests": "the prefix's build tree had REXGLUE_BUILD_TESTS=ON; tests are not installed and build.sh cannot pass the option, so the rebuild leaves it OFF"
+ },
+ "third_party": "the v0.10.0 submodule gitlinks, unmodified; every installed third-party header is byte-equal to them",
+ "proof": {
+  "date": "2026-10-16",
+  "command": "tools/sdk_prefix.py all --upstream <upstream rexglue-sdk checkout> --work <new dir> --live <prefix>",
+  "installed_files": "1234 of 1234 non-library files byte-equal (all headers, CMake packages, share/)",
+  "objects": "834 of 834 compiled objects byte-identical to the prefix's build tree in Release and in RelWithDebInfo",
+  "libraries": "bin/rexglue and every Release library byte-identical (25 files, librexruntime.so and librexgpu-xenos.so included)",
+  "residual": "the RelWithDebInfo third-party static libraries (fmt, spdlog, FFmpeg, glslang/SPIRV, xxhash, o1heap, mspack, aes128, TracyClient) in the prefix were compiled by the HOST's clang 22.1.8 into the shared out/ directory at 15:22, before the container build linked them; librexruntimerd.so carries 83 such compile units and librexgpu-xenosrd.so 9. The container rebuild compiles them with its pinned clang 20.1.8, so those libraries and the two rd shared libraries differ in size and in template-instantiation symbols, with every rex compile unit identical."
+ },
+ "latest_base_staged": {
+  "status": "staged, not the default; switching is the owner's decision",
+  "upstream": "rexglue/rexglue-sdk development bd833a2ab69d305f99ddf57418fc38ffec8af93d (nightly-20261002-bd833a2a, v0.10.0 + 24 commits)",
+  "fork_branch": "thp8/main",
+  "fork_commit": "bf8e3c85daba982f1f5f9b5759de77049912b405",
+  "dropped": [
+   "0002 (upstream e9d4425 bumps MoltenVK)",
+   "0138c (keeps upstream's Vulkan 1.4.357 / SPIR-V pins)"
+  ],
+  "ported": [
+   "0001 rexglue_cmake.inja: REXGLUE_MANIFEST_DIR kept, names.original per upstream 5cf287f",
+   "0001 xam_content.cpp: debug log kept, upstream X_ERROR_SUCCESS test (ee20900)",
+   "0001 init_command.cpp: manifest_file from names.original (snake_case removed upstream)",
+   "0003 rexglue_vulkan_stack.cmake: upstream MoltenVK pin",
+   "0091 rex_app.cpp: include lists merged"
+  ],
+  "added": [
+   "fix(rexglue): refreshed rexglue.cmake keeps the manifest's project name (upstream 5cf287f made it thpsp8_pch.h for thps_p8)"
+  ],
+  "verified": "SDK builds (both configs) and the title builds and links against it in the container; title source needed no change"
+ }
+}

@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "made": "2026-11-04T17:09:22",
+ "deck_user_data": "~/.local/state/recomp-bench/player533seed/profiles/default",
+ "runs": [
+  "zs533-1",
+  "zs533-2"
+ ],
+ "stage": "native-zeroemu-dv532",
+ "files": {
+  "native-scene-artifacts-v1.txt": {
+   "bytes": 42886,
+   "sha256": "c2708bcaeab07843c8b180dc38703e0b3978200409e39e5ca3fd711da128ea5a"
+  },
+  "native-vk-pipeline-cache.bin": {
+   "bytes": 2967728,
+   "sha256": "edf7776267d4e5f659fb9b28f1e9773d7ca7f6ecff1cd93edb27de2ac8da37bd"
+  },
+  "native-texture-preconvert-v2/177DF6593323BF63.txt": {
+   "bytes": 74152,
+   "sha256": "73597dcc4579750def8d5c9f2a2aae41a34660ab2ddacf1c45bf61b18ea24155"
+  },
+  "native-texture-preconvert-v2/256F4A1290D876F1.txt": {
+   "bytes": 141036,
+   "sha256": "5d7cbb93ed3817f9bb744004631e9380102dbb255e37b065cf76e2eac8ea7a6d"
+  },
+  "native-texture-preconvert-v2/35FEC1A981BE4CF8.txt": {
+   "bytes": 118772,
+   "sha256": "9a0fb9367b5f18851f0c7130d0251a26194a480e141dd0e8c1f225c6153f2ec2"
+  },
+  "native-texture-preconvert-v2/4A6DDFC92B3B4F87.txt": {
+   "bytes": 280784,
+   "sha256": "3920e41d109f3388c104cb9c5e57375951f9e9b24d6e069445fbbfe18dcbe2de"
+  },
+  "native-texture-preconvert-v2/4B9A9B873E08BE99.txt": {
+   "bytes": 79304,
+   "sha256": "bd3b76e201c8b0dc05422ca983e4ccce2b0bd6ddb03ee273774baefdf65de797"
+  },
+  "native-texture-preconvert-v2/50BBE6E48A5D0146.txt": {
+   "bytes": 55660,
+   "sha256": "7539aa988522a2be8aab211ac379ffe39140be59c606eecdfc360b2017a344d5"
+  },
+  "native-texture-preconvert-v2/64A8FCD6477974C6.txt": {
+   "bytes": 251344,
+   "sha256": "f195d310a3b34c968efc64394e5ad5279cd6c0117099a70624f3d2438aa43968"
+  },
+  "native-texture-preconvert-v2/6B72A8B751ECE476.txt": {
+   "bytes": 77464,
+   "sha256": "eedf8c25dd6eb608f113a37f43b5ce437d6f60f26d3db2896662a4e070a6b4c4"
+  },
+  "native-texture-preconvert-v2/81DE19198376E59C.txt": {
+   "bytes": 25760,
+   "sha256": "de79ea4f0dd25b6c75f15a2da850aa9c4232b59dd8377542e0e4561b526b3c37"
+  },
+  "native-texture-preconvert-v2/829363F77C8D7D24.txt": {
+   "bytes": 144716,
+   "sha256": "44dd0810c02f563550bc40fc240aa1d1c9118da1a4047dd6da92ea5cc03724e7"
+  },
+  "native-texture-preconvert-v2/A2603BF73850EF34.txt": {
+   "bytes": 183172,
+   "sha256": "6e89572b6ac2b98aa85768cf3a0e2386bf48b2d34968b6cdbb926aff151bb49c"
+  },
+  "native-texture-preconvert-v2/D051C7B08D0A189A.txt": {
+   "bytes": 165692,
+   "sha256": "39e77aecc32c32cd24680db07636d80cbb8e652a76eb58da80edbe7c1810c49f"
+  },
+  "native-texture-preconvert-v2/FA2EBAA3F7023E8F.txt": {
+   "bytes": 184092,
+   "sha256": "881f011199830ad9fba6d0e1bb0c7b29c1c3b7506382ce73df67c082df586e02"
+  }
+ }
+}

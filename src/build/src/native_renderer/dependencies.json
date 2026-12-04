@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "plume": {
+    "origin": "https://github.com/zolaware/plume.git",
+    "revision": "de0f70f75087242ce92516dd587ecadff25385db",
+    "license": "MIT",
+    "notice": "licenses/Plume.txt",
+    "admission": "recomp/build/cmake/native_renderer.cmake",
+    "adapter": "plume_backend.cpp"
+  },
+  "bringup_shader_tools": {
+    "glslangValidator": {
+      "version": "16.4.0",
+      "sha256": "ea9855f4b4a4fb47f2821957fb1946d1f8fee4dc9721b341cca96acf0a2aa444"
+    },
+    "spirv-val": {
+      "sha256": "02fae2475ba0f3cb4987aca3c9eb938e8543cf269244bfcb856d8e0c252c753b"
+    }
+  },
+  "xenos_texture_addressing": {
+    "origin": "https://github.com/rexglue/rexglue-sdk",
+    "revision": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+    "source": "src/graphics/pipeline/texture/util.cpp",
+    "source_sha256": "c16fb6f11fbfe4327d8e648353b8f10f661d5f3b7520ef831cfc67ce1569b81d",
+    "license": "BSD-3-Clause",
+    "notice": "licenses/ReXGlue-Xenia.txt",
+    "scope": "2D/cube block tiling, six-face subresource strides and packed mip-zero offsets; no SDK runtime linkage"
+  },
+  "xenos_shader_resources": {
+    "origin": "https://github.com/rexglue/rexglue-sdk",
+    "revision": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+    "sources": {
+      "include/rex/graphics/format/ucode.h": "e820997c448f0fe4734738cac1526b841dde947e2dac568f56c022d1a55a59fb",
+      "src/graphics/pipeline/shader/translator.cpp": "448576e802b52019481f58168bc82f6192b426493870491a4db7e394410aac10",
+      "src/graphics/vulkan/command_processor.cpp": "4afde457c55f23a96c34fd5b2cb7601136ac54c487532db999ccf414765d683c",
+      "include/rex/graphics/xenos.h": "f7dcbf856feaeb0350c9c9aaf5c16a768b4147fc487819cd513e0cc68fc16fd5",
+      "src/graphics/pipeline/shader/spirv_translator_fetch.cpp": "b4cba3533cb7f5bdf92206493b49ded9e4e781194a23d363ffabd06ebda77e39",
+      "include/rex/math.h": "1ed06133477ba37e623701b7961df0eb82bc95ef15897d9f53ff4f313f31d91f",
+      "src/graphics/pipeline/shader/interpreter.cpp": "058bbd8643bc05c61b516c91f195fc34e788026d2ae0e1d001ba951ae97b179e"
+    },
+    "license": "BSD-3-Clause",
+    "notice": "licenses/ReXGlue-Xenia.txt",
+    "scope": "Authored static exec/fetch resource and declaration analysis; mini-fetch addressing inheritance and CPU float32 xyz, packed UNORM color, SNORM direction and Xenos half-float lane preparation with finite exponent31 and exponent0 flushed to signed zero; destination writes and shader ALU remain separate; no SDK runtime linkage"
+  },
+  "xenos_index_preparation": {
+    "origin": "https://github.com/rexglue/rexglue-sdk",
+    "revision": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+    "sources": {
+      "src/graphics/primitive_processor.cpp": "2b45bb49ea6307eab3decc31a65ead8b60951238dadbb8677124a77b7ce3cd8e",
+      "include/rex/graphics/registers.h": "2ccf7732db706133acfec34f7d70659e3d12b0533bc51e8b95ca8137cc4d1c40",
+      "src/graphics/pipeline/shader/spirv_translator.cpp": "aa54b0c4b5ea66e5aa4a0fa984a5080863e02b6dcf337d70e65df92c5c8343fd"
+    },
+    "license": "BSD-3-Clause",
+    "notice": "licenses/ReXGlue-Xenia.txt",
+    "scope": "Authored reset-before-offset/clamp and primitive conversion; 16-bit elements with 32-bit swap modes remain unqualified and rejected; no SDK runtime linkage"
+  },
+  "xenos_cube_sampling": {
+    "origin": "https://github.com/rexglue/rexglue-sdk",
+    "revision": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+    "sources": {
+      "src/graphics/pipeline/shader/spirv_translator_alu.cpp": "dfe92d0b216c4d580ac7cbec8605b223d6af6c8ef38f87ec34f4db19c97a5f01",
+      "src/graphics/pipeline/shader/spirv_translator_fetch.cpp": "b4cba3533cb7f5bdf92206493b49ded9e4e781194a23d363ffabd06ebda77e39"
+    },
+    "license": "BSD-3-Clause",
+    "notice": "licenses/ReXGlue-Xenia.txt",
+    "scope": "Authored cube face selection, source coordinate reconstruction and subtexel sampling correction; no SDK runtime linkage"
+  }
+}

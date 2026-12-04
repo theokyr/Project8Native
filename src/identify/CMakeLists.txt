@@ -23,11 +23,20 @@ if(NOT DEFINED THPS_P8_SDK_ROOT)
   set(THPS_P8_SDK_ROOT "" CACHE PATH "Prebuilt rexglue SDK prefix")
 endif()
 
-if(NOT EXISTS "${THPS_P8_SDK_ROOT}/include/rex/filesystem/devices/disc_image_device.h")
-  message(FATAL_ERROR
-    "rexglue SDK not found at ${THPS_P8_SDK_ROOT}.\n"
-    "Pass -DTHPS_P8_SDK_ROOT=<prefix> pointing at the same SDK the game builds against.")
+# Which SDK this is, exactly as the game's CMakeLists decides it (THPS_P8_SDK_GENERATION: empty = detect, fork or
+# upstream). The fork ships one librexruntime and DiscImageDevice; the upstream SDK ships rexglue_project and a
+# modular runtime whose GDFX reader is the librexfilesystem module, loaded by rex::Init.
+set(THPS_P8_SDK_GENERATION "" CACHE STRING "rexglue SDK generation: empty (detect), fork or upstream")
+if(THPS_P8_SDK_GENERATION STREQUAL "")
+  if(EXISTS "${THPS_P8_SDK_ROOT}/lib/cmake/rexglue/rexglue_project.cmake")
+    set(_thps_generation upstream)
+  else()
+    set(_thps_generation fork)
+  endif()
+else()
+  set(_thps_generation "${THPS_P8_SDK_GENERATION}")
 endif()
+message(STATUS "thps_p8_identify: rexglue SDK generation ${_thps_generation}")
 
 add_executable(thps_p8_identify main.cpp)
 # `..` so the shared dump table is reached as "common/supported_dumps.h", the
@@ -36,40 +45,59 @@ target_include_directories(thps_p8_identify PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/..
   "${THPS_P8_SDK_ROOT}/include")
 
-# The runtime, matching this build's configuration - and it has to match,
-# because only one copy may end up beside the executables in the portable
-# directory. The SDK suffixes its libraries by config (none / rd / d), and a
-# binary that links a different suffix than the game does drags a second copy of
-# the whole runtime into the install, each with its own kernel-state singleton.
-# That is not a theoretical tidiness problem: it is a null dereference the first
-# time the two disagree about which one is initialised.
-#
-# Named by hand rather than via a CMake package because the SDK prefix ships
-# none, and the file naming differs per platform: an import library on Windows,
-# a shared object or dylib elsewhere.
-set(_thps_rt_suffix "")
-if(CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
-  set(_thps_rt_suffix "rd")
-elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
-  set(_thps_rt_suffix "d")
-endif()
-
-if(WIN32)
-  set(_thps_rt "${THPS_P8_SDK_ROOT}/lib/rexruntime${_thps_rt_suffix}.lib")
-elseif(APPLE)
-  set(_thps_rt "${THPS_P8_SDK_ROOT}/lib/librexruntime${_thps_rt_suffix}.dylib")
+if(_thps_generation STREQUAL "upstream")
+  if(NOT EXISTS "${THPS_P8_SDK_ROOT}/lib/cmake/rexglue/rexglue_project.cmake")
+    message(FATAL_ERROR
+      "THPS_P8_SDK_GENERATION=upstream, but ${THPS_P8_SDK_ROOT} is not an upstream-generation rexglue prefix.")
+  endif()
+  target_compile_definitions(thps_p8_identify PRIVATE THPS_P8_IDENTIFY_UPSTREAM=1)
+  # librexbase only (rex::Init, the interface factory, sha256). The filesystem module is loaded by name at run time from
+  # the executable's folder, in the same configuration suffix as librexbase, so nothing else is linked.
+  list(PREPEND CMAKE_PREFIX_PATH "${THPS_P8_SDK_ROOT}")
+  find_package(rexglue CONFIG REQUIRED)
+  target_link_libraries(thps_p8_identify PRIVATE rex::base)
 else()
-  set(_thps_rt "${THPS_P8_SDK_ROOT}/lib/librexruntime${_thps_rt_suffix}.so")
-endif()
+  target_compile_definitions(thps_p8_identify PRIVATE THPS_P8_IDENTIFY_UPSTREAM=0)
+  if(NOT EXISTS "${THPS_P8_SDK_ROOT}/include/rex/filesystem/devices/disc_image_device.h")
+    message(FATAL_ERROR
+      "rexglue SDK not found at ${THPS_P8_SDK_ROOT}.\n"
+      "Pass -DTHPS_P8_SDK_ROOT=<prefix> pointing at the same SDK the game builds against.")
+  endif()
+  # The runtime, matching this build's configuration - and it has to match,
+  # because only one copy may end up beside the executables in the portable
+  # directory. The SDK suffixes its libraries by config (none / rd / d), and a
+  # binary that links a different suffix than the game does drags a second copy of
+  # the whole runtime into the install, each with its own kernel-state singleton.
+  # That is not a theoretical tidiness problem: it is a null dereference the first
+  # time the two disagree about which one is initialised.
+  #
+  # Named by hand rather than via a CMake package because the SDK prefix ships
+  # none, and the file naming differs per platform: an import library on Windows,
+  # a shared object or dylib elsewhere.
+  set(_thps_rt_suffix "")
+  if(CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
+    set(_thps_rt_suffix "rd")
+  elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(_thps_rt_suffix "d")
+  endif()
 
-if(NOT EXISTS "${_thps_rt}")
-  message(FATAL_ERROR
-    "rexglue runtime not found at ${_thps_rt}.\n"
-    "The SDK prefix must carry the ${CMAKE_BUILD_TYPE} configuration, because the\n"
-    "game and this tool have to load the same one.")
-endif()
+  if(WIN32)
+    set(_thps_rt "${THPS_P8_SDK_ROOT}/lib/rexruntime${_thps_rt_suffix}.lib")
+  elseif(APPLE)
+    set(_thps_rt "${THPS_P8_SDK_ROOT}/lib/librexruntime${_thps_rt_suffix}.dylib")
+  else()
+    set(_thps_rt "${THPS_P8_SDK_ROOT}/lib/librexruntime${_thps_rt_suffix}.so")
+  endif()
 
-target_link_libraries(thps_p8_identify PRIVATE "${_thps_rt}")
+  if(NOT EXISTS "${_thps_rt}")
+    message(FATAL_ERROR
+      "rexglue runtime not found at ${_thps_rt}.\n"
+      "The SDK prefix must carry the ${CMAKE_BUILD_TYPE} configuration, because the\n"
+      "game and this tool have to load the same one.")
+  endif()
+
+  target_link_libraries(thps_p8_identify PRIVATE "${_thps_rt}")
+endif()
 
 # Keep the builder's home directory out of the binary: __FILE__ bakes absolute
 # paths into string literals that stripping does not remove. clang-cl ignores
@@ -102,4 +130,26 @@ if(NOT WIN32)
   set_target_properties(thps_p8_identify PROPERTIES
     BUILD_WITH_INSTALL_RPATH ON
     INSTALL_RPATH $<IF:$<BOOL:${APPLE}>,@loader_path,$ORIGIN>)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  add_test(NAME installed_xex_identification
+    COMMAND Python3::Interpreter
+            "${CMAKE_CURRENT_SOURCE_DIR}/test_installed_xex.py"
+            "$<TARGET_FILE:thps_p8_identify>")
+  if(WIN32)
+    set_tests_properties(installed_xex_identification PROPERTIES
+      ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:${THPS_P8_SDK_ROOT}/bin;PATH=path_list_prepend:${THPS_P8_SDK_ROOT}/lib")
+  elseif(APPLE)
+    set_tests_properties(installed_xex_identification PROPERTIES
+      ENVIRONMENT_MODIFICATION
+        "DYLD_LIBRARY_PATH=path_list_prepend:${THPS_P8_SDK_ROOT}/lib")
+  else()
+    set_tests_properties(installed_xex_identification PROPERTIES
+      ENVIRONMENT_MODIFICATION
+        "LD_LIBRARY_PATH=path_list_prepend:${THPS_P8_SDK_ROOT}/lib")
+  endif()
 endif()

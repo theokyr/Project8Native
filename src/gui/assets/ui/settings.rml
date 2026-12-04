@@ -1,0 +1,25 @@
+<partial>
+	<!-- The Settings section (plan M4). Not a document: LauncherApp reads this
+	     file and mounts everything between the <partial> tags into
+	     #shell_settings of shell.rml. The rows themselves are generated from the
+	     schema + presentation table into #settings_rows (launcher_settings_view);
+	     this fragment is the fixed frame: the scrolling list, its footer
+	     button (Reset all), and the detail pane. Ids are stable; every string comes from
+	     the catalog. Colours come only from the token classes. -->
+	<div id="settings_left" class="settings-left">
+		<div id="settings_rows" class="settings-rows"></div>
+		<div class="settings-foot">
+			<button id="settings_reset_all" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+		</div>
+	</div>
+	<div id="settings_detail" class="settings-detail bg-0 bd-line">
+		<span id="detail_title" class="t-heading fg-text-1"></span>
+		<p id="detail_default" class="t-caption fg-text-1"></p>
+		<p id="detail_effect" class="t-caption fg-text-1"></p>
+		<p id="detail_changed" class="t-label fg-accent"></p>
+		<p id="detail_problem" class="t-label fg-danger"></p>
+		<p id="detail_help" class="t-body fg-text-2"></p>
+		<p id="detail_extra" class="t-caption fg-text-2"></p>
+		<p id="detail_dependency" class="t-caption fg-text-2"></p>
+	</div>
+</partial>

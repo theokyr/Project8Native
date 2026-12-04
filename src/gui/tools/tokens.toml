@@ -1,0 +1,194 @@
+# Single source of the launcher v1 design tokens (plan 2026-11-16, section 2.4).
+# tools/gen_tokens.py turns this into assets/ui/tokens-default.rcss and
+# tokens-hc.rcss and refuses to write either if a declared pair misses its ratio.
+# Colours are opaque #rrggbb only: no alpha text, ever.
+
+[themes.default]
+# Direction A "Crimson Night" (docs/p8-native/branding/launcher-style.html,
+# the owner's pick for v1): cool near-black neutrals, the mark's crimson
+# reserved for the one primary action, progress and the selected-tab / focus bar.
+bg-0 = "#0a0c11"        # window
+bg-1 = "#12151c"        # surface (content card, tab at rest)
+bg-2 = "#1d222d"        # raised (rows, buttons, selected tab, key chips, progress track)
+line = "#69758c"        # strong border: card and control outlines (3:1)
+text-1 = "#f5f6f8"
+text-2 = "#b8beca"
+text-3 = "#8c94a4"      # disabled / meta, never essential
+accent = "#e5000b"      # brand crimson: FILL only (primary button, progress, markers)
+on-accent = "#ffffff"   # label on an accent fill
+accent-text = "#ff6670" # crimson lightened for text on dark surfaces (values, links)
+ok = "#3ddc84"
+warn = "#ffb020"
+danger = "#ff8b7e"      # coral, deliberately not the brand crimson
+focus-ring = "#ffffff"
+
+[themes.hc]
+# Re-derived from A: pure black surfaces with a cool raised tone, pale crimson
+# accent (dark label on it) so every text pair reaches 12:1, yellow focus ring.
+bg-0 = "#000000"
+bg-1 = "#000000"
+bg-2 = "#16181d"
+line = "#ffffff"
+text-1 = "#ffffff"
+text-2 = "#f0f1f4"
+text-3 = "#d0d4dc"
+accent = "#ffb3b8"
+on-accent = "#000000"
+accent-text = "#ffb3b8"
+ok = "#5dff9f"
+warn = "#ffc83d"
+danger = "#ff9f80"
+focus-ring = "#ffff00"
+
+# Contrast pairs every theme must meet. kind = text (4.5 default / 7 for hc)
+# or ui (3:1 non-text boundary). `min` applies to the default theme, `min_hc`
+# to the high-contrast theme.
+[[pair]]
+fg = "text-1"
+bg = "bg-1"
+min = 7.0
+min_hc = 12.0
+[[pair]]
+fg = "text-1"
+bg = "bg-2"
+min = 7.0
+min_hc = 12.0
+[[pair]]
+fg = "text-2"
+bg = "bg-1"
+min = 7.0
+min_hc = 12.0
+[[pair]]
+fg = "text-2"
+bg = "bg-0"
+min = 7.0
+min_hc = 12.0
+[[pair]]
+fg = "text-3"
+bg = "bg-1"
+min = 4.5
+min_hc = 7.0
+# Accent as text: WCAG AA for body text (A's #ff6670 is 6.4:1 on the surface,
+# 5.6:1 on a raised row). Brand #e5000b itself is only 3.8:1 here: fill only.
+[[pair]]
+fg = "accent-text"
+bg = "bg-1"
+min = 4.5
+min_hc = 12.0
+[[pair]]
+fg = "accent-text"
+bg = "bg-2"
+min = 4.5
+min_hc = 7.0
+[[pair]]
+fg = "accent-text"
+bg = "bg-0"
+min = 4.5
+min_hc = 12.0
+# Label on the crimson fill (white on #e5000b, 4.84:1; labels are 20 dp semibold).
+[[pair]]
+fg = "on-accent"
+bg = "accent"
+min = 4.5
+min_hc = 12.0
+# The fill itself as a UI boundary (primary button on the card, progress on the window).
+[[pair]]
+fg = "accent"
+bg = "bg-1"
+min = 3.0
+min_hc = 7.0
+[[pair]]
+fg = "accent"
+bg = "bg-0"
+min = 3.0
+min_hc = 7.0
+[[pair]]
+fg = "ok"
+bg = "bg-1"
+min = 7.0
+min_hc = 12.0
+[[pair]]
+fg = "warn"
+bg = "bg-1"
+min = 7.0
+min_hc = 12.0
+[[pair]]
+fg = "danger"
+bg = "bg-1"
+min = 4.5
+min_hc = 7.0
+[[pair]]
+fg = "bg-0"
+bg = "ok"
+min = 7.0
+min_hc = 12.0
+[[pair]]
+fg = "bg-0"
+bg = "warn"
+min = 7.0
+min_hc = 12.0
+[[pair]]
+fg = "bg-0"
+bg = "danger"
+min = 4.5
+min_hc = 7.0
+[[pair]]
+fg = "line"
+bg = "bg-1"
+min = 3.0
+min_hc = 7.0
+[[pair]]
+fg = "focus-ring"
+bg = "bg-2"
+min = 3.0
+min_hc = 7.0
+
+# Type scale: size / line in dp, weight 400|600|700. Nothing below 18.
+# Display face Space Grotesk (display/title/heading), UI face Inter (the body
+# default in layout.rcss). Each weight used here ships as a static instance.
+[type.display]
+size = 40
+line = 44
+weight = 700
+family = "Space Grotesk"
+[type.title]
+size = 30
+line = 36
+weight = 700
+family = "Space Grotesk"
+[type.heading]
+size = 24
+line = 30
+weight = 600
+family = "Space Grotesk"
+[type.body]
+size = 22
+line = 30
+weight = 400
+[type.label]
+size = 20
+line = 26
+weight = 600
+[type.caption]
+size = 18
+line = 24
+weight = 400
+[type.mono]
+size = 18
+line = 24
+weight = 400
+family = "Noto Sans Mono"
+
+[space]
+s1 = 4
+s2 = 8
+s3 = 12
+s4 = 16
+s5 = 24
+s6 = 32
+s7 = 48
+
+[radius]
+control = 12
+chip = 8
+modal = 20

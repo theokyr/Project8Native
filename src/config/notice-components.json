@@ -1,0 +1,973 @@
+{
+ "schema": 1,
+ "reviewed": "2026-11-16 against the stage-pb615rl release archive: SDK thp8-main-bd833a2 prefix (v0.10.0 + series), SDL3 3.2.18, SDL3_image 3.2.4, RmlUi 5888744, Plume 621d9bc; upstream-SDK layout rows added 2026-11-17 against stage-pb626rc (SDK thp8-upstream-2026-11-portable: librexbase/ppc/kernel/app/xam/xbdm/filesystem/hid/apu/ui/gpu + sdl3 drivers)",
+ "how_to_update": [
+  "This table is the reviewed list of third-party components the v1 archive carries. package_native_release.py reads it; nothing else needs editing for a new component.",
+  "A shipped ELF whose printable strings match a component's 'signatures' (or whose C++ top-level namespaces match 'namespaces') must have that component's NOTICE heading.",
+  "A top-level namespace in a shipped ELF that no component claims (and is not in 'first_party_namespaces') fails the package: a new static component needs a row here.",
+  "'text' is a file under recomp/config/notice-licences/ (or @plume_license); it is appended to the NOTICE when the base NOTICE (tools/make_notice.py of the public tree) lacks the heading. 'base': true means the base NOTICE is expected to carry the entry already.",
+  "After the SDK port: rebuild the stage, run `package_native_release.py --release`, and fix every failure by adding or removing rows; rows tagged 'sdk: REMOVED' are the ones the port plan says disappear, 'sdk: re-verify' are submodules whose pins may move."
+ ],
+ "first_party_namespaces": [
+  "thps",
+  "thp8",
+  "thps8",
+  "ThpsP8App",
+  "debug_panel",
+  "native_indicator",
+  "parity_capture",
+  "rexglue_input_record",
+  "rexglue_script_input",
+  "_GLOBAL__N_1",
+  "__gnu_cxx",
+  "__cxxabiv1",
+  "__cxx11",
+  "_Guard",
+  "_Terminator",
+  "std",
+  "launcher",
+  "dump_gate",
+  "thps_p8"
+ ],
+ "expected_after_sdk_port": [
+  {
+   "name": "Vulkan SDK (LunarG) headers, loader, VMA, SPIRV-Tools/Headers",
+   "note": "now come from the build image's Vulkan SDK >= 1.4.313: their texts move from the SDK thirdparty/ files to the SDK package's licence files"
+  }
+ ],
+ "components": [
+  {
+   "marker": "ReXGlue SDK",
+   "also_markers": [
+    "Xenia"
+   ],
+   "ships_in": [
+    "thps_p8_real",
+    "thps_p8_identify",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "translator/thps_p8_translate",
+    "translator/thp8-shader-translator",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "_ZN3rex"
+   ],
+   "namespaces": [
+    "rex",
+    "PPCContext"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify: the upstream LICENSE may change its copyright lines; make_notice.py reads it from the SDK tree each time",
+   "id": "rexglue-sdk",
+   "name": "ReXGlue SDK",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "marker": "FFmpeg - LGPL",
+   "ships_in": [
+    "thps_p8_real",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "\\bav_malloc\\b",
+    "avcodec_[a-z_]+",
+    "\\bff_[a-z0-9_]{6,}"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify: the FFmpeg fork pin (wmarti 0604b46) is a submodule the port may move; relink instructions in docs/RELINKING.md must follow",
+   "id": "ffmpeg",
+   "name": "FFmpeg",
+   "licence": "LGPL-2.1-or-later"
+  },
+  {
+   "marker": "libmspack - LGPL",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "mspack_[a-z_]+",
+    "\\blzxd_[a-z_]+"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify (submodule)",
+   "id": "libmspack",
+   "name": "libmspack",
+   "licence": "LGPL-2.1"
+  },
+  {
+   "marker": "SPIRV-Tools - Apache-2.0",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "_ZN8spvtools"
+   ],
+   "namespaces": [
+    "spvtools",
+    "spvutils"
+   ],
+   "base": true,
+   "sdk_port": "sdk: REMOVED as a submodule by the port (upstream takes it from the Vulkan SDK); if the new runtime links it from the LunarG SDK the text source changes",
+   "id": "spirv-tools",
+   "name": "SPIRV-Tools",
+   "licence": "Apache-2.0"
+  },
+  {
+   "marker": "SPIRV-Headers - MIT-like",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "translator/thps_p8_translate",
+    "translator/thp8-shader-translator"
+   ],
+   "signatures": [
+    "_ZN3spv"
+   ],
+   "namespaces": [
+    "spv"
+   ],
+   "base": true,
+   "sdk_port": "sdk: REMOVED as a submodule by the port (Vulkan SDK supplies it)",
+   "id": "spirv-headers",
+   "name": "SPIRV-Headers",
+   "licence": "MIT-like"
+  },
+  {
+   "marker": "fmt - MIT",
+   "ships_in": [
+    "thps_p8_real",
+    "thps_p8_identify",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "translator/thps_p8_translate",
+    "translator/thp8-shader-translator"
+   ],
+   "signatures": [
+    "_ZN3fmt"
+   ],
+   "namespaces": [
+    "fmt"
+   ],
+   "base": true,
+   "sdk_port": "sdk: REMOVED as a submodule by the port; may come from a system or vendored package instead",
+   "id": "fmt",
+   "name": "fmt",
+   "licence": "MIT"
+  },
+  {
+   "marker": "spdlog - MIT",
+   "ships_in": [
+    "thps_p8_real",
+    "thps_p8_identify",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "translator/thps_p8_translate",
+    "translator/thp8-shader-translator",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "_ZN6spdlog"
+   ],
+   "namespaces": [
+    "spdlog"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify (submodule)",
+   "id": "spdlog",
+   "name": "spdlog",
+   "licence": "MIT"
+  },
+  {
+   "marker": "toml++ - MIT",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "_ZN4toml"
+   ],
+   "namespaces": [
+    "toml"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify (submodule)",
+   "id": "tomlplusplus",
+   "name": "toml++",
+   "licence": "MIT"
+  },
+  {
+   "marker": "CLI11 - BSD-3-Clause",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "_ZN3CLI"
+   ],
+   "namespaces": [
+    "CLI"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify (submodule)",
+   "id": "cli11",
+   "name": "CLI11",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "marker": "Dear ImGui - MIT",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "_ZN5ImGui",
+    "_ZN7ImDrawList"
+   ],
+   "namespaces": [
+    "Im[A-Z]\\w*",
+    "Example\\w+",
+    "CustomConstraints",
+    "Funcs",
+    "MyTreeNode",
+    "TextFilters"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify: upstream UI moved to an SDL3 driver; ImGui stays unless the port drops the debug overlay",
+   "id": "imgui",
+   "name": "Dear ImGui",
+   "licence": "MIT"
+  },
+  {
+   "marker": "UTF8-CPP - Boost-1.0",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "_ZN4utf8"
+   ],
+   "namespaces": [
+    "utf8"
+   ],
+   "base": true,
+   "sdk_port": "sdk: REMOVED as a submodule by the port",
+   "id": "utfcpp",
+   "name": "UTF8-CPP",
+   "licence": "Boost-1.0"
+  },
+  {
+   "marker": "xxHash - BSD-2-Clause",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "translator/thps_p8_translate",
+    "translator/thp8-shader-translator",
+    "librex*.so",
+    "translator/librex*.so",
+    "thps_p8_real"
+   ],
+   "signatures": [
+    "\\bXXH(?:32|64|3|128)_[A-Za-z0-9_]+"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify (submodule)",
+   "id": "xxhash",
+   "name": "xxHash",
+   "licence": "BSD-2-Clause"
+  },
+  {
+   "marker": "o1heap - MIT",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "o1heap[A-Za-z_]*"
+   ],
+   "base": true,
+   "sdk_port": "sdk: REMOVED as a submodule by the port (upstream added tlsf instead): drop this entry if the new runtime no longer links it",
+   "id": "o1heap",
+   "name": "o1heap",
+   "licence": "MIT"
+  },
+  {
+   "marker": "ExCrypt - BSD-3-Clause",
+   "ships_in": [
+    "librexkernel.so",
+    "librexfilesystem.so"
+   ],
+   "signatures": [
+    "\\bExCrypt[A-Z][A-Za-z0-9]+"
+   ],
+   "text": "excrypt.txt",
+   "text_source": "SDK thirdparty/excrypt/LICENSE (emoose) + the Brian Gladman sha2 header of excrypt_sha2.c + cppDES LICENSE (MIT, Faraz Fallahi) + fp61 LICENSE (BSD-3-Clause, Chris Taylor) + Brad Conte's public-domain statement (crypto-algorithms README)",
+   "sdk_port": "sdk: new in the upstream SDK (thirdparty/excrypt). Origins checked 2026-12-04: DES from cppDES (MIT), MD5 from Brad Conte's crypto-algorithms (public domain), fp61 (BSD-3-Clause), SHA-2 by Brian Gladman (BSD-style, header in the file), RC4 ExCrypt's own",
+   "id": "excrypt",
+   "name": "ExCrypt",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "marker": "TLSF - BSD-3-Clause",
+   "ships_in": [
+    "librexkernel.so"
+   ],
+   "signatures": [
+    "\\btlsf_(?:create|malloc|memalign|free|add_pool)\\w*"
+   ],
+   "text": "tlsf.txt",
+   "text_source": "SDK thirdparty/tlsf/tlsf.h header (Matthew Conte)",
+   "sdk_port": "sdk: new in the upstream SDK (thirdparty/tlsf); replaces o1heap",
+   "id": "tlsf",
+   "name": "TLSF",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "marker": "aes_128 - MIT",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "aes_(?:en|de)crypt_128",
+    "aes_key_schedule_128"
+   ],
+   "base": true,
+   "sdk_port": "sdk: upstream added excrypt; re-verify",
+   "id": "aes128",
+   "name": "aes_128",
+   "licence": "MIT"
+  },
+  {
+   "marker": "libtomcrypt (DES)",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "_ZN3DES"
+   ],
+   "namespaces": [
+    "DES"
+   ],
+   "base": true,
+   "sdk_port": "sdk: upstream added excrypt; re-verify",
+   "id": "libtomcrypt-des",
+   "name": "libtomcrypt (DES)",
+   "licence": "public domain / WTFPL"
+  },
+  {
+   "marker": "SIMDe - MIT",
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "thps_p8_real"
+   ],
+   "signatures": [
+    "simde_[a-z0-9_]+"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify (submodule)",
+   "id": "simde",
+   "name": "SIMDe",
+   "licence": "MIT"
+  },
+  {
+   "marker": "volk - MIT",
+   "ships_in": [
+    "thps_p8_real",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "translator/thps_p8_pipeline_cook"
+   ],
+   "signatures": [
+    "\\bvolk(?:Initialize|Load[A-Za-z]*|Get[A-Za-z]*)\\b"
+   ],
+   "base": true,
+   "sdk_port": "sdk: Plume also carries volk; the runtime's own copy is removed by the port if it moves to the Vulkan SDK loader",
+   "id": "volk",
+   "name": "volk",
+   "licence": "MIT"
+  },
+  {
+   "marker": "Vulkan-Headers - Apache-2.0",
+   "ships_in": [
+    "thps_p8_real",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "translator/thps_p8_pipeline_cook"
+   ],
+   "signatures": [
+    "\\bvk[A-Z][A-Za-z0-9]+\\b"
+   ],
+   "base": true,
+   "sdk_port": "sdk: REMOVED as a submodule: headers now come from the Vulkan SDK >= 1.4.313 in the build image; the text source becomes the SDK's LICENSE files",
+   "id": "vulkan-headers",
+   "name": "Vulkan-Headers",
+   "licence": "Apache-2.0 / MIT"
+  },
+  {
+   "marker": "Vulkan Memory Allocator - MIT",
+   "ships_in": [
+    "thps_p8_real",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "translator/thps_p8_pipeline_cook"
+   ],
+   "signatures": [
+    "\\bVma[A-Z][A-Za-z_]+"
+   ],
+   "namespaces": [
+    "Vma\\w*"
+   ],
+   "base": true,
+   "sdk_port": "sdk: REMOVED as a submodule: VMA now comes from the Vulkan SDK; the text source changes",
+   "id": "vma",
+   "name": "Vulkan Memory Allocator",
+   "licence": "MIT"
+  },
+  {
+   "marker": "glslang - BSD-3-Clause",
+   "ships_in": [],
+   "signatures": [
+    "_ZN7glslang"
+   ],
+   "namespaces": [
+    "glslang"
+   ],
+   "base": true,
+   "sdk_port": "sdk: not linked into the Release runtime today; listed in the base NOTICE only",
+   "id": "glslang",
+   "name": "glslang",
+   "licence": "BSD-3-Clause and others"
+  },
+  {
+   "marker": "inja - MIT",
+   "ships_in": [],
+   "signatures": [
+    "_ZN4inja"
+   ],
+   "namespaces": [
+    "inja"
+   ],
+   "base": true,
+   "sdk_port": "sdk: codegen-time template engine, not in a shipped binary today",
+   "id": "inja",
+   "name": "inja",
+   "licence": "MIT"
+  },
+  {
+   "marker": "Snappy - BSD-3-Clause",
+   "ships_in": [],
+   "signatures": [
+    "_ZN6snappy"
+   ],
+   "namespaces": [
+    "snappy"
+   ],
+   "base": true,
+   "sdk_port": "sdk: not linked today",
+   "id": "snappy",
+   "name": "Snappy",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "marker": "Tracy Profiler - BSD-3-Clause",
+   "ships_in": [
+    "libTracyClientrd.so"
+   ],
+   "signatures": [
+    "_ZN5tracy"
+   ],
+   "namespaces": [
+    "tracy"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify; absent from Release (--release) archives",
+   "id": "tracy",
+   "name": "Tracy Profiler",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "marker": "SDL3 - Zlib",
+   "ships_in": [
+    "libSDL3.so*",
+    "launcher-lib/libSDL3.so*",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "\\bSDL_[A-Z][A-Za-z]+"
+   ],
+   "base": true,
+   "sdk_port": "sdk: re-verify: upstream drives UI, input and audio through SDL3 (version may move); the shipped libSDL3 is the build image's 3.2.18",
+   "id": "sdl3",
+   "name": "SDL3",
+   "licence": "Zlib"
+  },
+  {
+   "marker": "RmlUi - MIT",
+   "ships_in": [
+    "thps_p8_gui"
+   ],
+   "signatures": [
+    "_ZN3Rml"
+   ],
+   "namespaces": [
+    "Rml\\w*",
+    "RmlSDL",
+    "RenderInterface_SDL",
+    "SystemInterface_SDL"
+   ],
+   "base": true,
+   "text": "rmlui.txt",
+   "text_source": "recomp/gui/out/_deps/rmlui-src/LICENSE.txt at commit 5888744 (the fetched pin)",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "rmlui",
+   "name": "RmlUi",
+   "licence": "MIT"
+  },
+  {
+   "ships_in": [
+    "thps_p8_gui"
+   ],
+   "signatures": [
+    "robin_hood"
+   ],
+   "namespaces": [
+    "robin_hood"
+   ],
+   "text": "robin_hood.txt",
+   "text_source": "header of RmlUi's Include/RmlUi/Core/Containers/robin_hood.h",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "robin-hood",
+   "name": "robin_hood hashing (bundled in RmlUi)",
+   "licence": "MIT"
+  },
+  {
+   "ships_in": [
+    "thps_p8_gui"
+   ],
+   "signatures": [
+    "_ZN5itlib"
+   ],
+   "namespaces": [
+    "itlib"
+   ],
+   "text": "itlib.txt",
+   "text_source": "header of RmlUi's Include/RmlUi/Core/Containers/itlib/flat_map.hpp",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "itlib",
+   "name": "itlib (bundled in RmlUi)",
+   "licence": "MIT"
+  },
+  {
+   "marker": "SDL3 and SDL3_image - Zlib",
+   "ships_in": [
+    "libSDL3_image.so*",
+    "launcher-lib/libSDL3_image.so*"
+   ],
+   "signatures": [
+    "\\bIMG_[A-Z][A-Za-z]+"
+   ],
+   "base": true,
+   "text": "sdl-image.txt",
+   "text_source": "LICENSE.txt of SDL_image release-3.2.4 (the shipped libSDL3_image.so.0.2.4)",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "sdl3-image",
+   "name": "SDL3_image",
+   "licence": "Zlib"
+  },
+  {
+   "ships_in": [
+    "libSDL3.so*",
+    "launcher-lib/libSDL3.so*",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "\\bhid_(?:open|enumerate|init|read|write|close)[a-z_]*"
+   ],
+   "text": "hidapi.txt",
+   "text_source": "SDL3 src/hidapi/LICENSE-bsd.txt (the BSD-licensed option of hidapi)",
+   "sdk_port": "sdk: re-verify with the SDL3 version the port ships",
+   "id": "sdl-hidapi",
+   "name": "hidapi (bundled in SDL3)",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "ships_in": [
+    "libSDL3.so*",
+    "launcher-lib/libSDL3.so*",
+    "libSDL3_image.so*",
+    "launcher-lib/libSDL3_image.so*",
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "\\bstbi_[a-z0-9_]+"
+   ],
+   "text": "stb.txt",
+   "text_source": "end of stb_image.h (SDK thirdparty/stb)",
+   "sdk_port": "sdk: re-verify: upstream removed/kept thirdparty/stb?",
+   "id": "stb-image",
+   "name": "stb_image",
+   "licence": "MIT or public domain"
+  },
+  {
+   "ships_in": [
+    "libSDL3_image.so*",
+    "launcher-lib/libSDL3_image.so*"
+   ],
+   "signatures": [
+    "\\bnsvg[A-Za-z]+"
+   ],
+   "text": "nanosvg.txt",
+   "text_source": "SDL_image src/nanosvg.h",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "nanosvg",
+   "name": "nanosvg (bundled in SDL3_image)",
+   "licence": "Zlib"
+  },
+  {
+   "ships_in": [
+    "libSDL3_image.so*",
+    "launcher-lib/libSDL3_image.so*"
+   ],
+   "signatures": [
+    "\\bqoi_(?:decode|encode|read|write)[a-z_]*"
+   ],
+   "text": "qoi.txt",
+   "text_source": "SDL_image src/qoi.h",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "qoi",
+   "name": "QOI (bundled in SDL3_image)",
+   "licence": "MIT"
+  },
+  {
+   "marker": "FreeType - FTL",
+   "ships_in": [
+    "thps_p8_gui"
+   ],
+   "base": true,
+   "text": "freetype-ftl.txt",
+   "text_source": "/usr/share/licenses/freetype2/FTL.TXT (system package; libfreetype itself is not shipped)",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "freetype",
+   "name": "FreeType",
+   "licence": "FTL (FreeType License)"
+  },
+  {
+   "marker": "Noto Sans",
+   "ships_in": [
+    "assets/ui/fonts/Noto*.ttf"
+   ],
+   "base": true,
+   "text": "ofl-1.1.txt",
+   "text_source": "SPDX OFL-1.1 text; the Noto copyright line is in assets/ui/fonts/OFL-NOTICE.txt",
+   "text_prefix": "Copyright the Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic).\n",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "noto-sans",
+   "name": "Noto Sans (Regular) and Noto Sans Mono (Regular)",
+   "licence": "SIL Open Font License 1.1"
+  },
+  {
+   "ships_in": [
+    "assets/ui/fonts/Inter-*.ttf"
+   ],
+   "text": "ofl-1.1.txt",
+   "text_source": "SPDX OFL-1.1 text; static instances cut by recomp/gui/tools/make_fonts.py, provenance in assets/ui/fonts/OFL-NOTICE.txt",
+   "text_prefix": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).\n",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "inter",
+   "name": "Inter (Regular, SemiBold)",
+   "licence": "SIL Open Font License 1.1"
+  },
+  {
+   "ships_in": [
+    "assets/ui/fonts/kenney/*.ttf"
+   ],
+   "text": "kenney-input-prompts.txt",
+   "text_source": "the pack's License.txt (Kenney Input Prompts 1.5, kenney.nl/assets/input-prompts); provenance in recomp/gui/tools/kenney/README.md",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "kenney-input-prompts",
+   "name": "Kenney Input Prompts (Xbox, PlayStation, Nintendo Switch fonts)",
+   "licence": "Creative Commons Zero (CC0)"
+  },
+  {
+   "ships_in": [
+    "assets/ui/fonts/SpaceGrotesk-*.ttf"
+   ],
+   "text": "ofl-1.1.txt",
+   "text_source": "SPDX OFL-1.1 text; static instances cut by recomp/gui/tools/make_fonts.py, provenance in assets/ui/fonts/OFL-NOTICE.txt",
+   "text_prefix": "Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk).\n",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "space-grotesk",
+   "name": "Space Grotesk (SemiBold, Bold)",
+   "licence": "SIL Open Font License 1.1"
+  },
+  {
+   "marker": "Plume - MIT",
+   "ships_in": [
+    "thps_p8_real",
+    "translator/thps_p8_pipeline_cook"
+   ],
+   "signatures": [
+    "N5plume\\d"
+   ],
+   "namespaces": [
+    "plume"
+   ],
+   "text": "@plume_license",
+   "text_source": "recomp/build/src/native_renderer/licenses/Plume.txt (fork 621d9bc of renderbag/plume)",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "plume",
+   "name": "Plume",
+   "licence": "MIT"
+  },
+  {
+   "marker": "zlib - zlib License",
+   "ships_in": [
+    "thps_p8_real"
+   ],
+   "signatures": [
+    "inflate \\d+\\.\\d+(?:\\.\\d+)? Copyright 1995"
+   ],
+   "text": "zlib.txt",
+   "text_source": "zlib 1.3 licence text",
+   "text_note": "Statically linked into thps_p8 (guest_native_inflate, the title's raw-deflate inflate through zlib 1.3).",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "zlib",
+   "name": "zlib",
+   "licence": "zlib License"
+  },
+  {
+   "ships_in": [
+    "translator/thps_p8_translate",
+    "translator/thp8-shader-translator"
+   ],
+   "signatures": [
+    "_ZN8nlohmann"
+   ],
+   "namespaces": [
+    "nlohmann"
+   ],
+   "text": "nlohmann-json.txt",
+   "text_source": "/usr/share/licenses/nlohmann-json/LICENSE.MIT (system package, header-only)",
+   "sdk_port": "stable: not part of the SDK; unaffected by the SDK port",
+   "id": "nlohmann-json",
+   "name": "nlohmann/json",
+   "licence": "MIT"
+  },
+  {
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "_ZN8picosha2"
+   ],
+   "namespaces": [
+    "picosha2",
+    "sha256"
+   ],
+   "text": "picosha2.txt",
+   "text_source": "SDK thirdparty/picosha2/picosha2.h",
+   "sdk_port": "sdk: re-verify (vendored)",
+   "id": "picosha2",
+   "name": "picoSHA2",
+   "licence": "MIT"
+  },
+  {
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "sha1::SHA1",
+    "_ZN4sha1"
+   ],
+   "namespaces": [
+    "sha1"
+   ],
+   "text": "tinysha1.txt",
+   "text_source": "SDK thirdparty/crypto/TinySHA1.hpp",
+   "sdk_port": "sdk: upstream added excrypt; re-verify",
+   "id": "tinysha1",
+   "name": "TinySHA1",
+   "licence": "ISC-style"
+  },
+  {
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so",
+    "librex*.so",
+    "translator/librex*.so"
+   ],
+   "signatures": [
+    "rijndael(?:KeySetup|Encrypt|Decrypt)"
+   ],
+   "text": "rijndael-pd.txt",
+   "text_source": "SDK thirdparty/crypto/rijndael-alg-fst.c",
+   "sdk_port": "sdk: upstream added excrypt; re-verify",
+   "id": "rijndael",
+   "name": "Rijndael reference code",
+   "licence": "public domain"
+  },
+  {
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "_ZN6sha256"
+   ],
+   "text": "zlib-brumme.txt",
+   "text_source": "SDK thirdparty/crypto/sha256.cpp header: 'Licensed under zlib license when acquired'; Copyright (c) 2014,2015 Stephan Brumme",
+   "sdk_port": "sdk: re-verify",
+   "id": "sha256-brumme",
+   "name": "sha256.cpp (Stephan Brumme)",
+   "licence": "zlib"
+  },
+  {
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "RENDERDOC_[A-Za-z_]+"
+   ],
+   "text": "renderdoc-api.txt",
+   "text_source": "SDK thirdparty/renderdoc/renderdoc_app.h",
+   "sdk_port": "sdk: re-verify (vendored)",
+   "id": "renderdoc-api",
+   "name": "RenderDoc in-application API header",
+   "licence": "MIT"
+  },
+  {
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "signatures": [
+    "_ZN13disruptorplus"
+   ],
+   "namespaces": [
+    "disruptorplus"
+   ],
+   "text_inline": "disruptorplus is a header-only ring-buffer library compiled into the ReXGlue runtime (timer queue). The SDK tree carries no licence file for it; its upstream\nproject (github.com/lewissbaker/disruptorplus) publishes it under the MIT licence. OWNER/LEGAL: confirm against the upstream LICENSE before release.",
+   "sdk_port": "sdk: REMOVED by the port (upstream removed the library): drop this entry when the new runtime no longer links it",
+   "id": "disruptorplus",
+   "name": "disruptorplus",
+   "licence": "MIT (upstream; no licence file in the SDK tree)"
+  },
+  {
+   "ships_in": [
+    "librexruntime.so",
+    "librexruntimerd.so",
+    "translator/librexruntime.so"
+   ],
+   "declared_only": true,
+   "notice_always": true,
+   "text_inline": "The SDK's thirdparty/pe/pe_image.h reads \"Copyright (c) Microsoft Corporation. All rights reserved.\" and carries no licence grant. It is the NT PE image\nstructure declarations used by the XEX loader (xex_module.cpp) and is compiled into the runtime as constants and layouts only. It is recorded here, not\ncovered by any grant in this NOTICE; see docs/plans/2026-11-16-fork-publication.md section 4.4.",
+   "sdk_port": "sdk: re-verify: check the new upstream tree still includes it",
+   "id": "pe-image",
+   "name": "pe_image.h (Microsoft)",
+   "licence": "Microsoft copyright, no licence grant (inherited)"
+  },
+  {
+   "ships_in": [],
+   "declared_only": true,
+   "notice_always": true,
+   "forbidden_signatures": [
+    "DXBCChecksum",
+    "ID3D12Device",
+    "D3D12CreateDevice"
+   ],
+   "text_inline": "The SDK's thirdparty/dxbc/DXBCChecksum.cpp (Copyright 2008-2016 Advanced Micro Devices, Inc., \"free for all implementation of the MD5 hash algorithm\") is\ncompiled only with REXGLUE_USE_D3D12. It is NOT in any binary of this release (the packager refuses a binary that contains it or any D3D12 code).",
+   "sdk_port": "sdk: re-verify that D3D12 stays off",
+   "id": "dxbc-checksum",
+   "name": "DXBCChecksum.cpp (AMD)",
+   "licence": "AMD copyright, informal grant (inherited); D3D12 only"
+  },
+  {
+   "ships_in": [],
+   "declared_only": true,
+   "notice_always": true,
+   "forbidden_signatures": [
+    "\\bbfd_[a-z_]+",
+    "\\bprint_insn_[a-z0-9_]+",
+    "\\bopcodes_[a-z_]+",
+    "init_disassemble_info"
+   ],
+   "text_inline": "GNU binutils (the SDK's thirdparty/disasm and tools/binutils) is GPL-licensed, belongs to the recompiler toolchain, and is not linked into any binary of this\nrelease (tools/check_gpl_boundary.sh and the packager both refuse a binary that references it).",
+   "sdk_port": "sdk: re-verify: upstream layout moved tools/binutils",
+   "id": "gnu-binutils-disasm",
+   "name": "GNU binutils / disasm",
+   "licence": "GPL (NOT shipped)"
+  },
+  {
+   "marker": "GNU C++ Library (libstdc++) - GPL-3.0-or-later WITH GCC-exception-3.1",
+   "ships_in": [
+    "translator/thps_p8_pipeline_cook"
+   ],
+   "namespaces": [
+    "__gnu_internal",
+    "__close_sentry"
+   ],
+   "text": "libstdcxx-gcc-rle.txt",
+   "text_source": "/usr/share/licenses/gcc/RUNTIME.LIBRARY.EXCEPTION (GCC Runtime Library Exception 3.1, verbatim) + a header naming the component",
+   "sdk_port": "not SDK: thps_p8_pipeline_cook links -static-libstdc++ -static-libgcc (recomp/build/cmake/native_renderer.cmake); added 2026-11-21 for 1.0.0-rc6",
+   "id": "libstdcxx",
+   "name": "GNU C++ Library (libstdc++)",
+   "licence": "GPL-3.0-or-later WITH GCC-exception-3.1"
+  }
+ ]
+}

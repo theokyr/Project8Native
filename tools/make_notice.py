@@ -115,7 +115,7 @@ def main():
     parser.add_argument(
         "--fonts",
         type=pathlib.Path,
-        default=pathlib.Path("src/launcher/assets/ui/fonts/OFL-NOTICE.txt"),
+        default=pathlib.Path("src/gui/assets/ui/fonts/OFL-NOTICE.txt"),
     )
     args = parser.parse_args()
 

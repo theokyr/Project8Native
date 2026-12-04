@@ -1,142 +1,134 @@
 # Building from source
 
-Most people do not need this. The releases carry prebuilt binaries; you only
-need a compiler if you want to change something.
+The releases carry prebuilt binaries. Build from source only to change
+something.
 
-There are two very different things to build.
+| Part | Source | Needs |
+| --- | --- | --- |
+| Launcher | `src/gui` | SDL3, SDL3_image, FreeType |
+| SDK | [rexglue-thp8](https://github.com/theokyr/rexglue-thp8) | clang |
+| Disc worker | `src/identify` | the SDK |
+| Game | `src/build` | the SDK, [plume-thp8](https://github.com/theokyr/plume-thp8), **your own `default.xex`** |
+| Shader translators | `src/tools/thps_p8_translate`, `src/tools/shader_translator` | the SDK source and build |
+| Steam Deck installer | `src/dist/steamdeck` | nothing (shell scripts) |
 
-## The launcher
+Both forks are used at tag `thp8-native-v1.0.0-beta`. Clone them with
+`--recursive`.
 
-Builds anywhere, in about a minute. It links no part of the SDK and needs no
-copy of the game, which is why CI can build it and why it is a reasonable first
-thing to try.
+Release builds use clang 20 on Ubuntu 24.04 with `-march=x86-64-v3`. The
+Windows and macOS releases are cross-built from Linux; see the last two
+sections.
 
-**Dependencies:** CMake 3.24+, Ninja, a C++20 compiler, SDL3, SDL3_image,
-FreeType. RmlUi is fetched by CMake at a pinned commit.
+## Launcher
 
 ```sh
-# Arch
-sudo pacman -S cmake ninja sdl3 sdl3_image freetype2
-# Debian/Ubuntu: SDL3 may not be packaged yet; see tools/ci/build_sdl3.sh
-sudo apt install cmake ninja-build libfreetype-dev
-# macOS (MoltenVK and the Vulkan loader are needed for a complete game archive)
-brew install cmake ninja sdl3 sdl3_image freetype molten-vk vulkan-loader
-
-cmake -S src/launcher -B build/launcher -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/launcher
-ctest --test-dir build/launcher --output-on-failure
+cmake -S src/gui -B out/gui -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DTHPS_P8_GUI_EMBED_SOURCE_ASSET_PATH=OFF -DTHPS_P8_GUI_TEST_HOOKS=OFF
+cmake --build out/gui
 ```
 
-## The game
+`ctest --test-dir out/gui` runs its tests (configure without
+`-DTHPS_P8_GUI_TEST_HOOKS=OFF` for those).
 
-This is the part that needs your own copy, and there is no way around it: static
-recompilation translates the game's PowerPC code into C++, so the recompiler
-reads `default.xex` from your disc image as its input. Nothing in this
-repository substitutes for it.
-
-You will need:
-
-1. **The rexglue SDK**, built with the patches in `patches/rexglue-sdk/`.
-   Apply them in the machine-readable order in `patches/rexglue-sdk/series`.
-   Use `git apply --index`, as shown in that directory's README, so the
-   MoltenVK submodule update is applied along with the source changes. The
-   patches carry this title's required runtime, performance, fixture, and
-   macOS presentation work on top of ReXGlue v0.10.0.
-2. **Your extracted game data**, which the launcher produces, or which you can
-   extract yourself with `thps_p8_identify --identify_disc=... --extract_to=...`.
-3. **Codegen**, run against your `default.xex` using a local copy of
-   `config/thps_p8_manifest.toml`. Replace `REPLACE_ME` in the copy with paths
-   to your own tree; do not put machine-specific paths in the tracked template.
+## SDK
 
 ```sh
-cp config/thps_p8_manifest.toml config/thps_p8_manifest.local.toml
-# Edit config/thps_p8_manifest.local.toml, then:
-rexglue codegen config/thps_p8_manifest.local.toml
-
-cmake -S src/game -B build/game -G Ninja \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+git clone --recursive --branch thp8-native-v1.0.0-beta https://github.com/theokyr/rexglue-thp8
+cmake -S rexglue-thp8 -B out/sdk -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-  -DCMAKE_PREFIX_PATH=/path/to/your/patched/sdk/prefix
-cmake --build build/game
+  -DCMAKE_C_FLAGS=-march=x86-64-v3 -DCMAKE_CXX_FLAGS=-march=x86-64-v3 \
+  -DCMAKE_CXX_STANDARD=23 -DREXGLUE_BUILD_TESTS=OFF \
+  -DCMAKE_INSTALL_PREFIX=$PWD/sdk-prefix
+cmake --build out/sdk
+cmake --install out/sdk
 ```
 
-The generated sources are not in this repository and never will be: they are a
-mechanical translation of a copyrighted binary. They are regenerated on your
-machine from committed configuration containing addresses, sizes, names, and
-table entries. Those are facts about a binary rather than the binary itself.
+## Game
 
-## Building for Windows, from Linux
+The game's C++ is generated from `default.xex` on your machine; it is never
+published.
 
-You do not need a Windows machine. You do need clang, LLVM's binutils, and
-Microsoft's headers and import libraries.
-
-The reason it has to be clang targeting the MSVC ABI, rather than mingw: the
-ReXGlue SDK exports MSVC-mangled C++ with MSVC standard-library types in its
-interface, so mingw-w64 cannot link against it under any combination of flags.
+1. Extract your disc with the launcher, or with
+   `thps_p8_identify --identify_disc=<image> --extract_to=<dir>`.
+2. Copy `src/config/thps_p8_manifest.toml` to
+   `src/config/thps_p8_manifest.local.toml` and set `game_root` and
+   `file_path` to your extracted disc folder and its `default.xex`.
+3. Build. The first build runs codegen and reconfigures:
 
 ```sh
-# Fetches Microsoft's CRT and Windows SDK, and fixes the header casing that a
-# case-sensitive filesystem trips over.
-tools/cross/setup_windows_sysroot.sh
-
-# Build and install the patched SDK twice: once natively for the codegen tool,
-# and once with the Windows toolchain for the target libraries. A Windows
-# rexglue.exe cannot run during a Linux-hosted build.
-cmake -S src/game -B build/game-win -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=tools/cross/windows-msvc.cmake \
-  -DCMAKE_PREFIX_PATH=/path/to/windows/sdk/prefix \
-  -DTHPS_P8_REXGLUE_HOST_EXECUTABLE=/path/to/native/sdk/prefix/bin/rexglue \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build/game-win
+git clone --recursive --branch thp8-native-v1.0.0-beta https://github.com/theokyr/plume-thp8
+cmake -S src/build -B out/game -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DCMAKE_PREFIX_PATH=$PWD/sdk-prefix \
+  -DTHPS_NATIVE_PRESENTER=ON -DTHPS_PLUME_SOURCE_DIR=$PWD/plume-thp8
+cmake --build out/game
 ```
 
-**Vulkan, not D3D12, and deliberately.** D3D12 is the SDK's default on Windows,
-and enabling it pulls in `thirdparty/dxbc/DXBCChecksum.cpp`, which is
-AMD-copyrighted and whose redistribution terms this project has not resolved.
-Vulkan avoids that file, and is the backend actually tested on Linux and macOS.
+Release builds also use a profile-guided optimisation profile, which is not
+published; without it the build is somewhat slower.
 
-Windows builds are not tested on Windows hardware. See
-[KNOWN_ISSUES.md](KNOWN_ISSUES.md).
-
-## The disc identity worker
-
-Needs the SDK, because reading a disc image is exactly the thing the launcher is
-not allowed to do itself.
+## Disc worker
 
 ```sh
-cmake -S src/identify -B build/identify -G Ninja \
-  -DTHPS_P8_SDK_ROOT=/path/to/your/sdk/prefix
-cmake --build build/identify
+cmake -S src/identify -B out/identify -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DTHPS_P8_SDK_ROOT=$PWD/sdk-prefix
+cmake --build out/identify
 ```
 
-## Putting a portable install together
-
-Use `tools/package_release.sh` rather than assembling a folder by hand. It
-stages the four compatibility-preserved `thps_p8*` components plus the new
-`Project8Recomp` player entry, the SDK runtime, the matching GPU plugin, and the
-launcher's assets. The GPU plugin is the easy one to forget: without
-`librexgpu-xenos*`, the game starts, opens a window and draws nothing.
+## Shader translators
 
 ```sh
-tools/package_release.sh --platform linux-x86_64 --version vX.Y.Z \
-  --game build/game --launcher build/launcher --identify build/identify \
-  --sdk /path/to/your/sdk/prefix --out dist
+for t in thps_p8_translate shader_translator; do
+  cmake -S src/tools/$t -B out/$t -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+    -DCMAKE_PREFIX_PATH=$PWD/sdk-prefix \
+    -DTHP8_SDK_SOURCE=$PWD/rexglue-thp8 \
+    -DTHP8_SDK_ARCHIVE_DIR=$PWD/rexglue-thp8/out/linux-amd64 \
+    -DTHP8_SDK_IDENTITY=local-build
+  cmake --build out/$t
+done
 ```
 
-The Windows package also needs the app-local Visual C++ runtime DLLs beside the
-launcher. Hosted CI stages them in its Windows launcher artifact; the packager
-refuses a Windows archive when they are absent.
+A different `THP8_SDK_IDENTITY` gives a different translated set, so Prepare
+graphics runs again.
 
-The macOS package must be assembled on Apple Silicon. It copies the Homebrew
-Vulkan loader and MoltenVK into the archive, rewrites their install names, and
-ad-hoc signs the finished Mach-O files. Those Homebrew packages are build-time
-inputs only; a player does not need Homebrew.
+## Windows (cross-built on Linux)
 
-## Before publishing anything
+Needs clang, lld and the LLVM tools, Ninja, CMake, and
+[xwin](https://github.com/Jake-Shadle/xwin), which downloads Microsoft's CRT
+and Windows SDK under Microsoft's licence. Build the Linux SDK and run the
+Linux game build once first: Windows codegen runs the Linux `rexglue`.
+Everything goes under `$THP8_PORT_ROOT/win` (default `./thp8-port/win`).
+
+```sh
+export SDK_SRC=$PWD/rexglue-thp8 VULKAN_SDK=/path/to/vulkansdk/x86_64
+src/tools/cross/setup_windows_sysroot.sh
+src/tools/cross/build_windows_sdk.sh
+src/tools/cross/build_windows_deps.sh
+src/tools/cross/build_windows_gui.sh all
+LINUX_SDK_PREFIX=$PWD/sdk-prefix THPS_PLUME_SOURCE_DIR=$PWD/plume-thp8 \
+  src/tools/cross/build_windows_game.sh
+```
+
+## macOS (cross-built on Linux)
+
+Needs clang 20+, `ld64.lld` and the LLVM tools, and ssh access to a Mac with
+the Command Line Tools and Homebrew's `llvm`, `molten-vk` and
+`vulkan-headers`, from which the `sysroot` step copies the macOS SDK and
+MoltenVK. Output goes under `$THP8_PORT_ROOT/mac`.
+
+```sh
+export SDK_SRC=$PWD/rexglue-thp8 PLUME=$PWD/plume-thp8 LINUX_SDK=$PWD/sdk-prefix
+MAC_HOST=my-mac src/tools/cross/macos_build.sh sysroot
+src/tools/cross/macos_build.sh all
+```
+
+The result must be signed on a Mac (`codesign --force --sign -`) before it
+runs.
+
+## Before publishing a build
 
 ```sh
 tools/check_no_game_content.sh
-python3 tools/check_linux_abi.py <staged Linux directory>
-tools/check_gpl_boundary.sh <every binary you are about to ship>
-tools/make_notice.py --sdk /path/to/rexglue-sdk > NOTICE
+tools/check_gpl_boundary.sh <every binary you ship>
 ```

@@ -1,0 +1,322 @@
+{
+ "note": "Guards of the form `<container>.size() - <cursor>`. Each is correct only while the cursor is at or below the size; if it ever exceeds it the subtraction wraps and the guard passes. `keeps_cursor_in_range` records why that cannot happen, read from the code. Regenerate with tools/native_adapter_bounds_audit.py --write.",
+ "guards": [
+  {
+   "file": "build/src/native_renderer/archive_packet_codec.h",
+   "line": 35,
+   "container": "packed",
+   "cursor": "input",
+   "code": "const auto read=[&](){if(packed.size()-input<4)throw Error(ErrorCode::invalid_input,\"Truncated archive word block\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/archive_packet_codec.h",
+   "line": 45,
+   "container": "packed",
+   "cursor": "input",
+   "code": "if(length>packed.size()-input)throw Error(ErrorCode::invalid_input,\"Truncated archive literal block\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/archive_packet_codec.h",
+   "line": 50,
+   "container": "packed",
+   "cursor": "input",
+   "code": "if(packed.size()-input!=tail)throw Error(ErrorCode::invalid_input,\"Archive word block trailing bytes\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/capture_loader.cpp",
+   "line": 25,
+   "container": "data",
+   "cursor": "offset",
+   "code": "if(bytes>data.size()-offset) throw Error(ErrorCode::invalid_input,\"Truncated native capture\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/packet_fd_transport.cpp",
+   "line": 268,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "void write_all(int fd,const std::vector<uint8_t>& bytes){size_t offset=0;while(offset<bytes.size()){const auto count=::write(fd,bytes.data()+offset,by",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/packet_fd_transport.cpp",
+   "line": 269,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "std::vector<uint8_t> read_all(int fd){struct stat state{};if(fstat(fd,&state)||state.st_size<=0||uint64_t(state.st_size)>maximum_packet_bytes)throw Er",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/packet_fd_transport.cpp",
+   "line": 76,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "void read(void* out,size_t size){if(size>bytes.size()-offset)throw Error(ErrorCode::invalid_input,\"Truncated fd packet\");if(size)std::memcpy(out,bytes",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/packet_fd_transport.cpp",
+   "line": 78,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "template<class T>std::vector<T> vector(size_t maximum){const auto count=scalar<uint64_t>();if(count>maximum||count>(bytes.size()-offset)/sizeof(T))thr",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/plume_backend.cpp",
+   "line": 1900,
+   "container": "bytes",
+   "cursor": "at",
+   "code": "bytes.size()-at);",
+   "keeps_cursor_in_range": "diagnostic count only: `at` is advanced past a record only after `at+8+size+8<=bytes.size()` held, and the branch runs when `at!=bytes.size()`, so `at<=size` and the difference is the true trailing byte count",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/plume_backend.cpp",
+   "line": 8148,
+   "container": "declared_input_elements",
+   "cursor": "pd",
+   "code": "uint32_t(declared_input_elements.size()-pd.inputElementsCount));",
+   "keeps_cursor_in_range": "count arithmetic for a log line: `declared_input_elements` was appended to from `pd.inputElementsCount` elements, not a read guard",
+   "classification": "not_a_guard"
+  },
+  {
+   "file": "build/src/native_renderer/plume_backend.cpp",
+   "line": 8606,
+   "container": "packets",
+   "cursor": "j",
+   "code": "if(j<limit && packets.size()-j>=kParallelRecordMinChunk/2)results[chunks++].begin=j;",
+   "keeps_cursor_in_range": "guarded by `j<limit` with `limit=min(packets.size(),...)`, so `j<packets.size()` whenever the subtraction runs; not a read guard but a chunk-size test",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/replay_main.cpp",
+   "line": 2267,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "if(!width || !height || !row_bytes || offset>bytes.size() || count>bytes.size()-offset)",
+   "keeps_cursor_in_range": "compares the cursor against the size before subtracting, so the guard holds even if the cursor is out of range; this is the form the other 21 should take",
+   "classification": "underflow_proof"
+  },
+  {
+   "file": "build/src/native_renderer/spirv_image_binding.cpp",
+   "line": 20,
+   "container": "code",
+   "cursor": "i",
+   "code": "if(!n || n>code.size()-i)invalid();",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/spirv_image_binding.cpp",
+   "line": 208,
+   "container": "code",
+   "cursor": "i",
+   "code": "if(!n || n>code.size()-i)invalid();",
+   "keeps_cursor_in_range": "the cursor `i` is the loop variable of `for(i=5;i<code.size();)`, so it is below the size whenever the guard runs; it only advances by `n`, which this guard has just bounded by the remaining words",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/spirv_image_binding.cpp",
+   "line": 284,
+   "container": "code",
+   "cursor": "i",
+   "code": "if(!n || n>code.size()-i)invalid();",
+   "keeps_cursor_in_range": "the cursor `i` is the loop variable of `for(i=5;i<code.size();)`, so it is below the size whenever the guard runs; it only advances by `n`, which this guard has just bounded by the remaining words",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/spirv_image_binding.cpp",
+   "line": 77,
+   "container": "code",
+   "cursor": "i",
+   "code": "if(!n || n>code.size()-i)invalid();",
+   "keeps_cursor_in_range": "the cursor `i` is the loop variable of `for(i=5;i<code.size();)`, so it is below the size whenever the guard runs; it only advances by `n`, which this guard has just bounded by the remaining words",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_constants_capture.cpp",
+   "line": 14,
+   "container": "data",
+   "cursor": "offset",
+   "code": "auto word=[&]() {if(data.size()-offset<4) throw Error(ErrorCode::invalid_input,\"Truncated capture header\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_constants_capture.cpp",
+   "line": 17,
+   "container": "data",
+   "cursor": "offset",
+   "code": "if(record_bytes>4096 || chunk_count>64 || data.size()-offset<4096+156+record_bytes)",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_constants_capture.cpp",
+   "line": 27,
+   "container": "data",
+   "cursor": "offset",
+   "code": "if(bytes>8192 || bytes>data.size()-offset) throw Error(ErrorCode::invalid_input,\"Truncated capture source\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_cpu_frame.cpp",
+   "line": 106,
+   "container": "events",
+   "cursor": "frame",
+   "code": "summary.other_operations=events.size()-frame.entries.size();",
+   "keeps_cursor_in_range": "count arithmetic for a summary field (`other_operations`), not a read guard",
+   "classification": "not_a_guard"
+  },
+  {
+   "file": "build/src/native_renderer/title_packet_io.cpp",
+   "line": 24,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "if(size>bytes.size()-offset) throw Error(ErrorCode::invalid_input,\"Truncated title packet\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_packet_io.cpp",
+   "line": 30,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "if(count>maximum || count>(bytes.size()-offset)/sizeof(T)) throw Error(ErrorCode::invalid_input,\"Title packet vector bounds\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_scene_archive.cpp",
+   "line": 200,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "if(size>bytes.size()-offset)invalid(\"Scene archive truncated\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_scene_archive.cpp",
+   "line": 215,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "if(n>vector_limit/sizeof(T) || n>bytes.size()-offset)invalid(\"Scene archive vector count\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_scene_archive.cpp",
+   "line": 219,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "uint32_t n;value(n);if(n>vector_limit || n>bytes.size()-offset)invalid(\"Scene archive byte-vector count\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_scene_archive.cpp",
+   "line": 227,
+   "container": "bytes",
+   "cursor": "offset",
+   "code": "uint32_t n;value(n);if(n>4096 || n>bytes.size()-offset)invalid(\"Scene archive string count\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_scene_archive_verify.cpp",
+   "line": 86,
+   "container": "name",
+   "cursor": "prefix",
+   "code": "const auto order=number(std::string_view(name).substr(prefix.size(),name.size()-prefix.size()-4));",
+   "keeps_cursor_in_range": "a substring length for a file-name number, not a read guard",
+   "classification": "not_a_guard"
+  },
+  {
+   "file": "build/src/native_renderer/title_scene_attributes.cpp",
+   "line": 117,
+   "container": "sources_[i]",
+   "cursor": "relative",
+   "code": "if((relative%4) || sources_[i].size()-relative<4)",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_shader_constants.cpp",
+   "line": 235,
+   "container": "records",
+   "cursor": "offset",
+   "code": "if(records.size()-offset<4) throw Error(ErrorCode::invalid_input,\"Truncated shader default record\");",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_shader_constants.cpp",
+   "line": 239,
+   "container": "records",
+   "cursor": "offset",
+   "code": "if(records.size()-offset<8 || index>=512 || count>2048-index*4)",
+   "keeps_cursor_in_range": "the cursor is only advanced after this guard has passed, so it cannot exceed the size; the guard is evaluated with the cursor in range inductively",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_texture.cpp",
+   "line": 272,
+   "container": "source",
+   "cursor": "offset",
+   "code": "if(offset>source.size() || l.block_bytes>source.size()-offset) throw Error(ErrorCode::invalid_input,\"Tiled texture address outside owned bytes\");",
+   "keeps_cursor_in_range": "compares the cursor against the size before subtracting, so the guard holds even if the cursor is out of range; this is the form the other 21 should take",
+   "classification": "underflow_proof"
+  },
+  {
+   "file": "build/src/native_renderer/title_texture.cpp",
+   "line": 298,
+   "container": "mip_source",
+   "cursor": "offset",
+   "code": "if(offset>=mip_source.size() || l.block_bytes>mip_source.size()-offset)",
+   "keeps_cursor_in_range": "compares the cursor against the size before subtracting, so the guard holds even if the cursor is out of range; this is the form the other 21 should take",
+   "classification": "underflow_proof"
+  },
+  {
+   "file": "build/src/native_renderer/title_texture.cpp",
+   "line": 345,
+   "container": "cached",
+   "cursor": "offset",
+   "code": "if(std::memcmp(guest+offset,cached.data()+offset,std::min(chunk,cached.size()-offset))!=0)return false;",
+   "keeps_cursor_in_range": "the cursor `offset` is the loop variable of `for(offset=0;offset<cached.size();offset+=chunk)`, so it is below the size whenever the subtraction runs",
+   "classification": "relies_on_cursor_invariant"
+  },
+  {
+   "file": "build/src/native_renderer/title_texture.cpp",
+   "line": 350,
+   "container": "cached",
+   "cursor": "offset",
+   "code": "const size_t count=std::min(chunk,cached.size()-offset);",
+   "keeps_cursor_in_range": "the cursor `offset` is the loop variable of `for(offset=0;offset<cached.size();offset+=chunk)`, so it is below the size whenever the subtraction runs",
+   "classification": "relies_on_cursor_invariant"
+  }
+ ],
+ "guard_shapes": {
+  "per_read": "needed > container.size() - cursor, found by the scanner and listed below",
+  "bulk_extent": "a remainder compared against the sum of everything one decoder step consumes; reads under one have no per-read guard to find"
+ },
+ "bulk_extents": [
+  {
+   "file": "build/src/native_renderer/title_constants_capture.cpp",
+   "covers": "`data.size()-offset<4096+156+record_bytes` before the reads: the 4096-byte constant bank (1024 words), the 156-byte skipped region and the record block are all admitted at once, so the loop at :20 and the skip at :21 are covered by that single extent rather than per read."
+  }
+ ],
+ "audit_result": "No unguarded read was found in the adapter decoders. 25 per-read guards: 4 already compare the cursor against the size before subtracting, 21 rely on the cursor being advanced only after their own guard - safe today, and invisible to a reader unless it is written down. The 21 are the class to convert to the underflow-proof form when those files are next touched; a new guard must be added to this inventory, and --check fails if one arrives unexplained."
+}

@@ -1,0 +1,35 @@
+{
+ "schema": 1,
+ "made": "2026-11-04T14:59:08",
+ "deck_user_data": "~/.local/state/recomp-bench/player529/profiles/default",
+ "runs": [
+  "zl529-1",
+  "zl529-2",
+  "zl529-3",
+  "ab530",
+  "mk531"
+ ],
+ "stage": "native-zeroemu-dv529",
+ "files": {
+  "native-scene-artifacts-v1.txt": {
+   "bytes": 29731,
+   "sha256": "a6305da461c72a2f7f1aad0018a80d329145650383e19476dfd1a56bbab6c402"
+  },
+  "native-vk-pipeline-cache.bin": {
+   "bytes": 1988760,
+   "sha256": "d1d28787c0e51dc194a5b10d709385ddade4a744fc45d977b3f91baae485452c"
+  },
+  "native-texture-preconvert-v2/256F4A1290D876F1.txt": {
+   "bytes": 138276,
+   "sha256": "9ad0ea520386606163029db18913194bcaa4296d302e33c501d1f333492d486b"
+  },
+  "native-texture-preconvert-v2/4A6DDFC92B3B4F87.txt": {
+   "bytes": 213072,
+   "sha256": "7fdedf82950b4e5b16e7bec2e0ed3ae54c24ef2a451d4702d226f54614c3d5a2"
+  },
+  "native-texture-preconvert-v2/829363F77C8D7D24.txt": {
+   "bytes": 144716,
+   "sha256": "44dd0810c02f563550bc40fc240aa1d1c9118da1a4047dd6da92ea5cc03724e7"
+  }
+ }
+}

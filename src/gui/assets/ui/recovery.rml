@@ -1,0 +1,27 @@
+<partial>
+	<!-- Settings recovery (plan M6): a full-content incident screen, not a form.
+	     Not a document: LauncherApp reads this file and mounts everything between
+	     the <partial> tags into #shell_recovery of shell.rml. One recommended
+	     action is focused; the file path and parser messages sit behind
+	     "Technical details". Visibility of each choice follows
+	     LauncherSettingsRecoveryGate::controls(). Ids are stable; every string
+	     comes from the catalog. Colours come only from the token classes. -->
+	<div class="recovery-head">
+		<span id="rec_title" class="t-display fg-text-1"></span>
+	</div>
+	<p id="rec_body" class="t-body fg-text-2"></p>
+	<button id="rec_continue" class="btn primary t-label" data-role="button"></button>
+	<div class="rec-row">
+		<button id="rec_restore" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+		<button id="rec_retry" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+	</div>
+	<div class="rec-row">
+		<button id="rec_details" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+		<button id="rec_quit" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+	</div>
+	<div id="rec_detail_box" class="recovery-details bg-0 bd-line">
+		<p id="rec_detail_text" class="t-caption fg-text-1"></p>
+		<p id="rec_detail_path" class="t-caption fg-text-2"></p>
+		<button id="rec_folder" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+	</div>
+</partial>

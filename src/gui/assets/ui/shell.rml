@@ -1,0 +1,92 @@
+<rml>
+<head>
+	<title>Project 8 Native</title>
+	<link type="text/rcss" href="tokens-default.rcss"/>
+	<link type="text/rcss" href="tokens-hc.rcss"/>
+	<link type="text/rcss" href="layout.rcss"/>
+	<link type="text/rcss" href="components.rcss"/>
+</head>
+<!-- The launcher shell (plan M1 skeleton, M2 navigation). LauncherApp drives it from the navigation core: the tabs
+     (LB/RB or click), the content slot, the prompt bar (rebuilt from the
+     focused element's data-role and the current input source) and the modal
+     layer. Ids are stable; copy comes from the catalog at runtime. -->
+<body class="bg-0 fg-text-1">
+	<div class="shell">
+		<header class="topbar">
+			<img src="icons/project-mark-64.png"/>
+			<div class="names">
+				<span id="shell_title" class="t-title fg-text-1">Project 8 Native</span>
+				<span id="shell_sublabel" class="t-caption fg-text-2">for Tony Hawk's Project 8 (Xbox 360, 2006)</span>
+			</div>
+			<span id="shell_status" class="status chip t-caption">READY</span>
+		</header>
+
+		<nav id="shell_tabstrip" class="tabstrip">
+			<span id="tab_chip_lb" class="chip t-caption">LB</span>
+			<div class="tabs">
+				<button id="tab_play" class="tab t-label selected" data-role="button">Play</button>
+				<button id="tab_settings" class="tab t-label" data-role="button">Settings</button>
+				<button id="tab_profiles" class="tab t-label" data-role="button">Profiles</button>
+				<button id="tab_help" class="tab t-label" data-role="button">Help</button>
+			</div>
+			<span id="tab_chip_rb" class="chip t-caption">RB</span>
+		</nav>
+
+		<main id="shell_content" class="content bg-1 bd-line">
+			<span id="shell_section_title" class="t-heading fg-text-1">Play</span>
+			<p id="shell_section_body" class="t-body fg-text-2"></p>
+			<div id="shell_play" class="play"></div>
+			<div id="shell_settings" class="settings"></div>
+			<div id="shell_prepare" class="prepare"></div>
+			<div id="shell_setup" class="setup"></div>
+			<div id="shell_profiles" class="profiles"></div>
+			<div id="shell_help" class="help"></div>
+			<div id="shell_support" class="support"></div>
+			<div id="shell_recovery" class="recovery"></div>
+		</main>
+
+		<footer id="shell_prompts" class="promptbar t-caption fg-text-2"></footer>
+	</div>
+
+	<!-- Full-bleed "Starting" screen (plan 2.5): shown for at least 400 ms before
+	     the launcher hands off to the game, so the player sees it was heard. The
+	     quick-start splash (launcher.quick_start) reuses it with its own copy. -->
+	<div id="shell_starting" class="starting bg-0">
+		<img src="icons/project-mark-128.png" class="starting-mark"/>
+		<span id="starting_title" class="t-display fg-text-1"></span>
+		<div class="bar bg-2"><div id="starting_fill" class="bar-fill bg-accent"></div></div>
+		<span id="starting_body" class="t-body fg-text-2"></span>
+		<!-- Quick start only (launcher.quick_start): the one way out of the splash. -->
+		<div id="starting_hint" class="starting-hint">
+			<span id="starting_hint_chip" class="chip t-label"></span>
+			<span id="starting_hint_label" class="t-body fg-text-2"></span>
+		</div>
+	</div>
+
+	<!-- A one-line message that disappears by itself (plan M6). Never focusable. -->
+	<div id="shell_toast" class="toast bg-2 bd-line">
+		<span id="toast_text" class="t-body fg-text-1"></span>
+	</div>
+
+	<div id="shell_modal" class="scrim">
+		<div class="modal bg-2 bd-line">
+			<span id="shell_modal_title" class="t-title fg-text-1"></span>
+			<p id="shell_modal_body" class="t-body fg-text-2"></p>
+			<div class="modal-actions">
+				<button id="shell_modal_safe" class="btn t-label bg-1 fg-text-1" data-role="modal-safe"></button>
+				<button id="shell_modal_danger" class="btn t-label bg-1 fg-text-1" data-role="modal-danger"></button>
+			</div>
+		</div>
+	</div>
+
+	<!-- Value picker (Settings, plan M4): one row's values as a list; A picks,
+	     B leaves the value as it was. Items are generated per row. -->
+	<div id="shell_picker" class="scrim">
+		<div class="modal picker bg-2 bd-line">
+			<span id="picker_title" class="t-title fg-text-1"></span>
+			<span id="picker_position" class="t-caption fg-text-2"></span>
+			<div id="picker_list" class="picker-list"></div>
+		</div>
+	</div>
+</body>
+</rml>

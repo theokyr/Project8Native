@@ -1,0 +1,7 @@
+{
+ "note": "Header differences between v0.10.0 + series.prefix-v1883 (built with config/sdk-prefix-v1883.json) and the installed prefix. Empty: every installed rex/ header matches byte for byte; the build comparison in config/sdk-prefix-v1883.json covers the rest of include/ and share/. The earlier 27-entry inventory is in git history.",
+ "prefix": "0.10.0-thp8-v1883-adee-portable",
+ "differences": 0,
+ "explained": 0,
+ "entries": []
+}

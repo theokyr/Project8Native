@@ -1,0 +1,125 @@
+{
+ "source": {
+  "setter": "decomp/src/game/bulk/render_state_set.cpp",
+  "function": "sub_82367048",
+  "defaults": "decomp/src/game/bulk/render_state_defaults.cpp",
+  "defaults_function": "sub_8235E388"
+ },
+ "note": "Generated from the decomp contract. Byte-match status is irrelevant to the renderer; what is recorded is the state-number to device mapping, the cache word each case compares against, and the value transformation in between.",
+ "device_setters": {
+  "sub_823B6FB8": "boolean state, value passed through",
+  "sub_823B6FE8": "compare function",
+  "sub_823B6DC0": "alpha/depth control word",
+  "sub_823B68F8": "cull mode",
+  "sub_823B7450": "depth bias, float bits",
+  "sub_823B82C8": "sampler min filter",
+  "sub_823B8140": "sampler mag filter"
+ },
+ "state_count": 14,
+ "states": [
+  {
+   "states": [
+    1
+   ],
+   "device_setters": [
+    "sub_823B6FB8"
+   ],
+   "cache_offsets": [
+    192
+   ]
+  },
+  {
+   "states": [
+    2
+   ],
+   "device_setters": [
+    "sub_823B6FE8"
+   ],
+   "cache_offsets": [
+    176
+   ],
+   "value_transform": "value != 0 ? 3 : 7"
+  },
+  {
+   "states": [
+    3
+   ],
+   "device_setters": [
+    "sub_823B6DC0"
+   ],
+   "cache_offsets": [
+    400
+   ]
+  },
+  {
+   "states": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "device_setters": [
+    "set_address (inline, marks sampler dirty)"
+   ],
+   "cache_offsets": [],
+   "sampler": "state - 4",
+   "value_transform": "address mode per half word, packed U low / V high"
+  },
+  {
+   "states": [
+    16
+   ],
+   "device_setters": [
+    "sub_823B68F8"
+   ],
+   "cache_offsets": [
+    224
+   ],
+   "value_transform": "cull mode mirrored while rendering a reflection (2 <-> 6)"
+  },
+  {
+   "states": [
+    20
+   ],
+   "device_setters": [],
+   "cache_offsets": [],
+   "force_parameter": "writes even when the cached word matches"
+  },
+  {
+   "states": [
+    21
+   ],
+   "device_setters": [
+    "sub_823B7450"
+   ],
+   "cache_offsets": [
+    832
+   ],
+   "value_transform": "1.0f / (data_826E6100 * -16777216.0f) * value, passed as float bits"
+  },
+  {
+   "states": [
+    32,
+    33,
+    34,
+    35
+   ],
+   "device_setters": [
+    "sub_823B8140",
+    "sub_823B82C8"
+   ],
+   "cache_offsets": [
+    1616,
+    1632
+   ],
+   "sampler": "state - 32",
+   "value_transform": "(value & 0xFFFF0000) == 0 ? 0 : 1"
+  }
+ ],
+ "defaults_apply_to": {
+  "blend_control_targets": [],
+  "other": [
+   380
+  ]
+ }
+}

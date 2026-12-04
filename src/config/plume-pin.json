@@ -1,0 +1,19 @@
+{
+ "schema": 1,
+ "name": "plume",
+ "checkout": "thirdparty/plume (submodule of the pinned reblue checkout)",
+ "upstream": {
+  "repo": "https://github.com/zolaware/plume",
+  "commit": "de0f70f75087242ce92516dd587ecadff25385db",
+  "describe": "add fill mode to the graphics pipeline desc"
+ },
+ "fork": {
+  "remote": "<fork remote>/plume.git",
+  "branch": "thp8/main",
+  "commit": "6cc20b416dc5589f62e770ec0fed86ca645d8529",
+  "upstream_branch": "main",
+  "upstream_branch_commit": "de0f70f75087242ce92516dd587ecadff25385db",
+  "note": "The fork carries the pinned upstream history on `main` and four commits on `thp8/main`: the 2D-array texture view dimension (803b113), the D24_UNORM_S8_UINT render format (375d0a6, the Deck's 24-bit depth) and an optional VulkanDevice::pipelineCache every pipeline creation goes through (621d9bc, native_vk_pipeline_cache), and an optional Wayland surface on the Linux Xlib build (552dacd + 6cc20b4: RenderWindow::waylandSurface, for the SDK's SDL window on the wayland video driver). The build pins the fork commit directly, so the patch series that preceded the fork is retired."
+ },
+ "purpose": "Add RenderTextureViewDimension::TEXTURE_2D_ARRAY and its view type on every backend. Offline translated Xenos programs declare every 2D texture fetch as a 2D array (layer coordinate 0 for a non-stacked texture), so their samplers need an array view; render-target cascades have one layer and still need the array view type, which Plume could not express before this change."
+}

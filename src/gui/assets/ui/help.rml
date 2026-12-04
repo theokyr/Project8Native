@@ -1,0 +1,78 @@
+<partial>
+	<!-- The Help section and the text screens it opens (plan M6). Not a document:
+	     LauncherApp reads this file and mounts everything between the <partial>
+	     tags into #shell_help of shell.rml, then shows exactly one of the three
+	     blocks: the section list, the About screen, or the controls screen. Ids
+	     are stable; every string comes from the catalog. Colours come only from
+	     the token classes. -->
+	<div id="help_list" class="help-block help-list">
+		<button id="help_support" class="btn row bg-2 fg-text-1" data-role="list-item">
+			<span id="help_support_label" class="row-label t-body"></span>
+			<span id="help_support_sub" class="row-sub t-caption fg-text-2"></span>
+		</button>
+		<button id="help_about" class="btn row bg-2 fg-text-1" data-role="list-item">
+			<span id="help_about_label" class="row-label t-body"></span>
+			<span id="help_about_sub" class="row-sub t-caption fg-text-2"></span>
+		</button>
+		<button id="help_files" class="btn row bg-2 fg-text-1" data-role="list-item">
+			<span id="help_files_label" class="row-label t-body"></span>
+			<span id="help_files_sub" class="row-sub t-caption fg-text-2"></span>
+		</button>
+		<button id="help_trouble" class="btn row bg-2 fg-text-1" data-role="list-item">
+			<span id="help_trouble_label" class="row-label t-body"></span>
+			<span id="help_trouble_sub" class="row-sub t-caption fg-text-2"></span>
+		</button>
+		<button id="help_controls" class="btn row bg-2 fg-text-1" data-role="list-item">
+			<span id="help_controls_label" class="row-label t-body"></span>
+			<span id="help_controls_sub" class="row-sub t-caption fg-text-2"></span>
+		</button>
+	</div>
+
+	<!-- Where are my files?: the folders this launcher is using right now. The
+	     rows are built from the launcher's own resolved paths (file_locations.cpp)
+	     and mounted into #files_rows; an Open folder button exists only where the
+	     environment can open one. -->
+	<div id="files_screen" class="help-block">
+		<span id="files_title" class="t-heading fg-text-1"></span>
+		<div id="files_body" class="scroller textbox bg-0 bd-line" data-role="scroller">
+			<p id="files_intro" class="t-body fg-text-1"></p>
+			<p id="files_nofolders" class="t-caption fg-text-2"></p>
+			<div id="files_rows" class="file-rows"></div>
+			<span id="files_safe_title" class="t-label fg-accent"></span>
+			<p id="files_safe_body" class="t-body fg-text-1"></p>
+		</div>
+	</div>
+
+	<!-- Troubleshooting: the common problems, one action each (trouble_rows is
+	     built from troubleshooting.cpp). -->
+	<div id="trouble_screen" class="help-block">
+		<span id="trouble_title" class="t-heading fg-text-1"></span>
+		<span id="trouble_intro" class="t-body fg-text-2"></span>
+		<div id="trouble_list" class="trouble-list"></div>
+	</div>
+
+	<!-- About: the product, its one-line description, the build, who it is not
+	     affiliated with, and where the licence texts are. -->
+	<div id="about_screen" class="help-block">
+		<span id="about_title" class="t-display fg-text-1"></span>
+		<span id="about_tagline" class="t-body fg-text-2"></span>
+		<span id="about_build" class="t-label fg-accent"></span>
+		<div id="about_body" class="scroller textbox bg-0 bd-line" data-role="scroller">
+			<p id="about_summary_v1" class="t-body fg-text-1"></p>
+			<p id="about_disclaimer_v1" class="t-body fg-text-1"></p>
+			<p id="about_credits_v1" class="t-body fg-text-2"></p>
+		</div>
+	</div>
+
+	<!-- Controls and "what does this do": a line about the screen the player came
+	     from, then the launcher's controls, then where the full reference is. -->
+	<div id="topic_screen" class="help-block">
+		<span id="topic_title" class="t-heading fg-text-1"></span>
+		<div id="topic_body" class="scroller textbox bg-0 bd-line" data-role="scroller">
+			<p id="topic_context" class="t-body fg-text-1"></p>
+			<div id="topic_rows" class="topic-rows"></div>
+			<p id="topic_note" class="t-caption fg-text-2"></p>
+			<p id="topic_docs" class="t-caption fg-text-2"></p>
+		</div>
+	</div>
+</partial>

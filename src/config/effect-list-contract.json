@@ -1,0 +1,108 @@
+{
+ "note": "The effect-list render contract, from decomp/src/game/bulk/effect_list_render.cpp:sub_823719B0. R-B names this and the post-effect files as the evidence for the post chain, and says the chain is a *list* - so T6 is not blocked on capture evidence. This contract records the list's structure and its ordering rule, checked against the decomp source by tools/tests/test_effect_list_contract.py.",
+ "source": {
+  "file": "decomp/src/game/bulk/effect_list_render.cpp",
+  "function": "sub_823719B0"
+ },
+ "two_phases": {
+  "snapshot": {
+   "flags_test": "(flags & 4) == 0",
+   "thread": "game thread",
+   "what": "walks data_828039FC, calls vtable->snapshot(node) and enqueues through sub_82370F40 for each visible effect, vtable->skip(node) for hidden or disabled ones, counts every node in data_82803AC4, then builds the queue with sub_8235B5A8(data_827EB030, list, a, b, c, 0) and restores the list head",
+   "note": "data_828039FC is detached (set to 0) around the walk and restored afterwards, and the snapshot branch ends with `return`, so the draw phase is the fall-through rather than a second flag test"
+  },
+  "draw": {
+   "flags_test": "not tested - the snapshot branch returns, so reaching the draw phase *is* the (flags & 4) != 0 case",
+   "thread": "render thread",
+   "what": "sets the shared sampler and state once, then walks data_82803A00 and draws each admitted effect"
+  }
+ },
+ "effect": {
+  "vtable_offsets": {
+   "snapshot": 4,
+   "skip": 8,
+   "begin": 12,
+   "draw": 16,
+   "end": 20
+  },
+  "fields": {
+   "next": 4,
+   "hidden": 8,
+   "disabled": 9,
+   "sort_bias": 16,
+   "custom_draw": 24
+  },
+  "note": "sort_bias is the late-pass marker: a node with sort_bias > 0 is drawn only when the caller asks for the late pass, and drawing one sets data_82803AC0"
+ },
+ "admission": {
+  "rule": "(node->sort_bias > 0.0f && (flags & 1) != 0) || (flags & 2) != 0",
+  "then": "if (!node->disabled): if (node->custom_draw != 0) node->custom_draw(node) else vtable->begin(node); vtable->draw(node); vtable->end(node). A disabled node is skipped instead.",
+  "drew_late": "set when an admitted, enabled node has sort_bias > 0, and stored to data_82803AC0 after the walk"
+ },
+ "caller_flags": [
+  {
+   "bit": "0x4",
+   "meaning": "draw now on the render thread; clear means snapshot on the game thread"
+  },
+  {
+   "bit": "0x1",
+   "meaning": "include late-pass effects (sort_bias > 0)"
+  },
+  {
+   "bit": "0x2",
+   "meaning": "include every effect regardless of sort_bias"
+  }
+ ],
+ "shared_state_once_before_the_walk": {
+  "sampler_0_address_u": {
+   "cache_offset": 1552,
+   "value": 2,
+   "device_bits": "bits 10..12 of device+1024 set to 0x800",
+   "meaning": "clamp"
+  },
+  "sampler_0_address_v": {
+   "cache_offset": 1568,
+   "value": 2,
+   "device_bits": "bits 13..15 of device+1024 set to 0x4000",
+   "meaning": "clamp"
+  },
+  "sampler_0_mag_filter": {
+   "cache_offset": 1632,
+   "value": 1,
+   "setter": "sub_823B8140",
+   "meaning": "linear"
+  },
+  "sampler_0_min_filter": {
+   "cache_offset": 1616,
+   "value": 1,
+   "setter": "sub_823B82C8",
+   "meaning": "linear"
+  },
+  "render_states": [
+   {
+    "state": 21,
+    "value": 0,
+    "meaning": "depth bias, from the generated config/render-state-map.json"
+   },
+   {
+    "state": 3,
+    "value": 1
+   },
+   {
+    "state": 1,
+    "value": 0
+   },
+   {
+    "state": 2,
+    "value": "data_82803AC0",
+    "meaning": "the boolean compare-function state, fed from whether a late effect was drawn last frame"
+   }
+  ],
+  "note": "Both sampler address writes set the same dirty bit, 0x8000000000000000 >> 20, and both compare against a cached 2, so this is the sampler-0 clamp in both directions. The four sub_82367048 calls are the generated state map's cases 21, 3, 1 and 2, which is the same state-number to device mapping config/render-state-map.json records."
+ },
+ "native_renderer_status": {
+  "shape": "build/src/native_renderer/title_postfx_graph.h already models the chain as std::vector<TitlePostfxNode> - a list - compiled by compile_title_postfx_graph from the draw packets.",
+  "difference": "the native graph's order is inferred from the packets (with an ordinal walk, or a phase-order shortcut when phase_proven), whereas this contract gives the engine's own ordering rule: main pass first, then nodes with sort_bias > 0. The rule is the thing that can validate the inference, which is R-B's point that the decomp is the evidence for the chain rather than a capture.",
+  "unverified": "whether any captured frame contains a late-pass (sort_bias > 0) effect at all, and whether the native graph's vector order agrees with the list order where both are known."
+ }
+}

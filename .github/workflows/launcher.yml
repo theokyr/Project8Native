@@ -1,12 +1,8 @@
-# Builds and tests the launcher on every supported host toolchain.
+# Builds and tests the launcher on Linux, Windows and macOS.
 #
-# CI cannot build the game: generating its source reads default.xex out of a
-# disc image, and no dump exists here. Game builds are cut on a machine that has
-# one and attached to the release by hand. The launcher links no part of the
-# SDK, so it builds anywhere.
-#
-# Windows is published as experimental: hosted CI proves it builds, while the
-# complete release build is separately exercised under Proton before tagging.
+# CI cannot build the game: its source is generated from default.xex, which is
+# not available here. Release game builds are made from the tagged commit on a
+# machine that has a dump. The launcher links no part of the SDK.
 
 name: Launcher
 
@@ -54,7 +50,7 @@ jobs:
       - name: Check release tools
         if: runner.os == 'Linux'
         run: |
-          shellcheck tools/*.sh tools/ci/*.sh tools/cross/*.sh
+          shellcheck tools/*.sh tools/ci/*.sh src/tools/cross/*.sh
           python3 -m py_compile tools/*.py
 
       - name: Dependencies (macOS)
@@ -78,7 +74,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          cmake -S src/launcher -B build/launcher -A x64 `
+          cmake -S src/gui -B build/launcher -A x64 `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
             -DTHPS_P8_GUI_ISOLATED_SDL=OFF `
@@ -101,7 +97,7 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          cmake -S src/launcher -B build/launcher -G Ninja \
+          cmake -S src/gui -B build/launcher -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DTHPS_P8_GUI_EMBED_SOURCE_ASSET_PATH=OFF
 
@@ -166,7 +162,7 @@ jobs:
             cp "build/launcher/$exe.exe" "$out/" 2>/dev/null || \
             cp "build/launcher/Release/$exe.exe" "$out/" 2>/dev/null || true
           done
-          cp -r src/launcher/assets "$out/"
+          cp -r src/gui/assets "$out/"
           cp LICENSE NOTICE "$out/"
           # SDL3 is shared and is not a system library on any of these runners,
           # so it travels with the binary. vcpkg already stages its DLLs beside

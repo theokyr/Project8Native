@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "scope": "Exact selected core runtime from sealed source and retained CMake/Ninja configuration; upstream patch-order regeneration remains unproved",
+  "upstream": {
+    "url": "https://github.com/rexglue/rexglue-sdk",
+    "commit": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+    "verified_header_gitlinks": {
+      "thirdparty/vulkan-headers": "e3b1eec08173d6b825cd3ac88c885a63b621504a",
+      "thirdparty/spirv-tools": "9a49b0883b9b635689a85b5647dbfcb223268151",
+      "thirdparty/sdl3": "8bf3b7215ad9fc3deb583c6a3a37c6c67f2e24e4"
+    },
+    "patch_order_qualified": false,
+    "runtime_0102_patch_sha256": "53ba3e0700f8c32d8522429746a8ef3d339192eddeccedcad64e7a20c3ada39c"
+  },
+  "source_manifest_sha256": "c59bf2317011b34412643dd99c74678d9ba7bbc3fd180d5529eadae119a5600b",
+  "build_manifest_sha256": [
+    "8d7ed04824fa204e929c8a55f1b3b8be615e97fd7c5b6e4f90f06f077f1e1386",
+    "336d7edb5a3e39de073268aa5ec20978bdfe7dbb35389e156258ecc779ff4d36"
+  ],
+  "image": "sha256:a1f7ccf5f480de1b84ee748f2003af272242c375399817d10c09e8a5a65acf78",
+  "compiler": "Ubuntu Clang 20.1.8",
+  "source_date_epoch": 1790110500,
+  "container_source_path": "/src",
+  "build_directory": "out/build/linux-amd64-ubuntu24",
+  "configuration": "RelWithDebInfo",
+  "target": "rexruntime",
+  "jobs": 4,
+  "linked_runtime": "out/linux-amd64/RelWithDebInfo/librexruntimerd.so",
+  "generated_inputs": {
+    "version.h": {
+      "destination": "include/rex/version.h",
+      "sha256": "f7b9eeb73299b3bf601fc03765d70b92d5ceb12e346eb5eb3a3b0ba21ba8455a"
+    },
+    "SDL_revision.h": {
+      "destination": "thirdparty/sdl3/include-revision/SDL3/SDL_revision.h",
+      "sha256": "c3db3970982441790561e1ed92763f5ab21a0cdd87a452ba8a189955719ee0e6"
+    }
+  },
+  "default_link_rpath": "/src/out/linux-amd64/RelWithDebInfo:",
+  "historical_link_rpath": "@WORKSPACE@/games/tony-hawks-project-8/tmp/v1418-exact-abi-sdk/out/linux-amd64:",
+  "expected": {
+    "linked_sha256": "0e15f5b519f5243c8b8e6e7868a1e5e5f26aa1a303a23454c78423c2686644b9",
+    "installed_sha256": "e917ace5be60495905fcb6ddadd45a4b5afc529e26332208a23cff38136877ff",
+    "packaged_sha256": "0095d583cba91415e2311b01f154b4c27eb43d04303d8f471bfa313a1279167b",
+    "packaged_bytes": 76984520,
+    "build_id": "c08ac607e8519a98abd508bea604c3e911783981"
+  },
+  "clean_dependency_proof": {
+    "compiler_objects_rebuilt": 702,
+    "receipt_sha256": "33be9a0be04c2d582066858939e3e255f66a325b3e72afd3de87bac14247cb58",
+    "source_manifest_unchanged": true,
+    "retained_configuration_required": true
+  }
+}

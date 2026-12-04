@@ -1,0 +1,779 @@
+{
+  "schema": 1,
+  "scope": "runtime-only upstream reconstruction; GPU plugin and title builds unsupported",
+  "capability_guard": {
+    "allowed_target": "rexruntime",
+    "expected_compiler_outputs": 702,
+    "expected_total_build_commands": 763,
+    "reject_other_targets": true
+  },
+  "sdk": {
+    "origin": "https://github.com/rexglue/rexglue-sdk",
+    "commit": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+    "release_tag": "v0.10.0",
+    "release_tag_object": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2"
+  },
+  "submodules": [
+    {
+      "path": "thirdparty/FFmpeg",
+      "commit": "0604b464c7cb4ebc94940cf1f324a3b26b87717c"
+    },
+    {
+      "path": "thirdparty/catch2",
+      "commit": "88abf9bf325c798c33f54f6b9220ef885b267f4f"
+    },
+    {
+      "path": "thirdparty/cli11",
+      "commit": "bfffd37e1f804ca4fae1caae106935791696b6a9"
+    },
+    {
+      "path": "thirdparty/fmt",
+      "commit": "407c905e45ad75fc29bf0f9bb7c5c2fd3475976f"
+    },
+    {
+      "path": "thirdparty/glslang",
+      "commit": "f4f1d8a352ca1908943aea2ad8c54b39b4879080"
+    },
+    {
+      "path": "thirdparty/imgui",
+      "commit": "6d910d5487d11ca567b61c7824b0c78c569d62f0"
+    },
+    {
+      "path": "thirdparty/inja",
+      "commit": "7d1b4600b68595085a949743331c2e5673f511ea"
+    },
+    {
+      "path": "thirdparty/libmspack",
+      "commit": "305907723a4e7ab2018e58040059ffb5e77db837"
+    },
+    {
+      "path": "thirdparty/o1heap",
+      "commit": "388a73fd9007300e5130c5fe352d9ce3288b6dde"
+    },
+    {
+      "path": "thirdparty/sdl3",
+      "commit": "8bf3b7215ad9fc3deb583c6a3a37c6c67f2e24e4"
+    },
+    {
+      "path": "thirdparty/simde",
+      "commit": "71fd833d9666141edcd1d3c109a80e228303d8d7"
+    },
+    {
+      "path": "thirdparty/spdlog",
+      "commit": "79524ddd08a4ec981b7fea76afd08ee05f83755d"
+    },
+    {
+      "path": "thirdparty/spirv-headers",
+      "commit": "29981f65241605e08b0ede4cfeb999fe3b723c6a"
+    },
+    {
+      "path": "thirdparty/spirv-tools",
+      "commit": "9a49b0883b9b635689a85b5647dbfcb223268151"
+    },
+    {
+      "path": "thirdparty/tomlplusplus",
+      "commit": "30172438cee64926dc41fdd9c11fb3ba5b2ba9de"
+    },
+    {
+      "path": "thirdparty/tracy",
+      "commit": "05cceee0df3b8d7c6fa87e9638af311dbabc63cb"
+    },
+    {
+      "path": "thirdparty/utfcpp",
+      "commit": "63d64de49fd6b829f7c8694df5ab2ee625cb7134"
+    },
+    {
+      "path": "thirdparty/vulkan-headers",
+      "commit": "e3b1eec08173d6b825cd3ac88c885a63b621504a"
+    },
+    {
+      "path": "thirdparty/vulkan-memory-allocator",
+      "commit": "1d8f600fd424278486eade7ed3e877c99f0846b1"
+    },
+    {
+      "path": "thirdparty/xxHash",
+      "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363"
+    }
+  ],
+  "platform_exclusions": [
+    {
+      "path": "thirdparty/moltenvk",
+      "commit": "db445ff2042d9ce348c439ad8451112f354b8d2a",
+      "reason": "Apple-only inactive dependency; pinned objects unavailable locally"
+    },
+    {
+      "path": "thirdparty/vulkan-loader",
+      "commit": "5f157b62e333c63260d05d81bf66faa216ab0fb8",
+      "reason": "Apple-only inactive dependency; pinned objects unavailable locally"
+    }
+  ],
+  "patch_sha256": {
+    "0001-thp8-runtime-stack.patch": "0fa58b99ee9d9c259cfb9798b5fb8d0bfee975cfac17a64075731c778360b3f3",
+    "0015-build-allow-overriding-the-SDK-code-model-on-Linux-x.patch": "135f4c1edbd53cb1badee174cb6186d864f249fdb70e7193d6f7af32e4b37702",
+    "0059-build-allow-overriding-sdk-optimization-level.patch": "66526d6917e13994d9ee1c0cbcb8af4320d803d1f819b4f57f6ddf47f71f110e",
+    "0002-macos-update-moltenvk-1.4.2.patch": "e7929094c0baa96c4beb7c5590475408e40708c96d01f52bae6b93754ede0a69",
+    "0076-feat-audio-define-safe-final-output-gain-contract.patch": "5d1bd7754e5d9725306ba300ab98b64b28c3ec6e0d9ddba50b881f89cbd81810",
+    "0034-feat-graphics-add-native-guest-output-probe-bridge.patch": "0ba528178f5df86f2ab4d2e7ae40190fe1fa1c170145baff38f989ee1a54839f",
+    "0035-feat-graphics-expose-native-output-clear-command.patch": "42680878be2cd4954fc3766d51d2034785037f26e2012d9b13f6756771c6cd1a",
+    "0036-feat-graphics-expose-native-output-test-triangle.patch": "8bf25ece2d5efef6fce1470a2e56846d48346cce36d140e8958f09e784af3939",
+    "0037-feat-graphics-expose-per-draw-shader-identities.patch": "39c6796ca86fd0f509c84c37220ed8abced86e996bcfa2256cdf8760be824adc",
+    "0038-feat-graphics-expose-per-draw-guest-geometry-ranges.patch": "71a7ad15a48f412699090ad9812986df6c8368b624c16a79a2fdf4dea37dc43f",
+    "0039-feat-graphics-expose-keyed-draw-duplicate-probe.patch": "ea20e5de7a1d43fc1476138cea283363926959a1ccdac70a9d20a75e14df6c82",
+    "0041-feat-graphics-bind-title-verified-draw-geometry.patch": "a3e640f24b254324696db991270c6a6bbb2ecc3fa702fba14b80216559790918",
+    "0042-feat-graphics-verify-title-owned-vertex-geometry.patch": "17d747e40b76f0f4eb68733c24f59245865af14ed22046b76be08c2c046baac8",
+    "0043-feat-graphics-verify-title-owned-texture-state.patch": "5188cbd52217fcd55ba61608a0e4ed87a71672ce17d70b3039a199357c2b5508",
+    "0044-perf-graphics-expose-early-draw-preparation-census.patch": "9ad77bf4452b8feef41e57d33cbf1abbaeedd84b200cba9a08400e3263e8a83a",
+    "0045-perf-graphics-census-residency-overlap-closure.patch": "8190937c01bc204f875bf1c03e517606c3fe3d26798493c81b5b9f60a3e03b26",
+    "0046-perf-graphics-bound-title-disjoint-upload-census.patch": "8ce81a1a3be7c0f1cc6e2635537e2abd519ab8f0d28e2ddcff1e65737d9acbe0",
+    "0047-feat-graphics-census-disjoint-geometry-freshness.patch": "ddbb7a9fb0b405386f5e57c1e3fcb09943a72848d9e3f030d22348875e94ea78",
+    "0048-feat-graphics-census-rolling-guest-geometry-freshness.patch": "1db61f34c85b43239936dddae46e157a318b97fa5952165959b29493b88d225d",
+    "0049-feat-graphics-expose-primitive-reset-census.patch": "fa3cbb0eaaf73bd42faaed808d987b29a3ce90519d5ed5d55fdc7cc0ae5b0588",
+    "0080-feat-gpu-read-current-vertex-state.patch": "b0c3b881b0db9e602f282dda9f15bd5727f20ae372ad948d0eb6f56f7aad9b95",
+    "0081-feat-gpu-observe-staged-vertex-payload.patch": "66ddd3acf76ff27756fb49d9b28def67aa0cb59fc46dca9dbd254a0cdb6b2be8",
+    "0082-native-retail-clear.patch": "c79c0e7ab7e7f1466bc90edae531a147f1f3bc457fe88bb2e663fd389e19df33",
+    "0084-fix-native-clear-resolved-query-admission.patch": "7bd9a2411f169096d0c99a8e9d9606c7c440d8254aab8462e999a84643c41073",
+    "0085-retained-clear-payload-witness.patch": "d1db5d8af9a5a87d53b0ac9d1c1ec753794c2662f3c71d203be1f94f5e550018",
+    "0095-feat-gpu-report-successful-edram-resolves.patch": "26644274a7d1928cbd83422b8259b836b2800627f4e149c6bc2f10119536f804",
+    "0096-feat-gpu-read-current-pixel-constants.patch": "d6d6e51aa0cbc7d35eb695068295cb1f54a9812823b58cbcdccf1fcb5e21e5cb",
+    "0097-feat-gpu-capture-alpha-reference.patch": "aab0997e11bfd0ba154274cb8074032680d8c88d47a1e09ef93f70bf120ad5b5",
+    "0098-feat-gpu-expose-presentation-gamma-ramp.patch": "d73dad93f55284fd48687c89cb046ce647ffd8adb17804b068122a6ce5191cc1",
+    "0099-feat-gpu-carry-ordered-draw-token.patch": "4062c3128c596e53b67dc551e492f32651ce751027c5e44aa226b30b358f43cc",
+    "0100-feat-gpu-observe-resolve-transfer-state.patch": "4c2e586c993f4fdbe7009de8dd7c3df9c9abcbb31f9d4fb508436fb7739d9e68",
+    "0101-feat-gpu-observe-index-input-state.patch": "db12608ed34004aaab3685c0a595541fcb24534672697529f9d2e3e7d74367f4",
+    "0103-feat-gpu-observe-shader-control-state.patch": "93a869f4d3fffbfda60f00643da6ffa8ca1b3b236cef2d1a2b135c715c61017f",
+    "0131-feat-gpu-observe-resolve-color1-info.patch": "950c34939d1906ebb90f8b353fb275bac283be7debc2a8f233cf2037abaae26a",
+    "0017-perf-graphics-add-snapshot-cost-and-register-read-se.patch": "9738dfd646964903cf41878f1a5aad8c1061948207f53ba6a95b51670ee48902",
+    "0078-fix-ui-preserve-window-through-input-teardown.patch": "cbf68a6667f0f5b6f943c5bb60ba1b2e07d92c3b03ec2b9e0fd0914a57328c2f",
+    "0006-perf-graphics-accelerate-adjacent-descriptor-hits.patch": "2aaef5252969c46ea611e5011b7c9caa8a7027ad9214b7654ff86a0e82f5cda4",
+    "0007-perf-graphics-reuse-proven-adjacent-bound-state.patch": "f3c3d3629917966962cf4d17de69642147657d77dd11cc76b5c0aba4d693c8ba",
+    "0009-cache-guest-paint-pipeline-format.patch": "3948b52c17e963cc773265f8774b70f33f9e2b9999a65a78d9f31a3b0f4cf386",
+    "0011-command-processor-phase-timers.patch": "6791de7bc291883ece7dc0c1d42ca84cb344331f1e46e0610041238e7e5d23d8",
+    "0012-perf-graphics-hash-prefetch-snapshots-off-thread.patch": "9155a99e98975fb91e71b119a579b25851c0be489e42fe7aac650e102b9e73c6",
+    "0013-perf-graphics-pipeline-deferred-vulkan-submission.patch": "6d0d9d2ba2dada92391d7cd9a16055eb8a4ff01423a93e12f498d39a042de93e",
+    "0016-perf-graphics-add-speculative-off-CP-first-consumer-.patch": "8be498461c44540f17a65b5ada1be1c1caf41615f2515f30bad13d14588f6c5c",
+    "0020-perf-graphics-two-stage-command-processor-behind-gpu.patch": "75b5d45a084b507825b6df072c72f3173b9be068c31ee2ed9c04c462ef038570",
+    "0022-perf-graphics-price-publishing-the-snapshot-hash-ear.patch": "2b246f8971552cb2f47b31fbbef977da66539edfcd37b1f5cbe1ab0c1f9b6962",
+    "0023-perf-graphics-fingerprint-the-frame-ahead-snapshot-i.patch": "dc6a333bbcdba586a47508c9da7fdbfa1b16856ec9854d7513dedc9bd1a75812",
+    "0024-perf-vulkan-merge-constant-descriptor-writes.patch": "9d441564286a4a9c66259208bb1177f7a34ae406d087a36c7e1b1a5a73942fc7",
+    "0061-perf-batch-command-processor-counters.patch": "abfbe5c2cd8a535a1eaf94bc83659f1c732c1fcdc9b231eb22f3eaf34a85e8c9",
+    "0063-fix-runtime-synchronize-function-table-slots.patch": "ee4b0fce3d6690b2e7698a7fc104153b47b54a3901dae2ebe247210c84cd186b",
+    "0062-feat-runtime-add-transactional-function-exchange.patch": "36f6bf7576c5c43de70fc8b26a8c776fdb40e46f037740b2397e2f2c26fff2b7",
+    "0091-strict-spirv-pack-guest-gpu-lifecycle.patch": "37a6e41e671e6ab1d663f4016aab0f18a5e005eeba6e278514eb84f820b3d2ba",
+    "0092-strict-missing-shader-capture.patch": "6cd3b452be457370008ea855421e79360b0052df74f9e9429e3a38c7ea002111",
+    "0010-linux-ui-paint-throttle.patch": "0d2105c4e910fd5db12405db041c37e73258f5d7791cb1829b6d0db8b0c1b930",
+    "0077-feat-ui-capture-presented-composition.patch": "8a4d8803c4d62cfb4097027e25b37bb26bde9d4f536eed7f53de21b1fe237b3a",
+    "0079-feat-ui-publish-presented-geometry.patch": "91e8185eaf9ab7e28b09d166646540acefad660dda978464f4d3b08e94034213",
+    "0102-fix-system-drain-shared-event-waiters.patch": "53ba3e0700f8c32d8522429746a8ef3d339192eddeccedcad64e7a20c3ada39c"
+  },
+  "file_projections": [
+    {
+      "path": "CMakeLists.txt",
+      "sha256": "a2129f647bf3614b38dba88e82626fb073be96f9835441939a533cee9cf8de59",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch",
+        "0015-build-allow-overriding-the-SDK-code-model-on-Linux-x.patch",
+        "0059-build-allow-overriding-sdk-optimization-level.patch"
+      ],
+      "upstream_git_blob": "9b3cdf564234b3f010407f7ff0226d0e28baf2b3"
+    },
+    {
+      "path": "cmake/rexglue_vulkan_stack.cmake",
+      "sha256": "8e908fcff24e5c275bc15f1b4d29dcd04ef1b2d42942bbb68b3af3db2a000df7",
+      "forward_file_projections": [
+        "0002-macos-update-moltenvk-1.4.2.patch"
+      ],
+      "upstream_git_blob": "d63f709469181032ed971dcf9785862e3efacbb2"
+    },
+    {
+      "path": "include/rex/audio/downmix.h",
+      "sha256": "1b41cd248e288f5bcbc585fd3c6795e26907408c0f55b2d68d6ccfae36ba1ff7",
+      "forward_file_projections": [
+        "0076-feat-audio-define-safe-final-output-gain-contract.patch"
+      ],
+      "upstream_git_blob": "e91cc1e9a94d037dd2c274bdf1618bf30df1df83"
+    },
+    {
+      "path": "include/rex/crypto/sha256.h",
+      "sha256": "232611c3cf6e9605ca7c173ef3b13a3fffcae4ab3054b3d174245bab1f2c877e",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": null
+    },
+    {
+      "path": "include/rex/cvar.h",
+      "sha256": "cb9f2e193a80c19456f173a7d093568e7b74fb32269c890f4c84801c36d9b445",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "fe94186e16861f5a82b99aa690d63cd8ad7289a6"
+    },
+    {
+      "path": "include/rex/graphics/native_guest_output.h",
+      "sha256": "82036c640af6b7bf4bfde0dc57390219955295b2435f005bb89ad599b6c4ba62",
+      "forward_file_projections": [
+        "0034-feat-graphics-add-native-guest-output-probe-bridge.patch",
+        "0035-feat-graphics-expose-native-output-clear-command.patch",
+        "0036-feat-graphics-expose-native-output-test-triangle.patch",
+        "0037-feat-graphics-expose-per-draw-shader-identities.patch",
+        "0038-feat-graphics-expose-per-draw-guest-geometry-ranges.patch",
+        "0039-feat-graphics-expose-keyed-draw-duplicate-probe.patch",
+        "explicit-five-line-historical-placement-residual",
+        "0041-feat-graphics-bind-title-verified-draw-geometry.patch",
+        "0042-feat-graphics-verify-title-owned-vertex-geometry.patch",
+        "0043-feat-graphics-verify-title-owned-texture-state.patch",
+        "0044-perf-graphics-expose-early-draw-preparation-census.patch",
+        "0045-perf-graphics-census-residency-overlap-closure.patch",
+        "0046-perf-graphics-bound-title-disjoint-upload-census.patch",
+        "0047-feat-graphics-census-disjoint-geometry-freshness.patch",
+        "0048-feat-graphics-census-rolling-guest-geometry-freshness.patch",
+        "0049-feat-graphics-expose-primitive-reset-census.patch",
+        "0080-feat-gpu-read-current-vertex-state.patch",
+        "0081-feat-gpu-observe-staged-vertex-payload.patch",
+        "0082-native-retail-clear.patch",
+        "0084-fix-native-clear-resolved-query-admission.patch",
+        "0085-retained-clear-payload-witness.patch",
+        "0095-feat-gpu-report-successful-edram-resolves.patch",
+        "0096-feat-gpu-read-current-pixel-constants.patch",
+        "0097-feat-gpu-capture-alpha-reference.patch",
+        "0098-feat-gpu-expose-presentation-gamma-ramp.patch",
+        "0099-feat-gpu-carry-ordered-draw-token.patch",
+        "0100-feat-gpu-observe-resolve-transfer-state.patch",
+        "0101-feat-gpu-observe-index-input-state.patch",
+        "0103-feat-gpu-observe-shader-control-state.patch",
+        "0131-feat-gpu-observe-resolve-color1-info.patch"
+      ],
+      "upstream_git_blob": null
+    },
+    {
+      "path": "include/rex/graphics/register_file.h",
+      "sha256": "70a0e3135a8d83efe0feba3f4c450173509e0701bbfd7396b966e8dffd6a480f",
+      "forward_file_projections": [
+        "0017-perf-graphics-add-snapshot-cost-and-register-read-se.patch"
+      ],
+      "upstream_git_blob": "36e07dd1a39df93ec6247699e6539df6ea436711"
+    },
+    {
+      "path": "include/rex/input/sdl/sdl_input_driver.h",
+      "sha256": "5bbab157f874a47db0c11ddbe4e3be6463b947671845505ac5605742621ed928",
+      "forward_file_projections": [
+        "0078-fix-ui-preserve-window-through-input-teardown.patch"
+      ],
+      "upstream_git_blob": "cf0e3d19d81db67e34f9caaefc7b88551f9f6169"
+    },
+    {
+      "path": "include/rex/perf/counter.h",
+      "sha256": "c07fbaadc3ecdbf2168ab87a5a4879b87bb05a83f5d52e35d7eb363b2afc6858",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch",
+        "0006-perf-graphics-accelerate-adjacent-descriptor-hits.patch",
+        "0007-perf-graphics-reuse-proven-adjacent-bound-state.patch",
+        "0009-cache-guest-paint-pipeline-format.patch",
+        "0011-command-processor-phase-timers.patch",
+        "0012-perf-graphics-hash-prefetch-snapshots-off-thread.patch",
+        "0013-perf-graphics-pipeline-deferred-vulkan-submission.patch",
+        "0016-perf-graphics-add-speculative-off-CP-first-consumer-.patch",
+        "0017-perf-graphics-add-snapshot-cost-and-register-read-se.patch",
+        "0020-perf-graphics-two-stage-command-processor-behind-gpu.patch",
+        "0022-perf-graphics-price-publishing-the-snapshot-hash-ear.patch",
+        "0023-perf-graphics-fingerprint-the-frame-ahead-snapshot-i.patch",
+        "0024-perf-vulkan-merge-constant-descriptor-writes.patch",
+        "0061-perf-batch-command-processor-counters.patch"
+      ],
+      "upstream_git_blob": "b3947e0ff101a17d206702fa20fca70c91ee6d4f"
+    },
+    {
+      "path": "include/rex/ppc/func.h",
+      "sha256": "ca89f08e03d96f835cbced52103bac0e9bf31ed1f7b2a6d9187000c383473bc5",
+      "forward_file_projections": [
+        "0063-fix-runtime-synchronize-function-table-slots.patch"
+      ],
+      "upstream_git_blob": "0f3d05e040468939e7f822924119fa05cea7ad33"
+    },
+    {
+      "path": "include/rex/runtime.h",
+      "sha256": "ea01614257ddefb9f32a7833e72f01910a3d3790f3d3ea523a370d1960e6a73e",
+      "forward_file_projections": [
+        "0034-feat-graphics-add-native-guest-output-probe-bridge.patch",
+        "0078-fix-ui-preserve-window-through-input-teardown.patch"
+      ],
+      "upstream_git_blob": "34f226c2719d7670778bddb88a3c36750e16d1ae"
+    },
+    {
+      "path": "include/rex/system/function_dispatcher.h",
+      "sha256": "7c841641f871105c166add3eceadc64af63d290c586120f042397dabb0ac5c47",
+      "forward_file_projections": [
+        "0062-feat-runtime-add-transactional-function-exchange.patch"
+      ],
+      "upstream_git_blob": "916f3d6bfa4141cb950f9dbcf5c242ead7684419"
+    },
+    {
+      "path": "include/rex/system/gpu_plugin.h",
+      "sha256": "ce6d326d217462f6876ed6acd20b8986ec02295ed232f9050f0a7112dd19a64a",
+      "forward_file_projections": [
+        "0034-feat-graphics-add-native-guest-output-probe-bridge.patch",
+        "0085-retained-clear-payload-witness.patch",
+        "0091-strict-spirv-pack-guest-gpu-lifecycle.patch",
+        "0092-strict-missing-shader-capture.patch"
+      ],
+      "upstream_git_blob": "453c21009530c362ba3f8874ceb5871187b6d0d4"
+    },
+    {
+      "path": "include/rex/system/guest_gpu_lifecycle.h",
+      "sha256": "528d9d76e3aa8e626c9c6fa39de40d8d32026cf6145901f6b79d8df68ed06227",
+      "forward_file_projections": [
+        "0091-strict-spirv-pack-guest-gpu-lifecycle.patch",
+        "0092-strict-missing-shader-capture.patch"
+      ],
+      "upstream_git_blob": null
+    },
+    {
+      "path": "include/rex/system/guest_gpu_missing_shader.h",
+      "sha256": "91fc8b36a56661f1f7c88eb8722a303dbbd42fa56da347ff5ae2ad21516c442d",
+      "forward_file_projections": [
+        "0092-strict-missing-shader-capture.patch"
+      ],
+      "upstream_git_blob": null
+    },
+    {
+      "path": "include/rex/system/interfaces/graphics.h",
+      "sha256": "75f514298ec2a1d8a7e785c979bc3e684da8f974765d2a8a9659d35a87962ae4",
+      "forward_file_projections": [
+        "0091-strict-spirv-pack-guest-gpu-lifecycle.patch"
+      ],
+      "upstream_git_blob": "d54df8669311a6f6518eab2477bf166008a25775"
+    },
+    {
+      "path": "include/rex/system/xmemory.h",
+      "sha256": "14bb3aa6f2fe1f033dbddeb138ce8ce77de6489c11f8c0b486d8957649aeb6ad",
+      "forward_file_projections": [
+        "0062-feat-runtime-add-transactional-function-exchange.patch",
+        "0063-fix-runtime-synchronize-function-table-slots.patch"
+      ],
+      "upstream_git_blob": "0c39a42009e4e4e8d64c7325196ba5690559f335"
+    },
+    {
+      "path": "include/rex/thread.h",
+      "sha256": "d0cfd4cdd638274748eab02372649455ee83eb70541117f058f2d20b67e22173",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "30b207ddefd214155b2e610cbeadf3b4e232ab6d"
+    },
+    {
+      "path": "include/rex/ui/flags.h",
+      "sha256": "19203dc0b25422e1bd41453c53f2dcede9562b635ed366761685c5f5340d750a",
+      "forward_file_projections": [
+        "0009-cache-guest-paint-pipeline-format.patch",
+        "0010-linux-ui-paint-throttle.patch"
+      ],
+      "upstream_git_blob": "fa2ef60581b70f8648a5f5bd0aa09c03e5842aa3"
+    },
+    {
+      "path": "include/rex/ui/overlay/console_overlay.h",
+      "sha256": "94905b2b291dd39adf6257081b73d104b29c4838e902c40b8ea246f8a4df566f",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "09cb1d5102826f8d8cb9afc6fd29d9a514dea553"
+    },
+    {
+      "path": "include/rex/ui/presenter.h",
+      "sha256": "540c16e3d4fb7e8a3dc9a56bb23cd58a772bc1dc1e2e150c8a04ec5dc13d84ca",
+      "forward_file_projections": [
+        "0010-linux-ui-paint-throttle.patch",
+        "0077-feat-ui-capture-presented-composition.patch",
+        "0079-feat-ui-publish-presented-geometry.patch"
+      ],
+      "upstream_git_blob": "afb4a30b2619b9823c394171047b74db7031b124"
+    },
+    {
+      "path": "include/rex/ui/vulkan/device.h",
+      "sha256": "df8b4f4cb7460504cfcfb76d26165b99fbcef5c8311cf99ad5e30259c07cf99b",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "947817feb0a934206d542f28f77ac69b8651dd9c"
+    },
+    {
+      "path": "include/rex/ui/vulkan/functions/device_1_0.inc",
+      "sha256": "05f905acbff0513d5d28f1b3025c050b570a9952ed853e078190ea3d05b5af63",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch",
+        "0077-feat-ui-capture-presented-composition.patch"
+      ],
+      "upstream_git_blob": "aa55a4a284d966b2de2251a2c7aa595c741ca046"
+    },
+    {
+      "path": "include/rex/ui/vulkan/presenter.h",
+      "sha256": "b6eaf1a47daf9ea108010918aea5104cfb6f936bdb107c224a274b6b8bea3ef8",
+      "forward_file_projections": [
+        "0077-feat-ui-capture-presented-composition.patch"
+      ],
+      "upstream_git_blob": "56ee43bf7981cfdf7841b3ba1c14f862f54a49f5"
+    },
+    {
+      "path": "src/audio/audio_system.cpp",
+      "sha256": "ed4024671b1ab809c027ee4bf611c0c74ca4a842f52a337d79255d7af484130b",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "7a711a88e541fbd05c58503d3ab3462545876ab4"
+    },
+    {
+      "path": "src/audio/downmix.cpp",
+      "sha256": "79c50a6d4beeaf0bc1b8c406eed295ac6940fdbd8b9ce4f19fdeece57dae5f0d",
+      "forward_file_projections": [
+        "0076-feat-audio-define-safe-final-output-gain-contract.patch"
+      ],
+      "upstream_git_blob": "6d88b6804b9c13e9cfa282c7d4ad902c69e00973"
+    },
+    {
+      "path": "src/core/CMakeLists.txt",
+      "sha256": "87eeb5ab66e7d646fc936db7406808f8f76f2723ff15f185d7bee5148972be79",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "1ddafd0885a317710b271f7bbb71b883cb1545db"
+    },
+    {
+      "path": "src/core/clock.cpp",
+      "sha256": "347cfb0a98509dd701a3a060fa9f68a46c7540bf81f6af43fef8a2675c622f3d",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "ae72b7ae9cd99c1366a28eb362854e2579bb7aa8"
+    },
+    {
+      "path": "src/core/cvar.cpp",
+      "sha256": "f34463dde47a5a837906a0c1dd510af05c1e79c64cfff0999fba6adc1a51d3d3",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "228728deaa02a0d5835047157f4c855cf3afaa0c"
+    },
+    {
+      "path": "src/core/perf/counter.cpp",
+      "sha256": "016ee9c9a5f821b65f8824110a80c2079943ec14b069e462e79aa870133b76a2",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch",
+        "0006-perf-graphics-accelerate-adjacent-descriptor-hits.patch",
+        "0007-perf-graphics-reuse-proven-adjacent-bound-state.patch",
+        "0009-cache-guest-paint-pipeline-format.patch",
+        "0011-command-processor-phase-timers.patch",
+        "0012-perf-graphics-hash-prefetch-snapshots-off-thread.patch",
+        "0013-perf-graphics-pipeline-deferred-vulkan-submission.patch",
+        "0016-perf-graphics-add-speculative-off-CP-first-consumer-.patch",
+        "0017-perf-graphics-add-snapshot-cost-and-register-read-se.patch",
+        "0020-perf-graphics-two-stage-command-processor-behind-gpu.patch",
+        "0022-perf-graphics-price-publishing-the-snapshot-hash-ear.patch",
+        "0023-perf-graphics-fingerprint-the-frame-ahead-snapshot-i.patch",
+        "0024-perf-vulkan-merge-constant-descriptor-writes.patch",
+        "0061-perf-batch-command-processor-counters.patch"
+      ],
+      "upstream_git_blob": "536009e18ce6a65c34b2df29ecf0177536463e48"
+    },
+    {
+      "path": "src/core/sha256.cpp",
+      "sha256": "02df75423af21c4a7e30d307ed20b3079b66876cb1b10624a5e36c588a2a56fe",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": null
+    },
+    {
+      "path": "src/core/threading_posix.cpp",
+      "sha256": "9f55b596595787f69736ebaad04a1ac2d99a86d4474e277cd4842eae5517645e",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "9ac8d15f97755399a7fe9e0e1c3ec62c61f0b504"
+    },
+    {
+      "path": "src/core/timer_queue.cpp",
+      "sha256": "9dd4e1daca1bdbfde781fe1da5af4dfb6d2f05a90205f101d12b118e8691db65",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "5cfea05887c17228a1d47af93b9a2a20a933fbe9"
+    },
+    {
+      "path": "src/graphics/CMakeLists.txt",
+      "sha256": "fa71687240af66b8f720cdcae0deb026e2f2a6324ada0a0089b1dcee1fc2d42e",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch",
+        "0082-native-retail-clear.patch",
+        "0091-strict-spirv-pack-guest-gpu-lifecycle.patch"
+      ],
+      "upstream_git_blob": "0d8f8af0cceda383ff4ec58c565ae8c1eb948d48"
+    },
+    {
+      "path": "src/input/sdl/sdl_input_driver.cpp",
+      "sha256": "58990d3f9a34c05b8bcee55385f08d880899ba4be5ebd1105a7357fd5b407c9f",
+      "forward_file_projections": [
+        "0078-fix-ui-preserve-window-through-input-teardown.patch"
+      ],
+      "upstream_git_blob": "c7c440ddf57536478a1c0e24efc554b93a06fe09"
+    },
+    {
+      "path": "src/kernel/xam/xam_content.cpp",
+      "sha256": "775ecd3c2866d60f2186a560e305ef03ace070ea057485559e67bdc25ed49dd1",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "1fb1e16a952e9737260805e1a9fc9cf90d30e74a"
+    },
+    {
+      "path": "src/kernel/xboxkrnl/xboxkrnl_io.cpp",
+      "sha256": "e9e36056ca483ab1f74316d509a065b0e30c5185fd53a1ba17cbef64dfd761ee",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "3f1a85205cb085953a9e4f65d653a9161644ec58"
+    },
+    {
+      "path": "src/kernel/xboxkrnl/xboxkrnl_rtl.cpp",
+      "sha256": "8a43036e016955fd7b668b5d445c55638c58d7526a8861b11a27aa00d27370e1",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "8b862fc7a0487b5aaa1d4c3a27aa5ae7a7526fd8"
+    },
+    {
+      "path": "src/system/CMakeLists.txt",
+      "sha256": "4d1e4dbf4dad051961ab376e5e4cec154bc07482927feb8227f733fdc64828b9",
+      "forward_file_projections": [
+        "0091-strict-spirv-pack-guest-gpu-lifecycle.patch",
+        "0092-strict-missing-shader-capture.patch"
+      ],
+      "upstream_git_blob": "fc46d8692c8461bf5388f28775b9a257bd61d708"
+    },
+    {
+      "path": "src/system/function_dispatcher.cpp",
+      "sha256": "457c6627014910c275d47ae218bd5f03f8f56fd519f99d01698f38ef8c189f53",
+      "forward_file_projections": [
+        "0062-feat-runtime-add-transactional-function-exchange.patch"
+      ],
+      "upstream_git_blob": "bd4310951d479706603e033b208b4cd16b0a486c"
+    },
+    {
+      "path": "src/system/gpu_plugin_loader.cpp",
+      "sha256": "6bfe5314951121fb877786785a646a5586e5e7d142e04fd36da1657355241407",
+      "forward_file_projections": [
+        "0034-feat-graphics-add-native-guest-output-probe-bridge.patch"
+      ],
+      "upstream_git_blob": "754fa13832016ae37164d2bd72f334f7d4e3c046"
+    },
+    {
+      "path": "src/system/guest_gpu_lifecycle.cpp",
+      "sha256": "3bb8a1ebb42b68acb6f69a646dc30fc390d112df18dc3dab25c35755e101dbd6",
+      "forward_file_projections": [
+        "0091-strict-spirv-pack-guest-gpu-lifecycle.patch"
+      ],
+      "upstream_git_blob": null
+    },
+    {
+      "path": "src/system/guest_gpu_missing_shader.cpp",
+      "sha256": "fb61728735b8d1f8d37de84f4b46fa9c887edf47563b5f77bbae556d9b695828",
+      "forward_file_projections": [
+        "0092-strict-missing-shader-capture.patch"
+      ],
+      "upstream_git_blob": null
+    },
+    {
+      "path": "src/system/kernel_state.cpp",
+      "sha256": "d811e9e7818a57b5a61c96a4b7486e4c79213b12a777fb4cb1cc528d6b827b78",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch",
+        "0091-strict-spirv-pack-guest-gpu-lifecycle.patch",
+        "0102-fix-system-drain-shared-event-waiters.patch"
+      ],
+      "upstream_git_blob": "697399cdd4207c779610127c01e5285e580767de"
+    },
+    {
+      "path": "src/system/mmio_handler.cpp",
+      "sha256": "e5cb89c81ef9c059f6a0215dec5abab72aac1ebbd84edf8ad04dee76f7df5641",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "2b930058bad8ef3c9832e82e0e9b50491425ec82"
+    },
+    {
+      "path": "src/system/runtime.cpp",
+      "sha256": "a8fe57ae6d8a78afa6ada4eece59bb1b3ec7e3198946f1cf12a49d64950f73c8",
+      "forward_file_projections": [
+        "0078-fix-ui-preserve-window-through-input-teardown.patch",
+        "0091-strict-spirv-pack-guest-gpu-lifecycle.patch"
+      ],
+      "upstream_git_blob": "c10694c856d5bf2e0336606266c87205c6774ad9"
+    },
+    {
+      "path": "src/system/xfile.cpp",
+      "sha256": "5939adf1a662867c1e93ea41b1af517488737822cdd573f1dcc6b9ad9efdc480",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "4179e8b279d0f17f00e5b289a4daf383d3e82401"
+    },
+    {
+      "path": "src/system/xmemory.cpp",
+      "sha256": "aca3f42619fe8544e24e739f7277ba20575a4f218c28a4ba4bfdf9e4cc766222",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch",
+        "0062-feat-runtime-add-transactional-function-exchange.patch",
+        "0063-fix-runtime-synchronize-function-table-slots.patch"
+      ],
+      "upstream_git_blob": "76cc87766d34672914d99a6ea7644f549b8b3e85"
+    },
+    {
+      "path": "src/ui/overlay/console_overlay.cpp",
+      "sha256": "4f876db3a5228935a21c2c5646e0fa82d74349ca63043bf7cae64a6d9bc38a01",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "d70c1a1ad239859b4a912062550837ba072f4c61"
+    },
+    {
+      "path": "src/ui/presenter.cpp",
+      "sha256": "4c96f4ac512b2a53fb1787e80278eba6ee74a572b144c07fd1791fb94bc1ee36",
+      "forward_file_projections": [
+        "0010-linux-ui-paint-throttle.patch",
+        "0077-feat-ui-capture-presented-composition.patch",
+        "0079-feat-ui-publish-presented-geometry.patch"
+      ],
+      "upstream_git_blob": "7360ed98ba3fa923789f4035c1e7a7c10bfdb2c1"
+    },
+    {
+      "path": "src/ui/vulkan/vulkan_device.cpp",
+      "sha256": "75e60b3034b0ffdcb44ac162fa84e2fbcb458656522425c7031aea32e2480f43",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "8197bb4610dcc3e53946a84864e4b936af21d0f0"
+    },
+    {
+      "path": "src/ui/vulkan/vulkan_presenter.cpp",
+      "sha256": "f7be94222f6e591f2e1568c1da7232bacf9f2eb22b604fff6181e7e717c661e3",
+      "forward_file_projections": [
+        "0009-cache-guest-paint-pipeline-format.patch",
+        "0077-feat-ui-capture-presented-composition.patch",
+        "0079-feat-ui-publish-presented-geometry.patch"
+      ],
+      "upstream_git_blob": "23645effaa5b659471aae7375b3b0fd48f41c35e"
+    },
+    {
+      "path": "thirdparty/disruptorplus/include/disruptorplus/blocking_wait_strategy.hpp",
+      "sha256": "6b100083e6463833eb77424eb70e693ec6597e460b538f3dd30e98ad02e392c3",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": "32d427d158e71fde02322cbddf767ed471c483e9"
+    },
+    {
+      "path": "thirdparty/picosha2/picosha2.h",
+      "sha256": "b13c180161ffac8d0adc81e033e493c409457c4d1258ab9781ac80579ba3bdd8",
+      "forward_file_projections": [
+        "0001-thp8-runtime-stack.patch"
+      ],
+      "upstream_git_blob": null
+    }
+  ],
+  "historical_header_hunk": {
+    "path": "include/rex/graphics/native_guest_output.h",
+    "anchor": "  uint64_t current_pixel_ucode_hash = 0;\n",
+    "insert_after": "  // Backend-owned immutable host-endian words, valid only during this probe.\n  const uint32_t* current_vertex_ucode = nullptr;\n  uint32_t current_vertex_ucode_dword_count = 0;\n  const uint32_t* current_pixel_ucode = nullptr;\n  uint32_t current_pixel_ucode_dword_count = 0;\n",
+    "apply_between": "0039 and0041 file projections; explicit step is in that file projection sequence"
+  },
+  "configuration_presence_files": [
+    {
+      "path": "src/graphics/pipeline/shader/spirv_pack.cpp",
+      "projection": "0091-strict-spirv-pack-guest-gpu-lifecycle.patch",
+      "sha256": "32896c3e7ab57efe2a621c979109bc744f897d377619b3cacb44f0d2271b880c",
+      "upstream_git_blob": null
+    },
+    {
+      "path": "src/graphics/vulkan/draw_census.cc",
+      "projection": "0001-thp8-runtime-stack.patch",
+      "sha256": "2b4c52d01562d3896fabc2f7ac0a05de899352e27ea9a6f0aaeffa5c48eb441b",
+      "upstream_git_blob": null
+    },
+    {
+      "path": "src/graphics/vulkan/native_residency.cc",
+      "projection": "0001-thp8-runtime-stack.patch",
+      "sha256": "621ecd3454791501719eb63826ef13ca09dad2ab576140d65da442e5b5dd9f88",
+      "upstream_git_blob": null
+    },
+    {
+      "path": "src/graphics/vulkan/native_retail_clear_backend.cpp",
+      "projection": "0082-native-retail-clear.patch",
+      "sha256": "773506f4b8929593b40234186f743c2fee589b2335635aabe0603a223c102708",
+      "upstream_git_blob": null
+    }
+  ],
+  "configure": {
+    "argv": [
+      "cmake",
+      "-S",
+      "/src",
+      "-B",
+      "/src/out/build/linux-amd64-ubuntu24",
+      "-G",
+      "Ninja Multi-Config",
+      "-DCMAKE_C_COMPILER=/usr/bin/clang",
+      "-DCMAKE_CXX_COMPILER=/usr/bin/clang++",
+      "-DCMAKE_C_FLAGS=-march=x86-64-v2",
+      "-DCMAKE_CXX_FLAGS=-march=x86-64-v2",
+      "-DCMAKE_CXX_STANDARD=23",
+      "-DCMAKE_CONFIGURATION_TYPES=Release;RelWithDebInfo",
+      "-DCMAKE_CROSS_CONFIGS=all",
+      "-DCMAKE_DEFAULT_BUILD_TYPE=RelWithDebInfo",
+      "-DCMAKE_INSTALL_PREFIX=/usr/local",
+      "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -g -DNDEBUG",
+      "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g -DNDEBUG",
+      "-DREXGLUE_BUILD_TESTS=OFF",
+      "-DBUILD_TESTING=OFF",
+      "-DREXGLUE_ENABLE_SANITIZERS=OFF",
+      "-DREXGLUE_ENABLE_FIDELITYFX=OFF",
+      "-DREXGLUE_ENABLE_TRACY=ON",
+      "-DREXGLUE_ENABLE_PERF_COUNTERS=ON",
+      "-DREXGLUE_USE_VULKAN=ON",
+      "-DREXGLUE_CODE_MODEL=",
+      "-DREXGLUE_OPTIMIZATION_LEVEL=",
+      "-DENABLE_PCH=ON",
+      "-DSDL_REVISION=SDL-3.5.0-8bf3b72"
+    ],
+    "environment": {
+      "SOURCE_DATE_EPOCH": "1790110500",
+      "TZ": "UTC"
+    },
+    "image_id": "a1f7ccf5f480de1b84ee748f2003af272242c375399817d10c09e8a5a65acf78"
+  },
+  "verification": {
+    "runtime_input_manifest": "runtime-upstream-v2012-inputs.json",
+    "runtime_input_manifest_sha256": "b01f06fdd02073e4739c1cf7c1534b886bd9dbb36019b1ad7d2bc51434f77609",
+    "command_graph_sha256": "b6319e9e2bbee676e7412e9b99c6421c259d3119980fe39870399e54b2904d23",
+    "generated_inputs": 68,
+    "nongenerated_inputs": 1739,
+    "all_inputs": 1807
+  },
+  "link_normalization": {
+    "old": "-Wl,-rpath,/src/out/linux-amd64/RelWithDebInfo:",
+    "new": "-Wl,-rpath,@WORKSPACE@/games/tony-hawks-project-8/tmp/v1418-exact-abi-sdk/out/linux-amd64:",
+    "scope": "only the rexruntime RelWithDebInfo link edge"
+  },
+  "expected_runtime": {
+    "linked_sha256": "0e15f5b519f5243c8b8e6e7868a1e5e5f26aa1a303a23454c78423c2686644b9",
+    "installed_sha256": "e917ace5be60495905fcb6ddadd45a4b5afc529e26332208a23cff38136877ff",
+    "packaged_sha256": "0095d583cba91415e2311b01f154b4c27eb43d04303d8f471bfa313a1279167b",
+    "build_id": "c08ac607e8519a98abd508bea604c3e911783981",
+    "packaged_bytes": 76984520
+  },
+  "build_directory": "out/build/linux-amd64-ubuntu24",
+  "linked_runtime": "out/linux-amd64/RelWithDebInfo/librexruntimerd.so",
+  "storage": {
+    "limit_bytes": 5000000000,
+    "stop_bytes": 4700000000,
+    "prepare_reserve_bytes": 650000000,
+    "build_reserve_bytes": 1100000000
+  }
+}

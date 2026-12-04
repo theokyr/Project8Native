@@ -1,0 +1,67 @@
+<partial>
+	<!-- First-run setup (plan M5). Not a document: LauncherApp reads this file and
+	     mounts everything between the <partial> tags into #shell_setup of
+	     shell.rml, then drives it from the SetupFlow (welcome / disc browser /
+	     checking / copy / failure) and the setup_flow view. Ids are stable and every
+	     string comes from the catalog. Colours come only from the token classes. -->
+	<div id="setup_head" class="setup-head">
+		<div class="setup-titlerow">
+			<span id="setup_title" class="t-display fg-text-1"></span>
+			<span id="setup_caption" class="t-label fg-text-2"></span>
+		</div>
+		<div id="setup_steps" class="setup-steps">
+			<div id="setup_step_0" class="setup-step"><span id="setup_step_0_dot" class="step-dot bg-line"></span><span id="setup_step_0_label" class="t-caption fg-text-3"></span></div>
+			<div id="setup_step_1" class="setup-step"><span id="setup_step_1_dot" class="step-dot bg-line"></span><span id="setup_step_1_label" class="t-caption fg-text-3"></span></div>
+			<div id="setup_step_2" class="setup-step"><span id="setup_step_2_dot" class="step-dot bg-line"></span><span id="setup_step_2_label" class="t-caption fg-text-3"></span></div>
+			<div id="setup_step_3" class="setup-step"><span id="setup_step_3_dot" class="step-dot bg-line"></span><span id="setup_step_3_label" class="t-caption fg-text-3"></span></div>
+		</div>
+	</div>
+
+	<div id="setup_welcome" class="setup-panel">
+		<span id="setup_need_heading" class="t-heading fg-text-2"></span>
+		<span id="setup_need_disc" class="t-body fg-text-1"></span>
+		<span id="setup_need_space" class="t-body fg-text-1"></span>
+		<span id="setup_privacy" class="t-caption fg-text-2"></span>
+		<button id="setup_install_nearby" class="btn primary t-label" data-role="button"></button>
+		<button id="setup_browse" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+		<button id="setup_not_now" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+	</div>
+
+	<div id="setup_browser" class="setup-panel browser">
+		<div class="browser-head">
+			<span id="db_path" class="t-body fg-text-2"></span>
+			<button id="db_sort" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+		</div>
+		<div id="db_list" class="browser-list"></div>
+		<span id="db_note" class="t-caption fg-text-2"></span>
+	</div>
+
+	<div id="setup_checking" class="setup-panel">
+		<span id="setup_check_body" class="t-heading fg-text-1"></span>
+		<div class="bar wide bg-2"><div id="setup_check_fill" class="bar-fill bg-accent"></div></div>
+		<span id="setup_check_note" class="t-body fg-text-2"></span>
+		<button id="setup_check_cancel" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+	</div>
+
+	<div id="setup_copy" class="setup-panel">
+		<div class="copy-head">
+			<span id="setup_copy_status" class="t-heading fg-text-1"></span>
+			<span id="setup_copy_percent" class="t-heading fg-accent"></span>
+		</div>
+		<div class="bar wide bg-2"><div id="setup_copy_fill" class="bar-fill bg-accent"></div></div>
+		<span id="setup_copy_detail" class="t-body fg-text-1"></span>
+		<span id="setup_copy_note" class="t-body fg-text-2"></span>
+		<button id="setup_stop" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+	</div>
+
+	<div id="setup_failed" class="setup-panel">
+		<div class="banner-box bg-2 bd-danger">
+			<span id="setup_fail_label" class="t-label fg-danger"></span>
+			<span id="setup_fail_title" class="t-heading fg-text-1"></span>
+			<span id="setup_fail_body" class="t-body fg-text-1"></span>
+		</div>
+		<button id="setup_fail_primary" class="btn primary t-label" data-role="button"></button>
+		<button id="setup_fail_second_0" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+		<button id="setup_fail_second_1" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+	</div>
+</partial>

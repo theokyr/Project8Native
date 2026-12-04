@@ -12,6 +12,8 @@
 # Recompiler output. This is a translation of the user's own game executable
 # and is regenerated locally; it must never be committed.
 /generated/
+/src/generated/
+/src/config/generated/
 *thps_p8_recomp.*.cpp
 *_init.cpp
 
@@ -34,8 +36,10 @@
 config/install.toml
 config/settings.toml
 config/*.local.toml
+src/config/*.local.toml
 
 __pycache__/
+.pytest_cache/
 .DS_Store
 compile_commands.json
 

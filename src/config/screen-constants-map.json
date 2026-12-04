@@ -1,0 +1,106 @@
+{
+ "source": {
+  "file": "decomp/src/game/bulk/screen_constants_upload.cpp",
+  "function": "sub_82367BA0"
+ },
+ "note": "The frame's fixed constant slots: the view matrices to both stages, the inverse projection row, then the target-size and depth-range words. Generated from the contract; the native renderer does not re-declare these, it passes the register bank through and the generated shaders read it positionally, so this is a specification of what a correct bank contains rather than a table to look up at runtime.",
+ "coordinate_systems": "register_index values are arguments to sub_823B33A0/34B0 and index the constant register file. byte_offset values address the device's constant shadow directly and are NOT register indices - divided by 16 they give 265, 266, 520, 521, 522, past the 256-register file the SDK documents. Both are recorded as themselves.",
+ "staged_matrix_uploads": [
+  {
+   "stage": "pixel",
+   "register_index": 224,
+   "source_state_offset": 128,
+   "count": 4,
+   "dirty_mask": 128
+  },
+  {
+   "stage": "vertex",
+   "register_index": 224,
+   "source_state_offset": 128,
+   "count": 4,
+   "dirty_mask": 128
+  },
+  {
+   "stage": "pixel",
+   "register_index": 236,
+   "source_state_offset": 320,
+   "count": 4,
+   "dirty_mask": 16
+  },
+  {
+   "stage": "vertex",
+   "register_index": 236,
+   "source_state_offset": 320,
+   "count": 4,
+   "dirty_mask": 16
+  },
+  {
+   "stage": "pixel",
+   "register_index": 244,
+   "source_state_offset": 256,
+   "count": 4,
+   "dirty_mask": 4
+  },
+  {
+   "stage": "vertex",
+   "register_index": 244,
+   "source_state_offset": 256,
+   "count": 4,
+   "dirty_mask": 4
+  }
+ ],
+ "direct_writes": [
+  {
+   "stage": "pixel",
+   "byte_offset": 8320,
+   "source_state_offset": 2432,
+   "shape": "transposed inverse-projection row"
+  },
+  {
+   "stage": "both",
+   "vertex_byte_offset": 4240,
+   "pixel_byte_offset": 8336,
+   "components": [
+    "*(float *)(state + 2760)",
+    "*(float *)(state + 2764)",
+    "1.0f / (float)target->width",
+    "1.0f / (float)target->height"
+   ]
+  },
+  {
+   "stage": "both",
+   "vertex_byte_offset": 4256,
+   "pixel_byte_offset": 8352,
+   "components": [
+    "width",
+    "height",
+    "2.0f / width",
+    "2.0f / height"
+   ]
+  }
+ ],
+ "inverse_projection_transpose": [
+  {
+   "destination_state_offset": 2432,
+   "source_state_offset": 780
+  },
+  {
+   "destination_state_offset": 2436,
+   "source_state_offset": 796
+  },
+  {
+   "destination_state_offset": 2440,
+   "source_state_offset": 812
+  },
+  {
+   "destination_state_offset": 2444,
+   "source_state_offset": 828
+  }
+ ],
+ "derived_from_target": [
+  "1.0f / (float)target->height",
+  "1.0f / (float)target->width",
+  "2.0f / height",
+  "2.0f / width"
+ ]
+}

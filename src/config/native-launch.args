@@ -1,0 +1,46 @@
+# The native (zero GPU emulation) build's launch contract. make_stage.sh copies this into a stage as
+# launch.args; thps_p8_launch puts it ahead of its caller's arguments and drops the emulated build's
+# contract (--gpu_plugin and Settings::PerformanceFlags) - see recomp/build/src/launcher/stage_arguments.h.
+# @STAGE@ is the stage directory. A caller's flag of the same name replaces one here.
+#
+# Derived 2026-10-25 from the Deck route config every gate since d1 ran on (deckcfg/config-route-np.json):
+# its 75 arguments less the ones at their default, the diagnostics (audits, probes, census, a fixed capture
+# pose, probe flags no current source defines) and what a run harness owns (the route, the dev console,
+# outputs). Deck A/B, dv199, 1280x800, centre nodes: full config 44.0 scenes/s, this set 44.7, same draw-count
+# buckets, scene passes and refusals, 0 faults (dk199-args-full / dk199-args-trim3).
+
+# The renderer: the title's own frame, assembled on the CPU and drawn natively in place of the guest's.
+--guest_native_present=true
+--guest_native_d3d_submit=true
+--guest_native_device_surface=true
+--guest_native_frame_completion=true
+--guest_native_replace_main_pass_draws=true
+--guest_native_replace_ordinal_mask=7
+--native_title_live_takeover=true
+--native_title_live_full_pass=true
+--native_title_live_from_clear=true
+--native_title_live_scene_mark=capture_ready
+--native_title_live_scene_min_order=32
+--native_title_live_scene_min_frame=4294967295
+
+# The inputs the native frame is assembled from.
+--native_title_scene_inputs=true
+--native_title_cpu_frame_assembly=true
+--native_title_constant_order=true
+--native_title_operation_order=true
+--native_title_allocation_order=true
+--native_title_postfx_inputs=true
+--native_title_clear_inputs=true
+--native_title_resolve_inputs=true
+
+# Readbacks the native passes consume.
+--gpu_native_texture_readback=true
+--gpu_native_attachment_readback=true
+--vulkan_readback_resolve=true
+
+# Shaders: the stage's own, compiled up front.
+--native_title_shader_directory=@STAGE@/native-shaders
+--async_shader_compilation=false
+
+# Dev template only: arms the F1/F5/F9/F10 panels and the SELECT+LB report pack. The shipped launch.args (package_native_release.py) must not carry it.
+--thps_dev_surfaces=true

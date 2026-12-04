@@ -1,0 +1,58 @@
+<partial>
+	<!-- The Play section (plan M3). Not a document: LauncherApp reads this file
+	     and mounts everything between the <partial> tags into #shell_play of
+	     shell.rml, then drives it from the home-status phase (checking / ready /
+	     blocked / debris). Ids are stable; every string comes from the catalog.
+	     Colours come only from the token classes. -->
+	<div id="play_hero" class="play-hero">
+		<span id="play_title" class="t-display fg-text-1"></span>
+		<span id="play_subtitle" class="t-body fg-text-2"></span>
+	</div>
+
+	<div id="play_problem" class="banner bg-2 bd-warn">
+		<span id="play_problem_label" class="t-label fg-warn"></span>
+		<span id="play_problem_title" class="t-body fg-text-1"></span>
+		<span id="play_problem_body" class="t-body fg-text-2"></span>
+		<span id="play_problem_poll" class="t-caption fg-text-2"></span>
+	</div>
+
+	<button id="play_primary" class="btn primary t-label play-primary" data-role="button"></button>
+
+	<div id="play_actions" class="play-actions">
+		<button id="play_stop" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+		<button id="play_cleanup" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+	</div>
+
+	<div id="play_summary" class="summary">
+		<span id="play_summary_title" class="t-heading fg-text-2"></span>
+		<div class="summary-row">
+			<span id="play_sum_resolution_label" class="t-body fg-text-2 sum-label"></span>
+			<span id="play_sum_resolution_value" class="t-body fg-text-1 sum-value"></span>
+		</div>
+		<div id="play_sum_picture_row" class="summary-row">
+			<span id="play_sum_picture_label" class="t-body fg-text-2 sum-label"></span>
+			<span id="play_sum_picture_value" class="t-body fg-text-1 sum-value"></span>
+		</div>
+		<div class="summary-row">
+			<span id="play_sum_profile_label" class="t-body fg-text-2 sum-label"></span>
+			<span id="play_sum_profile_value" class="t-body fg-text-1 sum-value"></span>
+			<button id="play_settings" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+		</div>
+	</div>
+
+	<div id="play_adopt" class="banner inline bg-1 bd-accent">
+		<span id="play_adopt_label" class="t-label fg-accent"></span>
+		<span id="play_adopt_body" class="t-body fg-text-1"></span>
+	</div>
+
+	<div id="play_prepare" class="banner inline bg-1 bd-accent">
+		<span id="play_prepare_label" class="t-label fg-accent"></span>
+		<span id="play_prepare_body" class="t-body fg-text-1"></span>
+	</div>
+
+	<div id="play_notice" class="banner inline bg-1 bd-warn">
+		<span id="play_notice_label" class="t-label fg-warn"></span>
+		<span id="play_notice_body" class="t-body fg-text-1"></span>
+		<button id="play_notice_action" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
+	</div>
+</partial>

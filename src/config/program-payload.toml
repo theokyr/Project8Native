@@ -1,0 +1,321 @@
+schema = "thps-p8-program-payload-lock/v1"
+
+[profiles.experiment]
+release = false
+require_clean = false
+allow_owner_derived = true
+
+[profiles.release]
+release = true
+require_clean = true
+allow_owner_derived = false
+
+[[targets]]
+platform = "linux"
+architecture = "x86_64"
+configurations = ["Release", "RelWithDebInfo"]
+status = "experiment-supported"
+
+[[targets]]
+platform = "linux"
+architecture = "arm64"
+configurations = ["Release", "RelWithDebInfo"]
+status = "unsupported-unresolved"
+reason = "No Linux arm64 release qualification exists."
+
+[[components]]
+name = "thps-p8"
+provenance = "first-party"
+source_url = "repo:self"
+revision = "0000000000000000000000000000000000000000"
+source_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+license_spdx = "NOASSERTION"
+license_path = "LICENSE"
+license_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+local_modifications = "workspace revision and dirty state are informational fields in the external payload manifest; they do not define compiled identity"
+status = "unsupported-unresolved"
+
+[[components]]
+name = "rexglue-sdk"
+provenance = "third-party"
+source_url = "repo:external/rexglue-sdk"
+revision = "0000000000000000000000000000000000000000"
+source_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+license_spdx = "NOASSERTION"
+license_path = "share/licenses/rexglue-sdk/LICENSE"
+license_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+local_modifications = "unresolved until the release SDK and patch stack are pinned"
+status = "unsupported-unresolved"
+
+[[components]]
+name = "sdl3"
+provenance = "third-party"
+source_url = "repo:external/SDL3"
+revision = "0000000000000000000000000000000000000000"
+source_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+license_spdx = "Zlib"
+license_path = "licenses/sdl3/LICENSE"
+license_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+local_modifications = "unsupported-unresolved: portable SDL3 build is not pinned"
+status = "unsupported-unresolved"
+
+[[components]]
+name = "sdl3-image"
+provenance = "third-party"
+source_url = "repo:external/SDL3_image"
+revision = "0000000000000000000000000000000000000000"
+source_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+license_spdx = "Zlib"
+license_path = "licenses/sdl3-image/LICENSE"
+license_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+local_modifications = "unsupported-unresolved: portable SDL3_image build is not pinned"
+status = "unsupported-unresolved"
+
+[[components]]
+name = "noto-sans"
+provenance = "third-party"
+source_url = "repo:external/notofonts/latin-greek-cyrillic"
+revision = "0000000000000000000000000000000000000000"
+source_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+license_spdx = "OFL-1.1"
+license_path = "assets/ui/fonts/OFL-NOTICE.txt"
+license_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+local_modifications = "unsupported-unresolved: staged font source archive is not pinned"
+status = "unsupported-unresolved"
+
+[[components]]
+name = "dxc"
+provenance = "third-party"
+source_url = "https://github.com/microsoft/DirectXShaderCompiler"
+revision = "0000000000000000000000000000000000000000"
+source_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+license_spdx = "NCSA"
+license_path = "share/licenses/dxc/LICENSE.TXT"
+license_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+local_modifications = "unsupported-unresolved: DXC redistribution/source clearance is not established"
+status = "unsupported-unresolved"
+
+# Retained-stage-derived portable experiment layout. Adding any node requires policy review.
+[[rules]]
+pattern = "thps_p8"
+kind = "file"
+role = "executable"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "thps_p8_gui"
+kind = "file"
+role = "executable"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "thps_p8_identify"
+kind = "file"
+role = "executable"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "thps_p8_launch"
+kind = "file"
+role = "executable"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "librexruntimerd.so"
+kind = "file"
+role = "library"
+component = "rexglue-sdk"
+provenance = "third-party"
+[[rules]]
+pattern = "librexgpu-xenosrd.so"
+kind = "file"
+role = "library"
+component = "rexglue-sdk"
+provenance = "third-party"
+[[rules]]
+pattern = "libTracyClientrd.so"
+kind = "file"
+role = "library"
+component = "rexglue-sdk"
+provenance = "third-party"
+[[rules]]
+pattern = "libSDL3.so.0.2.18"
+kind = "file"
+role = "library"
+component = "sdl3"
+provenance = "third-party"
+[[rules]]
+pattern = "libSDL3.so.0"
+kind = "symlink"
+role = "library"
+component = "sdl3"
+provenance = "third-party"
+[[rules]]
+pattern = "libSDL3.so"
+kind = "symlink"
+role = "library"
+component = "sdl3"
+provenance = "third-party"
+[[rules]]
+pattern = "libSDL3_image.so.0.2.4"
+kind = "file"
+role = "library"
+component = "sdl3-image"
+provenance = "third-party"
+[[rules]]
+pattern = "libSDL3_image.so.0"
+kind = "symlink"
+role = "library"
+component = "sdl3-image"
+provenance = "third-party"
+[[rules]]
+pattern = "libSDL3_image.so"
+kind = "symlink"
+role = "library"
+component = "sdl3-image"
+provenance = "third-party"
+[[rules]]
+pattern = "no-renderdoc"
+kind = "directory"
+role = "guard"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "no-renderdoc/librenderdoc.so"
+kind = "file"
+role = "guard"
+component = "thps-p8"
+provenance = "first-party"
+
+# Exact V87 UI, font, metadata, and runtime-state nodes. This checked lock is
+# still not release-ready because its component identities are unresolved.
+[[rules]]
+pattern = "assets"
+kind = "directory"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "assets/ui"
+kind = "directory"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "assets/ui/fonts"
+kind = "directory"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "assets/ui/base.rcss"
+kind = "file"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "assets/ui/first_run.rml"
+kind = "file"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "assets/ui/home.rml"
+kind = "file"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "assets/ui/icon.bmp"
+kind = "file"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "assets/ui/fonts/NotoSans-Bold.ttf"
+kind = "file"
+role = "data"
+component = "noto-sans"
+provenance = "third-party"
+[[rules]]
+pattern = "assets/ui/fonts/NotoSans-Regular.ttf"
+kind = "file"
+role = "data"
+component = "noto-sans"
+provenance = "third-party"
+[[rules]]
+pattern = "assets/ui/fonts/NotoSans-SemiBold.ttf"
+kind = "file"
+role = "data"
+component = "noto-sans"
+provenance = "third-party"
+[[rules]]
+pattern = "assets/ui/fonts/OFL-NOTICE.txt"
+kind = "file"
+role = "license"
+component = "noto-sans"
+provenance = "third-party"
+[[rules]]
+pattern = "build-id.json"
+kind = "file"
+role = "metadata"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "config"
+kind = "directory"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "logs"
+kind = "directory"
+role = "runtime-state"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "saves"
+kind = "directory"
+role = "runtime-state"
+component = "thps-p8"
+provenance = "first-party"
+
+# Product-authored CC0 seed content is package data, not a compiled-code input.
+# Its bytes therefore change payload_sha256 while the independently supplied
+# declared build-input identity remains stable.
+[[rules]]
+pattern = "game"
+kind = "directory"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "game/DATA"
+kind = "directory"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "game/DATA/rb"
+kind = "directory"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "game/DATA/rb/seed"
+kind = "directory"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "game/DATA/rb/seed/recomp_ui_seed.pak.xen"
+kind = "file"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"
+[[rules]]
+pattern = "game/DATA/rb/seed/recomp_ui_seed.pab.xen"
+kind = "file"
+role = "data"
+component = "thps-p8"
+provenance = "first-party"

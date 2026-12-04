@@ -1,0 +1,100 @@
+{
+ "note": "The special-pass draw contract, from decomp/src/game/bulk/mesh_draw_pass.cpp:sub_82357C38. R-B uses this file as the engine-side specification for the stream-0 morph override, the outline pass, cull and alpha-reference. The claims here are checked against the decomp source by tools/tests/test_mesh_draw_contract.py, so a claim that stops matching the source fails rather than ageing. `state_writes[].setter` names a function; the outline colour writes the device constant store directly and so carries `mechanism` instead.",
+ "source": {
+  "file": "decomp/src/game/bulk/mesh_draw_pass.cpp",
+  "function": "sub_82357C38",
+  "caller": "sub_82328278",
+  "caller_file": "decomp/src/game/bulk/hand_misc_functions_e.cpp",
+  "call_path": "sub_82328278(group, flags, unused, filter) walks the group's objects, admits an object when sub_82358D50 accepts it and (object+16 & 0x40) is set, and calls sub_82357C38(object, flags) when (flags & 8) or filter(object). So `flags` is the group's draw flags and the special-pass draw is the ordinary per-object path."
+ },
+ "flag_bits": [
+  {
+   "bit": "0x1000",
+   "meaning": "shader-flag path, with 0x4000"
+  },
+  {
+   "bit": "0x4000",
+   "meaning": "shader-flag path, with 0x1000: calls sub_82356820(material,0,0) then uploads a one-word shader flag through sub_823B35C0(device,0,&value,1)"
+  },
+  {
+   "bit": "0x00800000",
+   "meaning": "lightmap on the mesh's own flags; with 0x180000 on the draw flags it makes the draw an outline"
+  },
+  {
+   "bit": "0x00400000",
+   "meaning": "lightmap reference path: reads (lightmap+4) and writes cached device word 132 through sub_823B7270"
+  },
+  {
+   "bit": "0x00000400",
+   "meaning": "suppresses the cull update for this draw"
+  }
+ ],
+ "state_writes": [
+  {
+   "what": "shader flag",
+   "cache_index": null,
+   "setter": "sub_823B35C0",
+   "derivation": "value = (render_state_block[2720] == 0); forced to 0 when (material+304 & 0x200)",
+   "condition": "flags & 0x4000 and flags & 0x1000"
+  },
+  {
+   "what": "lightmap reference",
+   "cache_index": 132,
+   "setter": "sub_823B7270",
+   "derivation": "reference = *(unsigned int *)(lightmap + 4), written only when the cache word differs",
+   "condition": "flags & 0x00400000 and mesh->lightmap != 0"
+  },
+  {
+   "what": "cull mode",
+   "cache_index": 56,
+   "setter": "sub_823B68F8",
+   "derivation": "(material+304 & 0x200) ? ((~*(unsigned int *)(*(unsigned int *)(material+300) + 36)) >> 2) & 2 : (*(unsigned char *)(material+13) == 0 ? 2 : 0)",
+   "condition": "flags & 0x400 is clear",
+   "note": "These are the same state-16 values the generated config/render-state-map.json records for sub_82367048 case 16 - 0, 2 and 6 - where a reflection mirrors 2 <-> 6. So cull is the low three bits of the raster control word and the rest of that word is not part of the material's cull convention, which is what the native raster qualification already assumes by masking with ~7u."
+  },
+  {
+   "what": "outline compare function",
+   "cache_index": 44,
+   "setter": "sub_823B6FE8",
+   "derivation": "set to 7 for the draw, then restored to the saved value afterwards",
+   "condition": "outline"
+  },
+  {
+   "what": "outline colour",
+   "cache_index": null,
+   "derivation": "level = (float)(int)*(custom_draw + 32) * 0.003921569f; a float4 of (level, level, level, level)",
+   "condition": "outline and mesh->custom_draw != 0",
+   "note": "0.003921569 is 1/255, so custom_draw+32 carries an 8-bit level. The write is to the device constant store rather than through a cached setter, which is why it has no cache index.",
+   "mechanism": "direct write to device+5888..+5900, then device+8 dirty bit"
+  },
+  {
+   "what": "vertex declaration",
+   "cache_index": 7936,
+   "setter": "sub_823B3B80",
+   "derivation": "mesh->declaration, written only when the cache word differs",
+   "condition": "always"
+  }
+ ],
+ "draw": {
+  "stream_override": {
+   "source": "*(unsigned int *)(render_state_block + 15092), a stream_override*",
+   "fields": {
+    "vertex_buffer": 0,
+    "stride": 26
+   },
+   "structure_size": 27,
+   "rule": "when the override is present and override->vertex_buffer != 0, stream 0 binds the override's buffer at offset 0 with the override's stride, AND stream 1 additionally binds the mesh's own vertex_buffer at offset 0 with the mesh's stride; when the override is absent or its buffer is zero, stream 0 binds the mesh's own buffer and stride"
+  },
+  "bind_order": [
+   "sub_823B8E50(device, stream, vertex_buffer, 0, stride, 4096)",
+   "sub_823B9000(device, mesh->indices)",
+   "sub_823B4710(device, mesh->primitive_type, 0, 0, mesh->primitives)"
+  ],
+  "early_out": "if (mesh->primitives == 0) return, before any state is written"
+ },
+ "native_renderer_status": {
+  "outline": "NOT IMPLEMENTED. No occurrence of 'outline' in build/src/native_renderer, and no 1/255 constant. The reachable path is ordinary object drawing, so an outline draw reaches the native path with the compare function and outline colour set on the device by guest code and no native equivalent.",
+  "cull": "consistent - the native raster qualification masks the low three cull bits with ~7u, which matches case 16's values {0,2,6} and the reflection mirror.",
+  "stream_override": "not verified against the native vertex feed."
+ }
+}

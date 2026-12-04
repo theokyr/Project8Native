@@ -1,0 +1,49 @@
+#include "build_identity.h"
+
+namespace thps_p8 {
+namespace {
+
+constexpr BuildIdentity identity{
+    .qualification = "@THPS_P8_BUILD_QUALIFICATION@",
+    .sdk = "@THPS_P8_SDK_IDENTITY@",
+    .platform = "@THPS_P8_BUILD_PLATFORM@",
+    .architecture = "@THPS_P8_BUILD_ARCHITECTURE@",
+    .compiler = "@THPS_P8_BUILD_COMPILER@",
+    .configuration = THPS_P8_BUILD_CONFIGURATION,
+    .feature_schema = "@THPS_P8_FEATURE_SCHEMA@",
+    .source_date_epoch = "@THPS_P8_SOURCE_DATE_EPOCH@",
+};
+
+} // namespace
+
+const BuildIdentity& build_identity() noexcept {
+    return identity;
+}
+
+std::string build_identity_summary(const BuildIdentity& value) {
+    std::string summary = "build-identity: qualification=";
+    summary += value.qualification;
+    summary += " sdk=";
+    summary += value.sdk;
+    summary += " target=";
+    summary += value.platform;
+    summary += '/';
+    summary += value.architecture;
+    summary += " compiler=";
+    summary += value.compiler;
+    summary += " config=";
+    summary += value.configuration;
+    summary += " feature_schema=";
+    summary += value.feature_schema;
+    if (!value.source_date_epoch.empty()) {
+        summary += " source_date_epoch=";
+        summary += value.source_date_epoch;
+    }
+    return summary;
+}
+
+std::string build_identity_summary() {
+    return build_identity_summary(identity);
+}
+
+} // namespace thps_p8

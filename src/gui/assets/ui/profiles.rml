@@ -1,0 +1,23 @@
+<partial>
+	<!-- The Profiles section (plan M6). Not a document: LauncherApp reads this file
+	     and mounts everything between the <partial> tags into #shell_profiles of
+	     shell.rml. The profile rows are generated into #profile_rows from the
+	     catalog (profile_row_<n>); this fragment is the fixed frame: the list, the
+	     "new profile" action and the detail pane that follows the focused row.
+	     Ids are stable; every string comes from the catalog. Colours come only
+	     from the token classes. -->
+	<div id="profiles_left" class="settings-left">
+		<span id="profiles_title" class="t-label fg-text-2"></span>
+		<div id="profile_rows" class="settings-rows"></div>
+		<div class="settings-foot">
+			<button id="profile_new" class="btn t-label bg-2 fg-text-1" data-role="list-item"></button>
+		</div>
+	</div>
+	<div id="profiles_detail" class="settings-detail bg-0 bd-line">
+		<span id="pdetail_title" class="t-heading fg-text-1"></span>
+		<p id="pdetail_status" class="t-label fg-accent"></p>
+		<p id="pdetail_body" class="t-body fg-text-2"></p>
+		<p id="pdetail_note" class="t-caption fg-text-2"></p>
+		<p id="pdetail_problem" class="t-label fg-danger"></p>
+	</div>
+</partial>

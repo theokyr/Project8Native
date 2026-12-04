@@ -1,41 +1,73 @@
 name: Bug report
-description: Something does not work
+description: Something does not work in Project8Native (Steam Deck, Linux or macOS)
 labels: [needs-triage]
 body:
   - type: markdown
     attributes:
       value: |
-        **Do not attach game files, disc images, or `default.xex`**, and do not
-        ask where to obtain the game. Those issues are closed without an answer.
+        Thanks for testing the Project8Native 1.0.0 beta. Use this template for
+        the **Steam Deck**, **desktop Linux** and **macOS**. On **Windows**, use the
+        Windows report template instead.
+
+        **Do not attach game files, disc images, `default.xex`, or anything copied
+        or prepared from your disc**, and do not ask where to obtain the game:
+        those issues are closed without an answer.
+
+        How to make a support report: [docs/REPORTING.md](../blob/main/docs/REPORTING.md).
 
   - type: dropdown
     id: platform
     attributes:
-      label: Platform
+      label: Device
       options:
-        - Linux (x86_64)
-        - macOS (Apple Silicon)
-        - Windows (experimental)
-        - Other
+        - Steam Deck LCD, Game Mode
+        - Steam Deck LCD, Desktop Mode
+        - Steam Deck OLED, Game Mode
+        - Steam Deck OLED, Desktop Mode
+        - Desktop Linux (x86-64)
+        - macOS, Apple Silicon
+        - macOS, Intel
     validations:
       required: true
 
   - type: input
     id: version
     attributes:
-      label: Version
-      placeholder: "e.g. v0.3.0, or a commit hash if you built it yourself"
+      label: Project8Native version
+      description: Shown in the launcher under Help > About, and in the archive name.
+      placeholder: "e.g. 1.0.0-beta"
     validations:
       required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: SteamOS version on a Deck; distribution and version on Linux; macOS version on a Mac.
+      placeholder: "e.g. SteamOS 3.7, Ubuntu 24.04, or macOS 15.5"
+    validations:
+      required: true
+
+  - type: input
+    id: gpu
+    attributes:
+      label: Hardware (desktop Linux and macOS)
+      description: >
+        Linux: the GPU by name and the driver version (the support report only
+        carries numeric IDs). macOS: the Mac model and chip.
+      placeholder: "e.g. NVIDIA RTX 3060, driver 580.xx; or MacBook Pro, M1"
 
   - type: dropdown
     id: area
     attributes:
       label: Where
       options:
-        - "Launcher: first-run setup"
-        - "Launcher: everything else"
+        - Installing, updating or rolling back
+        - Launcher - disc setup
+        - Launcher - Prepare graphics
+        - Launcher - everything else
         - The game itself
+        - Steam / Game Mode integration
         - Building from source
     validations:
       required: true
@@ -44,17 +76,33 @@ body:
     id: what
     attributes:
       label: What happened
-      description: What you did, what you expected, what happened instead.
+      description: >
+        What you did, what you expected, what happened instead, and whether it
+        happens again. For a drop in smoothness, say which level and area. A
+        photo or short phone video helps for anything visual.
     validations:
       required: true
+
+  - type: textarea
+    id: report
+    attributes:
+      label: Support report
+      description: >
+        Paste or attach `support/report.json` from Help > Create a support report
+        in the launcher (see docs/REPORTING.md). You can read it before saving;
+        it contains no paths, saves or game files.
+      render: json
 
   - type: textarea
     id: logs
     attributes:
       label: Logs
       description: >
-        In the launcher, choose Open logs folder. Paste the relevant text files
-        here, along with any terminal output. Do not attach game files.
+        Optional: the launcher and game logs from the logs folder shown under
+        Help > Where are my files?, or the terminal output if you started it from
+        one. If you are running a diagnostic build with the SELECT + LB report
+        pack enabled (it is off in release builds), you may attach a pack's
+        frame.png and state.json instead.
       render: shell
 
   - type: checkboxes
@@ -64,5 +112,7 @@ body:
       options:
         - label: I have read docs/KNOWN_ISSUES.md.
           required: true
-        - label: This report contains no game files, disc images, or game assets.
+        - label: I have not changed the Steam Deck's power, TDP or clock settings (or I say so above).
+          required: false
+        - label: This report contains no game files, disc images, or anything prepared from them.
           required: true
