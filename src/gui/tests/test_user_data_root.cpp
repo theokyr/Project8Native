@@ -6,6 +6,7 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "../src/user_data_root.h"
 
@@ -214,10 +215,101 @@ void TestDeckMarkerRespected() {
   Check(result.ok && !result.adopted, "wrapper already copied userdata: not copied again");
 }
 
+// Where v0.x's runtime (ReXGlue GetUserFolder()/thps_p8) wrote, per platform. Paths are POSIX-shaped
+// so every platform's choice runs on any test host.
+void TestLegacyCandidatesPerPlatform() {
+  using P = thps::DesktopPlatform;
+  using V = std::vector<fs::path>;
+  auto r = thps::ResolveDesktopUserDataRootFor({"", "/home/p"}, P::kLinux);
+  Check(r.ok && r.legacy_runtime_roots == V{"/home/p/.local/share/thps_p8"},
+        "Linux: only the sibling ~/.local/share/thps_p8");
+  r = thps::ResolveDesktopUserDataRootFor({"/data/xdg", "/home/p"}, P::kLinux);
+  Check(r.legacy_runtime_roots == V{"/data/xdg/thps_p8"}, "Linux: XDG_DATA_HOME/thps_p8");
+
+  r = thps::ResolveDesktopUserDataRootFor({"", "/Users/p"}, P::kMacOS);
+  Check(r.ok && r.root == "/Users/p/Library/Application Support/project8native",
+        "macOS: the data root is Application Support");
+  Check(r.legacy_runtime_roots ==
+                V{"/Users/p/.local/share/thps_p8", "/Users/p/Library/Application Support/thps_p8"} &&
+            r.legacy_runtime_root == "/Users/p/.local/share/thps_p8",
+        "macOS: v0.x's ~/.local/share/thps_p8 first, Application Support/thps_p8 second");
+  r = thps::ResolveDesktopUserDataRootFor({"/data/xdg/", "/Users/p"}, P::kMacOS);
+  Check(r.root == "/data/xdg/project8native" && r.legacy_runtime_roots == V{"/data/xdg/thps_p8"},
+        "macOS: XDG_DATA_HOME/thps_p8 once (no duplicate)");
+  r = thps::ResolveDesktopUserDataRootFor({"relative", "/Users/p"}, P::kMacOS);
+  Check(r.legacy_runtime_root == "/Users/p/.local/share/thps_p8",
+        "macOS: a relative XDG_DATA_HOME is ignored for the legacy folder too");
+
+  // Windows: CurrentUserDataEnvironment puts %LOCALAPPDATA% in xdg_data_home.
+  r = thps::ResolveDesktopUserDataRootFor({"/w/AppData/Local", "", "/w/Documents"}, P::kWindows);
+  Check(r.ok && r.root == "/w/AppData/Local/project8native",
+        "Windows: the data root is %LOCALAPPDATA%");
+  Check(r.legacy_runtime_roots == V{"/w/Documents/thps_p8", "/w/AppData/Local/thps_p8"} &&
+            r.legacy_runtime_root == "/w/Documents/thps_p8",
+        "Windows: v0.x's Documents\\thps_p8 first, %LOCALAPPDATA%\\thps_p8 second");
+  r = thps::ResolveDesktopUserDataRootFor({"/w/AppData/Local", "", ""}, P::kWindows);
+  Check(r.legacy_runtime_roots == V{"/w/AppData/Local/thps_p8"},
+        "Windows: no Documents folder, only the sibling");
+}
+
+void TestSelectLegacyRuntimeRoot() {
+  TempTree tree;
+  const fs::path home = tree.path / "home";
+  const auto r = thps::ResolveDesktopUserDataRootFor({"", home.string()}, thps::DesktopPlatform::kMacOS);
+  const fs::path v03 = home / ".local" / "share" / "thps_p8";
+  const fs::path sibling = home / "Library" / "Application Support" / "thps_p8";
+  Check(thps::SelectLegacyRuntimeRoot(r.legacy_runtime_roots, r.root) == v03,
+        "nothing anywhere: the v0.x folder (adoption then finds nothing)");
+  Put(sibling / "saves" / "x", "y");
+  Check(thps::SelectLegacyRuntimeRoot(r.legacy_runtime_roots, r.root) == sibling,
+        "only the second candidate holds data: it is chosen");
+  Put(v03 / "cache" / "blob", "derived");
+  Check(thps::SelectLegacyRuntimeRoot(r.legacy_runtime_roots, r.root) == sibling,
+        "a v0.x folder with only cache/ is not a source");
+  Put(v03 / "B13EBABEBABEBABE" / "415607DD" / "00000001" / "Project 8 Saved Content" /
+          "skater-progress",
+      "v0.3 save");
+  Check(thps::SelectLegacyRuntimeRoot(r.legacy_runtime_roots, r.root) == v03,
+        "the v0.x folder wins once it holds a save");
+  Check(thps::SelectLegacyRuntimeRoot({}, r.root).empty(), "no candidates: empty");
+}
+
+// End to end on the macOS layout: a v0.3 save in ~/.local/share/thps_p8 lands in
+// Application Support/project8native/profiles/default, the original untouched.
+void TestMacV03SaveAdopted() {
+  TempTree tree;
+  const fs::path home = tree.path / "home";
+  const fs::path install = tree.path / "install";
+  fs::create_directories(install);
+  const auto r = thps::ResolveDesktopUserDataRootFor({"", home.string()}, thps::DesktopPlatform::kMacOS);
+  const fs::path v03 = home / ".local" / "share" / "thps_p8";
+  const fs::path save = fs::path("B13EBABEBABEBABE") / "415607DD" / "00000001" /
+                        "Project 8 Saved Content" / "skater-progress";
+  Put(v03 / save, "v0.3 save");
+  Put(v03 / "achievements" / "a", "ach");
+  Put(v03 / "logs" / "old.log", "log");
+  const auto before = Snapshot(v03);
+  const thps::DesktopAdoptionRequest request{
+      r.root, install, thps::SelectLegacyRuntimeRoot(r.legacy_runtime_roots, r.root)};
+  const auto result = thps::AdoptDesktopUserData(
+      thps::ResolveProfilePaths({.program_root = install, .profiles_root = r.root / "profiles"}),
+      request);
+  const fs::path profile = r.root / "profiles" / "default";
+  Check(result.ok && result.adopted && result.from.size() == 1 && result.from[0] == v03,
+        "macOS: the v0.3 folder is the adoption source");
+  Check(Get(profile / save) == "v0.3 save" && Get(profile / "achievements" / "a") == "ach",
+        "macOS: the v0.3 save and achievements are copied");
+  Check(!fs::exists(profile / "logs" / "old.log"), "macOS: v0.3 logs are not copied");
+  Check(Snapshot(v03) == before, "macOS: the v0.3 folder is untouched");
+}
+
 }  // namespace
 
 int main() {
   TestResolution();
+  TestLegacyCandidatesPerPlatform();
+  TestSelectLegacyRuntimeRoot();
+  TestMacV03SaveAdopted();
   TestUnwritable();
   TestFreshInstall();
   TestPortableOnly();

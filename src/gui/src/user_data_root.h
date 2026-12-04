@@ -25,7 +25,12 @@ namespace thps {
 //   <root>/native-translations   the per-device translated shader set
 //
 // The legacy ReXGlue runtime root (.../thps_p8) is deliberately a different
-// directory: it stays an adoption SOURCE and is never written again.
+// directory: it stays an adoption SOURCE and is never written again. It is
+// where v0.x's runtime (ReXGlue GetUserFolder()/thps_p8) wrote, which is not
+// always beside <root>:
+//   Linux    ${XDG_DATA_HOME:-$HOME/.local/share}/thps_p8   (beside <root>)
+//   macOS    ${XDG_DATA_HOME:-$HOME/.local/share}/thps_p8   (the POSIX folder, not Application Support)
+//   Windows  <FOLDERID_Documents>\thps_p8
 inline constexpr std::string_view kUserDataDirName = "project8native";
 inline constexpr std::string_view kLegacyRuntimeDirName = "thps_p8";
 inline constexpr std::string_view kDesktopAdoptionMarker = ".adopted-desktop-v1";
@@ -39,20 +44,41 @@ inline constexpr std::string_view kInstallUserdataDirName = "userdata";
 struct UserDataEnvironment {
   std::string xdg_data_home;
   std::string home;
+  // Windows only: the Documents known folder (SHGetKnownFolderPath), where the
+  // v0.x runtime kept its thps_p8 folder. Empty elsewhere.
+  std::filesystem::path documents;
 };
 UserDataEnvironment CurrentUserDataEnvironment();
 
 struct UserDataRoot {
   bool ok = false;
   std::filesystem::path root;                 // <xdg data>/project8native
-  std::filesystem::path legacy_runtime_root;  // <xdg data>/thps_p8
+  // Where v0.x saves may be, most likely first (no duplicates). The first is
+  // the folder the v0.x runtime itself used on this platform; on macOS and
+  // Windows the sibling <data>/thps_p8 follows as a harmless second guess.
+  std::vector<std::filesystem::path> legacy_runtime_roots;
+  // legacy_runtime_roots.front().
+  std::filesystem::path legacy_runtime_root;
   std::string error;
 };
 
+enum class DesktopPlatform { kLinux, kMacOS, kWindows };
+DesktopPlatform CurrentDesktopPlatform();
+
 // XDG_DATA_HOME when it is an absolute path (the XDG spec ignores a relative
-// one), else $HOME/.local/share ($HOME/Library/Application Support on macOS).
+// one), else $HOME/.local/share ($HOME/Library/Application Support on macOS;
+// on Windows CurrentUserDataEnvironment puts %LOCALAPPDATA% in xdg_data_home).
 // Fails only when neither is usable.
 UserDataRoot ResolveDesktopUserDataRoot(const UserDataEnvironment& environment);
+// The same for an explicit platform, so every platform's choice is testable anywhere.
+UserDataRoot ResolveDesktopUserDataRootFor(const UserDataEnvironment& environment,
+                                           DesktopPlatform platform);
+
+// The first candidate that holds something adoption would copy (anything but
+// cache/, config/, logs/) and is not `root` itself; else the first candidate
+// (empty when there is none). Passed as DesktopAdoptionRequest::legacy_runtime_root.
+std::filesystem::path SelectLegacyRuntimeRoot(
+    const std::vector<std::filesystem::path>& candidates, const std::filesystem::path& root);
 
 // Creates the root and proves it can be written. On failure `error` is a
 // player-readable sentence naming the folder and the way out.

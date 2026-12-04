@@ -7,6 +7,16 @@
 
 #include "profile_migration.h"
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <knownfolders.h>
+#include <objbase.h>
+#include <shlobj.h>
+#endif
+
 namespace thps {
 namespace {
 
@@ -104,7 +114,29 @@ bool MergeCopy(const fs::path& source, const fs::path& destination,
   return true;
 }
 
+#if defined(_WIN32)
+// The v0.x runtime's GetUserFolder() on Windows.
+fs::path DocumentsFolder() {
+  fs::path result;
+  PWSTR path = nullptr;
+  if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, &path)) && path)
+    result = fs::path(path);
+  CoTaskMemFree(path);
+  return result;
+}
+#endif
+
 }  // namespace
+
+DesktopPlatform CurrentDesktopPlatform() {
+#if defined(_WIN32)
+  return DesktopPlatform::kWindows;
+#elif defined(__APPLE__)
+  return DesktopPlatform::kMacOS;
+#else
+  return DesktopPlatform::kLinux;
+#endif
+}
 
 UserDataEnvironment CurrentUserDataEnvironment() {
 #if defined(_WIN32)
@@ -112,37 +144,73 @@ UserDataEnvironment CurrentUserDataEnvironment() {
   // absolute Windows folder, so a tester can point the launcher somewhere else; HOME is not consulted (Wine passes the Unix one through,
   // and a drive-less path is not absolute here anyway).
   const std::string xdg = EnvOrEmpty("XDG_DATA_HOME");
-  return {Absolute(xdg) ? xdg : EnvOrEmpty("LOCALAPPDATA"), std::string()};
+  return {Absolute(xdg) ? xdg : EnvOrEmpty("LOCALAPPDATA"), std::string(), DocumentsFolder()};
 #else
   return {EnvOrEmpty("XDG_DATA_HOME"), EnvOrEmpty("HOME")};
 #endif
 }
 
 UserDataRoot ResolveDesktopUserDataRoot(const UserDataEnvironment& environment) {
+  return ResolveDesktopUserDataRootFor(environment, CurrentDesktopPlatform());
+}
+
+UserDataRoot ResolveDesktopUserDataRootFor(const UserDataEnvironment& environment,
+                                           DesktopPlatform platform) {
   UserDataRoot result;
+  const auto normal = [](fs::path path) {
+    path = path.lexically_normal();
+    if (path.filename().empty()) path = path.parent_path();
+    return path;
+  };
   fs::path data;
   if (Absolute(environment.xdg_data_home)) {
     data = fs::path(environment.xdg_data_home);
   } else if (Absolute(environment.home)) {
-#if defined(__APPLE__)
     // macOS (owner decision 2026-11-29): ~/Library/Application Support, the platform's place for
     // per-user application data. An explicit absolute XDG_DATA_HOME still wins (above), as on Linux.
-    data = fs::path(environment.home) / "Library" / "Application Support";
-#else
-    data = fs::path(environment.home) / ".local" / "share";
-#endif
+    data = platform == DesktopPlatform::kMacOS
+               ? fs::path(environment.home) / "Library" / "Application Support"
+               : fs::path(environment.home) / ".local" / "share";
   } else {
     result.error =
         "Project 8 Native cannot tell where to keep your saves: neither XDG_DATA_HOME nor "
         "HOME names an absolute folder.";
     return result;
   }
-  data = data.lexically_normal();
-  if (data.filename().empty()) data = data.parent_path();
+  data = normal(data);
   result.root = data / std::string(kUserDataDirName);
-  result.legacy_runtime_root = data / std::string(kLegacyRuntimeDirName);
+
+  // Where the v0.x runtime (ReXGlue GetUserFolder()/thps_p8) wrote.
+  std::vector<fs::path> candidates;
+  const auto add = [&](const fs::path& path) {
+    for (const fs::path& seen : candidates)
+      if (seen == path) return;
+    candidates.push_back(path);
+  };
+  const std::string legacy(kLegacyRuntimeDirName);
+  if (platform == DesktopPlatform::kWindows && !environment.documents.empty() &&
+      environment.documents.is_absolute()) {
+    add(normal(environment.documents) / legacy);
+  } else if (platform == DesktopPlatform::kMacOS) {
+    // The POSIX user folder, not Application Support.
+    if (Absolute(environment.xdg_data_home))
+      add(normal(fs::path(environment.xdg_data_home)) / legacy);
+    else if (Absolute(environment.home))
+      add(normal(fs::path(environment.home) / ".local" / "share") / legacy);
+  }
+  add(data / legacy);
+  result.legacy_runtime_roots = candidates;
+  result.legacy_runtime_root = candidates.front();
   result.ok = true;
   return result;
+}
+
+fs::path SelectLegacyRuntimeRoot(const std::vector<fs::path>& candidates, const fs::path& root) {
+  for (const fs::path& candidate : candidates)
+    if (!SameDirectory(candidate, root) &&
+        HasEntryOtherThan(candidate, {"cache", "config", "logs"}))
+      return candidate;
+  return candidates.empty() ? fs::path() : candidates.front();
 }
 
 bool EnsureUserDataRootWritable(const fs::path& root, std::string* error) {

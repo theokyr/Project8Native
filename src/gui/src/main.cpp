@@ -447,7 +447,9 @@ int main(int argc, char** argv) {
     std::error_code root_ec;
     desktop_layout = true;
     profile_cli.paths.profiles_root = user_root.root / "profiles";
-    desktop_adoption = {user_root.root, portable_dir, user_root.legacy_runtime_root};
+    desktop_adoption = {user_root.root, portable_dir,
+                        thps::SelectLegacyRuntimeRoot(user_root.legacy_runtime_roots,
+                                                      user_root.root)};
     std::filesystem::create_directories(user_root.root / "cache", root_ec);
     // The disc copy (multi-GB) is part of "the install folder is replaceable": it lives beside
     // the saves, unless this folder already holds one (an existing portable install keeps

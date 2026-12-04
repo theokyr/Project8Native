@@ -183,6 +183,9 @@ if(WIN32)
   # needs is in kernel32, which is linked by default.
   target_link_libraries(thps_p8_gui PRIVATE shell32)
   target_link_libraries(Project8Recomp PRIVATE shell32)
+  # SHGetKnownFolderPath (shell32), CoTaskMemFree (ole32), FOLDERID_Documents (uuid): where v0.x
+  # kept its saves, for first-start adoption (user_data_root.cpp).
+  target_link_libraries(thps_p8_gui PRIVATE ole32 uuid)
 endif()
 
 # The install is a portable directory, so the binary has to find its libraries
@@ -267,6 +270,9 @@ add_executable(thps_p8_gui_user_data_root_test
   src/profile_paths.cpp)
 target_compile_features(thps_p8_gui_user_data_root_test PRIVATE cxx_std_20)
 target_link_libraries(thps_p8_gui_user_data_root_test PRIVATE Threads::Threads)
+if(WIN32)
+  target_link_libraries(thps_p8_gui_user_data_root_test PRIVATE shell32 ole32 uuid)
+endif()
 
 add_executable(thps_p8_gui_profile_catalog_test
   tests/test_profile_catalog.cpp
