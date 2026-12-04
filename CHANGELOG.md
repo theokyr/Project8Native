@@ -42,7 +42,8 @@ Apple Silicon:
   `%LOCALAPPDATA%\project8native`.
 - **macOS:** Vulkan through the included MoltenVK; starts fullscreen at native
   resolution. Data in `~/Library/Application Support/project8native`. Fixes
-  the v0.x "missing library" startup failure.
+  the v0.x "missing library" startup failure. Dependencies are bundled
+  recursively (bundler contributed by @wmichelin, #12).
 
 ### Fixes
 

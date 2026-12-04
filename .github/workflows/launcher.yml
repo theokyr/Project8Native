@@ -55,6 +55,10 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install ninja cmake sdl3 sdl3_image freetype
 
+      - name: Test the macOS bundler
+        if: runner.os == 'macOS'
+        run: python3 src/tools/macos/tests/test_bundle_macos.py -v
+
       # Windows deliberately avoids Git Bash and Ninja. Bash rewrites PATH into
       # Unix form, which CMake - a native Windows program - cannot parse, so it
       # finds neither the compiler nor Ninja even with the MSVC environment
@@ -175,9 +179,10 @@ jobs:
           # Homebrew links by absolute path, so the macOS binary would otherwise
           # run only on a machine with the same Homebrew SDL3 installed.
           if [ "${{ runner.os }}" = "macOS" ]; then
-            chmod +x tools/ci/bundle_macos.sh
-            ./tools/ci/bundle_macos.sh "$out" \
+            bash src/tools/macos/bundle_macos.sh "$out" \
               "$out/thps_p8_gui" "$out/Project8Recomp"
+            # Bundling rewrites install names; sign after the last change.
+            codesign --force --sign - "$out"/*.dylib "$out/thps_p8_gui" "$out/Project8Recomp"
           fi
           ls -la "$out"
           test -f "$out/thps_p8_gui" || test -f "$out/thps_p8_gui.exe"
