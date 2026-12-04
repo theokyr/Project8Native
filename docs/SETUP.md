@@ -123,13 +123,10 @@ On Linux the game data copied from your disc is in `~/.local/opt/thps-p8/game/`;
 on Windows and macOS it is in the data folder. Updates, rollback and uninstall
 never delete your data. **Help > Where are my files?** shows the folders in use.
 
-**Saves from v0.x.** On Steam Deck and Linux, saves in `~/.local/share/thps_p8`
-are **copied** into the new data folder on first start, unless it already holds
-a profile with data. The originals are left in place.
-
-On Windows and macOS, copy them by hand before starting the game: copy the
-contents of the v0.x `thps_p8` save folder (in `Documents` on Windows,
-`~/.local/share` on macOS) into `profiles/default/` in the data folder.
+**Saves from v0.x.** v0.x saves are **copied** into the new data folder on
+first start, unless it already holds a profile with data. They are read from
+`~/.local/share/thps_p8` on Steam Deck, Linux and macOS, and from
+`Documents\thps_p8` on Windows. The originals are left in place.
 
 ## Settings
 

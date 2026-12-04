@@ -31,9 +31,8 @@ menus leaves it waiting; quit and restart the game.
 
 ## Saves from v0.x
 
-On Steam Deck and Linux, v0.x saves are copied (never moved) into the new data
-folder on first start. On Windows and macOS they must be copied by hand; see
-[SETUP](SETUP.md#where-your-files-live).
+v0.x saves are copied (never moved) into the new data folder on first start, on
+every platform; see [SETUP](SETUP.md#where-your-files-live).
 
 ## Untested
 
