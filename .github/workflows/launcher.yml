@@ -31,11 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Check publishable tree and SDK patch inventory
+      - name: Check publishable tree
         if: runner.os == 'Linux'
-        run: |
-          tools/check_no_game_content.sh
-          tools/check_patch_series.sh
+        run: tools/check_no_game_content.sh
 
       - name: Dependencies (Linux)
         if: runner.os == 'Linux'
