@@ -82,7 +82,7 @@ void Sha256::Update(const void* data, std::size_t size) {
       size -= 64;
       continue;
     }
-    const std::size_t take = std::min(size, std::size_t{64} - buffered_);
+    const std::size_t take = (std::min)(size, std::size_t{64} - buffered_);
     std::memcpy(buffer_ + buffered_, bytes, take);
     buffered_ += take;
     bytes += take;

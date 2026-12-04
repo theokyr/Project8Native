@@ -1,0 +1,19 @@
+{
+ "schema": 1,
+ "tag": "thp8-native-v1.0.0-beta",
+ "published": "2026-12-04",
+ "rexglue-thp8": {
+  "url": "https://github.com/theokyr/rexglue-thp8",
+  "commit": "06a73ee5d47a73cc4ef66168a9e2a8790a6e1ab4",
+  "private_commit": "83bb321282310e73932d3f753a0b15106674a5de",
+  "private_branch": "thp8/upstream-port-2026-11",
+  "upstream_base": "5f06b92f62ddcbc6f65118461a550d16a0c0cece"
+ },
+ "plume-thp8": {
+  "url": "https://github.com/theokyr/plume-thp8",
+  "commit": "84409e15eabfc9364f1a6cdd0d7558a236fba703",
+  "private_commit": "6cc20b416dc5589f62e770ec0fed86ca645d8529",
+  "upstream_base": "de0f70f75087242ce92516dd587ecadff25385db"
+ },
+ "how": "tools/mirror/stage_forks.sh thp8-native-v1.0.0-beta (single-commit snapshots, deterministic); pushed by hand"
+}
