@@ -34,6 +34,7 @@ struct AlphaState {
 struct Batch {
   std::uint32_t id = 0;                      // sequence number, so a batch can be followed from Append to emit
   std::uint32_t render_target = 0;           // the device's RT0 object at the draw (device+12168; diagnostic: native_late_ui_layout_log)
+  std::uint32_t thread = 0;                  // the appending thread (diagnostic: native_late_ui_layout_log)
   std::uint32_t alpha_at_append = 0;         // source[16] as the guest supplied it
   std::uint32_t count = 0;
   std::uint32_t vertex_address = 0;

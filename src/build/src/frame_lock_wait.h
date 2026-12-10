@@ -52,6 +52,16 @@ REXCVAR_DEFINE_UINT32(guest_frame_lock_spin_us, 0, "Guest",
                       "(native_walk_core / auto), whose core is the render worker's alone. The poll gives up 1 ms past the due time and "
                       "blocks as before. 0 off.");
 
+// cutscene-cpu-2026-12-10.md (public #17, loud fans in cutscenes): the main thread's own pacing loop, in its ring wait sub_8235DF50 at
+// 0x8235DFD8, is `while (now < *(u64)0x827FB168) now = sub_82397698();` with the interval the scripts set in global 0xE8DE9454
+// (data_827FB170). Gameplay sets 0 and never enters it; in-level cutscenes set 2, and there the Main XThread spun on the counter for
+// 96% of its time (0.98 CPUs against 0.28-0.40 in gameplay, CPU power 6.3 W against 2.4 W on the Deck, beta binary). Same treatment
+// as the render thread's lock below: block until the counter reaches the target or a vblank period has gone by, and return the
+// counter as the generated accessor does, so the loop sees the same values in the same order.
+REXCVAR_DEFINE_BOOL(guest_main_pace_wait, true, "Guest",
+                    "Block the main thread in its frame pacing loop (sub_8235DF50 at 0x8235DFD8: the scripts' interval, 2 in in-level "
+                    "cutscenes) until the vblank counter reaches the target, instead of polling it (cutscene-cpu-2026-12-10.md)");
+
 namespace thps::native_runtime {
 bool WalkPinned();   // native_runtime_core.cpp
 }  // namespace thps::native_runtime
@@ -68,6 +78,8 @@ inline constexpr std::uint32_t kVblankCounter = 0x82970A08;  // what sub_8239769
 inline constexpr std::uint32_t kTarget = 0x82779BF8;         // the frame's target, written just before the loop
 inline constexpr std::uint32_t kLockReturn = 0x823280D4;     // the loop's call of sub_82397698
 inline constexpr std::uint32_t kLockRealign = 0x823280C8;    // the late branch's "target = now + 1" read
+inline constexpr std::uint32_t kMainPaceReturn = 0x8235DFDC; // the main thread's pacing loop's call of sub_82397698 (sub_8235DF50)
+inline constexpr std::uint32_t kMainPaceTarget = 0x827FB168; // its target: the previous pass's counter + the scripts' interval
 
 inline std::mutex g_mutex;
 inline std::condition_variable g_tick;
@@ -86,6 +98,8 @@ inline std::atomic<std::uint64_t> g_wakes{0};
 inline std::atomic<std::int64_t> g_wake_lag_ns{0};
 // guest_frame_lock_spin_us: waits that ended in the poll, and waits whose poll gave up and blocked.
 inline std::atomic<std::uint64_t> g_spun{0}, g_spin_gave_up{0};
+// guest_main_pace_wait: the main thread's pacing waits that blocked, and the time they spent blocked.
+inline std::atomic<std::uint64_t> g_main_waits{0}, g_main_blocked_ns{0};
 
 inline std::int64_t SteadyNs() {
   return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -108,6 +122,26 @@ inline void NotifyVblank() {
 #if !defined(__APPLE__) || defined(THPS_P8_SDK_UPSTREAM)   // upstream codegen: weak thunks on Mach-O, hooks override them
 REX_HOOK_RAW(sub_82397698) {
   REX_FUNC_PROLOGUE();
+  if (ctx.lr == thps::frame_lock::kMainPaceReturn && REXCVAR_GET(guest_main_pace_wait) &&
+      thps::frame_lock::g_ticking.load(std::memory_order_acquire)) {
+    namespace fl = thps::frame_lock;
+    const auto reached = [base] {
+      std::atomic_signal_fence(std::memory_order_seq_cst);
+      return REX_LOAD_U64(fl::kVblankCounter) >= REX_LOAD_U64(fl::kMainPaceTarget);
+    };
+    if (!reached()) {
+      const auto start = std::chrono::steady_clock::now();
+      {
+        std::unique_lock lock(fl::g_mutex);
+        fl::g_tick.wait_until(lock, start + fl::kVblankPeriod, reached);
+      }
+      const std::uint64_t ns =
+          std::uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
+      const std::uint64_t total_ns = fl::g_main_blocked_ns.fetch_add(ns, std::memory_order_relaxed) + ns;
+      if (const std::uint64_t n = fl::g_main_waits.fetch_add(1, std::memory_order_relaxed) + 1; (n & 1023u) == 0u)
+        REXLOG_INFO("main pace wait: {} waits blocked, {:.2f} ms each on average", n, double(total_ns) / double(n) / 1.0e6);
+    }
+  }
   if (ctx.lr == thps::frame_lock::kLockReturn && REXCVAR_GET(guest_frame_lock_wait) &&
       thps::frame_lock::g_ticking.load(std::memory_order_acquire)) {
     namespace fl = thps::frame_lock;

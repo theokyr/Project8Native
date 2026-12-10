@@ -33,6 +33,7 @@
 #include "guest_vertex_unpack.h"
 #include "guest_display_aspect.h"
 #include "guest_cutscene_clock.h"
+#include "guest_xbl_signin.h"
 #include "guest_frame_lock_interval.h"
 #include "thps_p8_app.h"
 

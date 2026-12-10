@@ -93,6 +93,19 @@ REXCVAR_DECLARE(std::string, native_mark_capture_dir);
 REXCVAR_DECLARE(std::string, mark_screenshot_dir);
 REXCVAR_DECLARE(int32_t, native_walk_core);   // native_record_pool_prewarm keeps its thread off the walk core
 REXCVAR_DECLARE(uint32_t, native_stream_tail_helper);   // defined with the walk core's pinning (native_runtime_core.cpp)
+// Diagnostic for the stale HUD over the quit loading screen (recomp/facts/stale-hud-loading-2026-12-10.md): each indexed quad (primitive 13, four
+// indices: the loading screen's backdrop, wheel and tip) with its thread, the UI batches pending at it and the thread that appended the last one.
+REXCVAR_DEFINE_UINT32(native_late_ui_quad_log, 0, "Native",
+                      "Diagnostic: log up to N indexed quads (primitive 13, 4 indices) with their thread and the UI batch count at the draw. 0 = off.");
+// The stale HUD over the quit loading screen (owner beta3-rc1 pack 09; recomp/facts/stale-hud-loading-2026-12-10.md): a draw converted from a template
+// (native_draw_templates, native_template_bodies, native_engine_mesh) takes the template's finished packet, placement included, so the loading
+// backdrop kept the UI batch count of the frame the template was made in (34) while this frame's draw counted 45: the backdrop went under
+// UI batches 34-44 - the pause menu and the ticker over the loading screen. With this on the packet takes the record's own count.
+REXCVAR_DEFINE_BOOL(native_template_ui_batches, true, "Native",
+                    "A draw converted from a template (draw templates, template bodies, engine mesh) takes its own frame's UI batch count "
+                    "(native_chain_late_scene_ui_order) instead of the one the template was made with. On since the Deck A/B (same session, "
+                    "stale-hud-quit.json): loading-screen presents with UI composed over the backdrop off 7 / 9, on 0 / 0; burst frames with "
+                    "menu UI over the loading screen off 5 / 5, on 0 / 0; 0 faults (recomp/facts/stale-hud-loading-2026-12-10.md).");
 REXCVAR_DEFINE_BOOL(native_scene_async_code_copy, false, "Native",
                     "With native_scene_async_stream_copy: the draw's vertex and pixel programs are copied by the helper too.");
 REXCVAR_DEFINE_BOOL(native_scene_code_memo, true, "Native",
@@ -10098,6 +10111,9 @@ void ConvertRecord(SceneRecord& record, const TextureProvider& textures) {
       record.packet() = std::move(packet);
     }
   converted:;
+    // native_template_ui_batches: the placement among the UI is this draw's, not the template's (a template hit skips the conversion that sets it).
+    if (REXCVAR_GET(native_template_ui_batches))
+      if (DrawPacket* converted = record.converted_packet()) converted->ui_batches = record.ui_batches;
     // native_block_heap: the packet's guest blocks into the presenter's ring buffer heap, while this thread's lines hold them (after the
     // stretch, the chain swizzle and every other conversion-time write to the system block).
     if (thps::native_renderer::lean_heap_live() && !t_first_view_replay)
@@ -15719,6 +15735,12 @@ void SubmitIndexedDraw(std::uint32_t device, std::uint32_t primitive, std::uint3
   t_compact_tag = tag.valid != 0u;
   auto record = CaptureIndexedDraw(device, primitive, base_vertex, first_index, index_count, render_target, nullptr, true);
   t_compact_tag = false;
+  if (REXCVAR_GET(native_late_ui_quad_log) != 0u && primitive == 13u && index_count == 4u) {
+    static std::atomic<std::uint32_t> quads_logged{0};
+    if (quads_logged.fetch_add(1, std::memory_order_relaxed) < REXCVAR_GET(native_late_ui_quad_log))
+      REXLOG_INFO("native late ui quad: thread {} pending {} appender {} rt {:08X} epoch {}", std::uint32_t(gettid()),
+                  thps::ui_batch::PendingRelaxed(), thps::ui_batch::LastAppendThread(), render_target, SceneFrameEpoch());
+  }
   if (REXCVAR_GET(native_chain_late_scene_ui_order)) {
     record->ui_batches = std::int32_t(thps::ui_batch::PendingRelaxed());
     // Diagnostic: a scene draw on another thread than the one appending the frame's UI batches (its count is then not in its order).

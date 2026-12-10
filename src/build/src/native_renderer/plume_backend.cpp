@@ -3548,7 +3548,7 @@ struct RenderSession::Impl {
     // texture carries that address samples the native texture here - written by RenderSession::resolve_region, not uploaded from guest memory, which our path
     // never writes. This is the picture-in-picture inset: the title resolves its 520x292 pass into a texture and its UI batch composites that texture.
     // array_view: the one-layer 2D-array view a translated program samples it through (the ordered postfx chain), made on first use.
-    struct ResolveTarget {std::unique_ptr<RenderTexture> texture;std::unique_ptr<RenderTextureView> view,array_view;uint32_t width=0,height=0;uint64_t last_use=0;
+    struct ResolveTarget {std::unique_ptr<RenderTexture> texture;std::unique_ptr<RenderTextureView> view,array_view,alpha_one_view;uint32_t width=0,height=0;uint64_t last_use=0;
                         uint64_t pass_written=0;   // the pass serial of the last resolve into it: a composite older than a few passes is stale, not just unpainted
                         uint64_t stale_drops=0;};
     std::unordered_map<uint32_t,ResolveTarget> resolve_targets;
@@ -3557,7 +3557,7 @@ struct RenderSession::Impl {
         auto& target=resolve_targets[guest_address&0x1FFFFFFFu];
         if(!target.texture || target.width!=width || target.height!=height) {
             ++resolve_epoch;   // a texture at this address now binds the resolve target (native_translated_binding_memo)
-            hold(std::move(target.array_view));hold(std::move(target.view));hold(std::move(target.texture));
+            hold(std::move(target.alpha_one_view));hold(std::move(target.array_view));hold(std::move(target.view));hold(std::move(target.texture));
             target.texture=create_target(*device,
                 RenderTextureDesc::Texture2D(width,height,1,RenderFormat::R8G8B8A8_UNORM,RenderTextureFlag::RENDER_TARGET));
             if(!target.texture)throw Error(ErrorCode::creation,"Native resolve target texture");
@@ -7834,6 +7834,18 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
                             }
                             resolve_view=resolved->second.array_view.get();
                         }
+                    }
+                    // The sheet's fetch swizzle names alpha one (TexturePacket::alpha_one): a view whose alpha is ONE, so the composite's alpha
+                    // test and blend see an opaque texel as the console's do. The texture's own alpha (whatever the pass wrote) is untouched.
+                    if(t.alpha_one && resolve_view==resolved->second.view.get()) {
+                        if(!resolved->second.alpha_one_view) {
+                            auto desc=RenderTextureViewDesc::Texture2D(RenderFormat::R8G8B8A8_UNORM);
+                            desc.componentMapping=RenderComponentMapping(RenderSwizzle::IDENTITY,RenderSwizzle::IDENTITY,RenderSwizzle::IDENTITY,
+                                                                         RenderSwizzle::ONE);
+                            resolved->second.alpha_one_view=resolved->second.texture->createTextureView(desc);
+                            if(!resolved->second.alpha_one_view)throw Error(ErrorCode::creation,"Resolve target alpha-one view");
+                        }
+                        resolve_view=resolved->second.alpha_one_view.get();
                     }
                     persistent_set=false;   // a resolve target is replaced when its region's size changes
                     writes.setTexture(descriptor_index(binding),resolved->second.texture.get(),RenderTextureLayout::SHADER_READ,

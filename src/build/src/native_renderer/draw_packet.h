@@ -211,6 +211,10 @@ struct TexturePacket {
     uint32_t max_anisotropy=1;
     SharedVector<MipLevel> mips;   // shared by every packet that takes the texture (a vector copied per draw was ~3 cpu-s of the Deck's pool)
     Address address_u=Address::clamp, address_v=Address::clamp;
+    // A texture bound from a native resolve target (guest_address) whose fetch constant swizzles alpha to one (component 3 = 5, the
+    // X8R8G8B8-style sheet the goal-camera inset is composited from): sampled through a view whose alpha is ONE, as the console samples it
+    // (native_resolve_fetch_swizzle; recomp/facts/goalcam-inset-holes-2026-12-10.md).
+    bool alpha_one=false;
 };
 // native_shared_fetch_block: a translated packet's 192 fetch words, shared and immutable once made (the converter dedups them by content).
 // native_fetch_resident: the presenter's resident copy of `words` in the translated ring's buffer (offset, and the epoch of the resident

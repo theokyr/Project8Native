@@ -113,6 +113,17 @@ REXCVAR_DEFINE_BOOL(native_inset_fog_depth, true, "Native",
                     "small view leaves out for the fog to cover shows as sky bands and floating pieces (owner packs 2026-11-22..26, host and Deck). "
                     "The snapshot is handed back after the inset, so the frame's own split and depth history are unchanged. On since the owner's "
                     "host A/B 2026-11-26 (runs owner1/owner2 cut, owner4 fogged like Xenia Canary; 0 refusals, 0 fog skips, 0 faults).");
+REXCVAR_DEFINE_BOOL(native_resolve_fetch_swizzle, true, "Native",
+                    "A UI batch that composites a native resolve (the goal-camera / ped-cam inset) samples it with its sheet's fetch-constant alpha "
+                    "swizzle: the inset's sheet is an X8R8G8B8-style texture (dword 3 swizzle x2 y1 z0 w5, alpha = one), so the console's composite "
+                    "sees an opaque texel whatever alpha the inset pass wrote. Off samples the pass's own alpha, which is under 0.5 on ~1,570 texels of "
+                    "the Suburbia photo goal's inset (hedge and foliage behind the fence): the composite's alpha test drops them and the main view shows "
+                    "through (owner beta3-rc1 packs 2026-12-10). Deck A/B gc-f1-off2/on2: 78% -> 6% of those pixels wrong "
+                    "(recomp/facts/goalcam-inset-holes-2026-12-10.md).");
+REXCVAR_DEFINE_UINT32(native_inset_alpha_census, 0, "Native",
+                      "Measurement (goalcam inset holes): every Nth frame with an inset pass, read the resolved inset texture back and log how many "
+                      "of its texels have alpha under 128 (the UI composite alpha-tests the texture at 0.5, so those texels show the main view through "
+                      "the inset) and their bounding box; the first 8 such textures are written to marks/inset-alpha-<present>.png. 0 = off.");
 REXCVAR_DEFINE_BOOL(native_inset_pass_clear, false, "Native",
                     "The inset pass (native_inset_pass) starts from a cleared target (colour 0, depth 1, stencil 0) when its first draw carries no "
                     "clear of its own. The title never clears the inset's target itself: on the console its EDRAM tiles are cleared by the previous "
@@ -160,6 +171,15 @@ REXCVAR_DEFINE_BOOL(native_late_ui_monotonic, true, "Native",
                     "native_chain_late_scene_ui_order: a late scene draw's UI position is at least the previous late draw's, so the late "
                     "draws keep their draw order (a draw recorded between the present's UI take and its scene take counted against the next "
                     "UI list and sorted under the draws before it: the loading tip under its backdrop for a frame).");
+
+// Exiting a career into the main menu (owner rc2): the loading thread's frames carry the loading screen's quads and no UI (and no postfx chain,
+// so the quads are plain scene draws), and they are composed under the retained list, the main loop's last one. That list's packets the title
+// drew under the loading backdrop (the main menu's opaque bar B1750000) came up over the loading screen for those presents.
+REXCVAR_DEFINE_BOOL(native_late_retained_ui_order, true, "Native",
+                    "On a present with a new scene and no UI batch, the retained UI packets the title drew under the late scene draws (native_chain_late_scene_ui_order) "
+                    "the last time they were placed over that same list are not composed (the main menu's black bar over the loading screen's frames when "
+                    "exiting a career). On since the Deck A/B on a loaded career save: 4/4/4/4 black-bar frames off vs 0/0 on, 0 faults "
+                    "(recomp/facts/stale-hud-loading-2026-12-10.md).");
 
 // Evidence for the loading tip flicker (owner rc9; host t02: 4 single frames with the tip missing, 1 with the lever off): every present's
 // late-scene layout, uncapped up to N lines, with the present number, so a per-present capture can be matched to the layout that lost the tip.
@@ -1625,8 +1645,8 @@ std::vector<thps::native_renderer::DrawPacket> BuildUiPackets(rex::memory::Memor
     static std::atomic<std::uint32_t> lines{0};
     if (lines.fetch_add(1, std::memory_order_relaxed) < REXCVAR_GET(native_late_ui_layout_log)) {
       std::string targets;
-      for (const auto& batch : batches_now) targets += std::format(" {:08X}", batch.render_target);
-      REXLOG_INFO("native late ui batches: present {} targets{}", g_presents, targets);
+      for (const auto& batch : batches_now) targets += std::format(" {:08X}/t{}", batch.render_target, batch.thread);
+      REXLOG_INFO("native late ui batches: present {} capture t{} targets{}", g_presents, std::uint32_t(gettid()), targets);
     }
   }
   {
@@ -1815,6 +1835,13 @@ std::vector<thps::native_renderer::DrawPacket> BuildUiPackets(rex::memory::Memor
       atlas.format = thps::native_renderer::TexturePacket::Format::rgba8;
       atlas.dimension = thps::native_renderer::TexturePacket::Dimension::image_2d;
       atlas.guest_address = resolved.base;
+      // native_resolve_fetch_swizzle: the sheet's fetch constant (dword 3 at object + 0x28) names what the sampled alpha is; 5 is one.
+      if (REXCVAR_GET(native_resolve_fetch_swizzle) && memory != nullptr)
+        if (const auto* object = memory->TranslateVirtual<const std::uint8_t*>(sheet_resource); object != nullptr) {
+          const auto* b = object + 0x28;
+          const std::uint32_t word3 = (std::uint32_t(b[0]) << 24) | (std::uint32_t(b[1]) << 16) | (std::uint32_t(b[2]) << 8) | std::uint32_t(b[3]);
+          atlas.alpha_one = ((word3 >> 10) & 7u) == 5u;
+        }
       // No payload: the content is the native texture the resolve writes (RenderSession::resolve_region), bound by this address.
       packet.textures.push_back(std::move(atlas));
       packet.alpha_test = true;
@@ -1824,6 +1851,30 @@ std::vector<thps::native_renderer::DrawPacket> BuildUiPackets(rex::memory::Memor
       // attachments" and the batch is dropped at arrival - which is why the inset stayed a black rectangle even once its pass was rendered.
       // The batch's own blend and alpha test, as the console draws it: the quad composites the resolved texture over its panel.
       ApplyBlendControl(packet, batch.blend_control);
+      {
+        // The composite's own state, once per sheet object (goalcam inset holes, recomp/facts/goalcam-inset-holes-2026-12-10.md): the title's
+        // blend word, its alpha test (RB_COLORCONTROL / RB_ALPHA_REF at the batch) and the sheet's texture fetch constant, whose dword 3
+        // swizzle says what the sampled alpha is (component 3 = the texel's alpha, 5 = one).
+        static std::mutex mutex;
+        static std::set<std::uint32_t> said;
+        std::lock_guard lock(mutex);
+        if (said.size() < 16u && said.insert(sheet_resource).second) {
+          std::uint32_t words[6] = {};
+          if (memory != nullptr)
+            if (const auto* object = memory->TranslateVirtual<const std::uint8_t*>(sheet_resource); object != nullptr)
+              for (int w = 0; w < 6; ++w) {
+                const auto* b = object + 0x1C + 4 * w;
+                words[w] = (std::uint32_t(b[0]) << 24) | (std::uint32_t(b[1]) << 16) | (std::uint32_t(b[2]) << 8) | std::uint32_t(b[3]);
+              }
+          const std::uint32_t swizzle = (words[3] >> 1) & 0xFFFu;
+          REXLOG_INFO("native ui: inset composite state: sheet {:08X} -> {:08X} {}x{} blend_control={:08X} alpha_known={} color_control={:08X} "
+                      "alpha_ref={:08X} fetch={:08X} {:08X} {:08X} {:08X} {:08X} {:08X} swizzle x{} y{} z{} w{} format={} alpha_one={}",
+                      sheet_resource, resolved.base, resolved.width, resolved.height, batch.blend_control, batch.alpha.known,
+                      batch.alpha.color_control, batch.alpha.reference_bits, words[0], words[1], words[2], words[3], words[4], words[5],
+                      swizzle & 7u, (swizzle >> 3) & 7u, (swizzle >> 6) & 7u, (swizzle >> 9) & 7u, words[1] & 0x3Fu,
+                      packet.textures.empty() ? false : packet.textures.front().alpha_one);
+        }
+      }
       packet.initial_clear.reset();
       packet.initial_color.clear();
       packet.initial_depth.clear();
@@ -2255,6 +2306,9 @@ static std::string PopMarkRequest() {
 // The title's UI as last drawn, kept while fresh (native_ui_retain_presents). Composed over the clear on every present.
 static std::vector<thps::native_renderer::DrawPacket> g_ui_retained;
 static std::uint64_t g_ui_retained_present = 0;
+// native_late_retained_ui_order: the retained list the late scene draws were last placed over, and the first late draw's position in it.
+static std::uint64_t g_late_placed_list = UINT64_MAX;
+static std::int32_t g_late_placed_first = -1;
 // The execution ledger keeps a record of every submission until `RenderSession::retire_frame` clears it, and refuses a submission
 // once it holds 4098 (`ExecutionLedger::prepare`). A present per frame reached that in about 70 seconds. The presenter retires the
 // record every kRetireEverySubmissions submissions, after the present has shown it, and submits again before the next present.
@@ -3039,6 +3093,31 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
           if (target.width != group_packets.front().width || target.height != group_packets.front().height) continue;
           if (!session.resolve_region(target.base, target.width, target.height, {-1, -1, -1, -1}, pass_key)) continue;
           ++resolved_into;
+          // native_inset_alpha_census: the resolved texture's alpha, read back every Nth inset frame.
+          if (const std::uint32_t every = REXCVAR_GET(native_inset_alpha_census); every != 0u) {
+            static std::atomic<std::uint32_t> frames{0}, written{0};
+            if (frames.fetch_add(1, std::memory_order_relaxed) % every == 0u) {
+              const auto resolved = session.read_resolve_target(target.base);
+              std::uint64_t low = 0, zero = 0;
+              std::uint32_t x0 = resolved.width, y0 = resolved.height, x1 = 0, y1 = 0;
+              for (std::uint32_t y = 0; y < resolved.height; ++y)
+                for (std::uint32_t x = 0; x < resolved.width; ++x) {
+                  const std::size_t i = (std::size_t(y) * resolved.width + x) * 4u + 3u;
+                  if (i >= resolved.rgba.size()) continue;
+                  const std::uint8_t a = resolved.rgba[i];
+                  if (a == 0u) ++zero;
+                  if (a < 128u) {
+                    ++low;
+                    x0 = std::min(x0, x); y0 = std::min(y0, y); x1 = std::max(x1, x); y1 = std::max(y1, y);
+                  }
+                }
+              REXLOG_INFO("native inset alpha census: present={} destination={:08X} {}x{} texels alpha<128: {} (alpha 0: {}) box=({},{})-({},{})",
+                          g_presents, target.base, resolved.width, resolved.height, low, zero, low ? x0 : 0u, low ? y0 : 0u, x1, y1);
+              if (low != 0u && !resolved.rgba.empty() && written.fetch_add(1, std::memory_order_relaxed) < 8u)
+                thps::png::WritePngRgba(MarkDirectory() + "/inset-alpha-" + std::to_string(g_presents) + ".png", resolved.rgba.data(),
+                                        resolved.width, resolved.height);
+            }
+          }
           // What the resolve wrote, once (native_inset_pass_dump): the texture the UI quad samples, read back to host.
           if (REXCVAR_GET(native_inset_pass_dump)) {
             static std::atomic<std::uint32_t> dumped{0};
@@ -3148,6 +3227,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
         break;
       }
   std::vector<DrawPacket> late;   // copies: the UI pass rewrites them, and a retained scene is composed again later
+  std::vector<std::int32_t> late_positions;   // native_late_retained_ui_order: the positions this present gave its late draws
   std::size_t late_in_ui = 0;
   std::int32_t last_late_position = -1;   // native_late_ui_monotonic     // native_chain_late_scene_ui_order: late scene draws placed among the UI packets
   // native_offscreen_movie: a Bink strip the title drew into a target of its own, resolved into a texture, and composited through a scene quad that
@@ -3298,6 +3378,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
           layered.ui_position = std::max(layered.ui_position, last_late_position);
           last_late_position = layered.ui_position;
         }
+        late_positions.push_back(layered.ui_position);
         ui_layer.push_back(std::move(layered));
         ++late_in_ui;
         continue;
@@ -3306,6 +3387,11 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
       continue;
     }
     first.push_back(&packet);
+  }
+  if (late_in_ui != 0u && !late_positions.empty()) {
+    // native_late_retained_ui_order: where the late draws sat in the list this present composed.
+    g_late_placed_list = g_ui_retained_present;
+    g_late_placed_first = late_positions.front();
   }
   if (late_in_ui != 0u) {
     // place_layered walks ui_layer in ui_position order; the late draws joined it after the UI-walk packets of the scene before them.
@@ -5009,7 +5095,22 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
     std::uint64_t next_id = 2;
     if (ui_live) {
       const bool stale_cover_skip = REXCVAR_GET(native_ui_stale_cover_skip) && new_scene && !ui_arrived;
+      // native_late_retained_ui_order: the packets under the late draws' place in this same list, on a present that brings a scene and no UI.
+      const bool under_late = new_scene && !ui_arrived && g_late_placed_list == g_ui_retained_present && g_late_placed_first > 0;
+      std::uint32_t under_late_count = 0;
+      for (const auto& packet : g_ui_retained)
+        if (under_late && packet.ui_position >= 0 && packet.ui_position < g_late_placed_first) ++under_late_count;
+      if (under_late_count != 0u) {
+        static std::atomic<std::uint32_t> logged{0};
+        const std::uint32_t n = logged.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (n <= 32u || (n & (n - 1u)) == 0u)
+          REXLOG_INFO("native late retained: present {} composes the list from present {} ({} packets) over a scene without UI; {} packets were under the "
+                      "late draws at {}: {} (#{})", g_presents, g_ui_retained_present, g_ui_retained.size(), under_late_count, g_late_placed_first,
+                      REXCVAR_GET(native_late_retained_ui_order) ? "not composed" : "composed", n);
+      }
       for (const auto& packet : g_ui_retained) {
+        if (under_late_count != 0u && REXCVAR_GET(native_late_retained_ui_order) && packet.ui_position >= 0 && packet.ui_position < g_late_placed_first)
+          continue;
         if (stale_cover_skip && UiPacketCoversFrameOpaque(packet)) {
           static std::atomic<std::uint32_t> logged{0};
           const std::uint32_t n = logged.fetch_add(1, std::memory_order_relaxed) + 1;

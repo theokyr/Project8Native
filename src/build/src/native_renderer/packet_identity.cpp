@@ -18,7 +18,7 @@ bool same_shader(const ShaderArtifact& a,const ShaderArtifact& b) noexcept {
 }
 bool same_texture(const TexturePacket& a,const TexturePacket& b) noexcept {
     const auto state=[](const TexturePacket& t){return std::tie(t.width,t.height,t.row_bytes,t.format,t.dimension,
-        t.min_filter,t.mag_filter,t.mip_filter,t.max_anisotropy,t.address_u,t.address_v,t.mips);};
+        t.min_filter,t.mag_filter,t.mip_filter,t.max_anisotropy,t.address_u,t.address_v,t.mips,t.alpha_one);};
     return state(a)==state(b) && same_bits(a.bytes(),b.bytes());
 }
 bool same_blend(const DrawPacket::BlendChannel& a,const DrawPacket::BlendChannel& b) noexcept {

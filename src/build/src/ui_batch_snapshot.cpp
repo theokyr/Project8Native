@@ -136,9 +136,10 @@ void Append(const std::uint8_t* source, std::uint32_t count, std::uint32_t addre
       }
     }
   }
+  thread_local const std::uint32_t self = std::uint32_t(gettid());
+  batch.thread = self;
   g_batches.push_back(std::move(batch));
   g_count.store(g_batches.size(), std::memory_order_relaxed);
-  thread_local const std::uint32_t self = std::uint32_t(gettid());
   g_append_thread.store(self, std::memory_order_relaxed);
 }
 
