@@ -12,8 +12,8 @@ something.
 | Shader translators | `src/tools/thps_p8_translate`, `src/tools/shader_translator` | the SDK source and build |
 | Steam Deck installer | `src/dist/steamdeck` | nothing (shell scripts) |
 
-Both forks are used at tag `thp8-native-v1.0.0-beta`. Clone them with
-`--recursive`.
+rexglue-thp8 is used at tag `thp8-native-v1.0.0-beta3`, plume-thp8 at
+`thp8-native-v1.0.0-beta`. Clone them with `--recursive`.
 
 Release builds use clang 20 on Ubuntu 24.04 with `-march=x86-64-v3`. The
 Windows and macOS releases are cross-built from Linux; see the last two
@@ -33,7 +33,7 @@ cmake --build out/gui
 ## SDK
 
 ```sh
-git clone --recursive --branch thp8-native-v1.0.0-beta https://github.com/theokyr/rexglue-thp8
+git clone --recursive --branch thp8-native-v1.0.0-beta3 https://github.com/theokyr/rexglue-thp8
 cmake -S rexglue-thp8 -B out/sdk -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
   -DCMAKE_C_FLAGS=-march=x86-64-v3 -DCMAKE_CXX_FLAGS=-march=x86-64-v3 \

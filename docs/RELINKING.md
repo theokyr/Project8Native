@@ -34,7 +34,7 @@ libmspack is the SDK's `thirdparty/libmspack` submodule.
 ## Relinking
 
 1. Clone [rexglue-thp8](https://github.com/theokyr/rexglue-thp8) at the tag
-   the release names (`thp8-native-v1.0.0-beta` for this beta).
+   the release names (`thp8-native-v1.0.0-beta3` for this release).
 2. Replace `thirdparty/FFmpeg` or `thirdparty/libmspack` with your version.
    Keep FFmpeg LGPL-configured.
 3. Build the SDK as in [BUILDING.md](BUILDING.md#sdk).

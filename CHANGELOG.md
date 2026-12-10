@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0-beta3: fixes
+
+All platforms. Includes the 1.0.0-beta2 Windows fix.
+
+- No more buzzing or looping at the end of some sounds (tricks, bails,
+  stepping off the board) (#7, #16).
+- Cutscenes and movies no longer keep a CPU core busy (loud fans on the
+  Steam Deck) (#17).
+- Goal camera: the main view no longer shows through holes in the
+  picture-in-picture.
+- Leaving a career for the main menu no longer flashes the old HUD over the
+  loading screen.
+- **Sign in to Xbox Live** no longer hangs the game: it shows the game's own
+  "not allowed" message and returns to the menu.
+
 ## 1.0.0-beta2: Windows fix
 
 Windows only. Linux, Steam Deck and macOS stay on 1.0.0-beta.

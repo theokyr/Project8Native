@@ -15,12 +15,11 @@ Applies to all platforms unless a section says otherwise.
 
 ## Xbox Live
 
-There are no online services. Choosing **Sign in to Xbox Live** in the game's
-menus leaves it waiting; quit and restart the game.
+There are no online services. **Sign in to Xbox Live** shows a "not allowed"
+message.
 
 ## Audio
 
-- Occasional buzzing on some tricks or when walking off the board.
 - A PipeWire setup with a large forced buffer can bring back crackle.
 
 ## Visuals
