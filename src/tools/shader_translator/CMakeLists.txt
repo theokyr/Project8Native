@@ -116,6 +116,13 @@ if(WIN32)
     thp8_windows_posix(thp8-shader-translator)
     # The in-place gpu-xenos sources are this executable's own code, not imports from a DLL.
     target_compile_definitions(thp8-shader-translator PRIVATE REX_GPU_XENOS_STATIC=1)
+    if(THP8_SDK_GENERATION STREQUAL "upstream")
+        # Windows only: each DLL has its own operator new, and the SDK's DLLs allocate through HostAlloc (a header before the block).
+        # A std::string returned by rexbase (sha256, StringBuffer::ToString) is freed by this executable's operator delete, so the
+        # executable must forward to HostAlloc too; without it real Windows stops on heap corruption (0xC0000374). ELF and Mach-O
+        # already resolve one operator new for the whole process.
+        rexglue_link_host_allocator(thp8-shader-translator)
+    endif()
 endif()
 if(THP8_SDK_GENERATION STREQUAL "upstream")
     if(APPLE)

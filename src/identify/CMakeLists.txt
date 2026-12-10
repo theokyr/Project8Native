@@ -56,6 +56,13 @@ if(_thps_generation STREQUAL "upstream")
   list(PREPEND CMAKE_PREFIX_PATH "${THPS_P8_SDK_ROOT}")
   find_package(rexglue CONFIG REQUIRED)
   target_link_libraries(thps_p8_identify PRIVATE rex::base)
+  if(WIN32)
+    # Windows only: each DLL has its own operator new, and the SDK's DLLs allocate through HostAlloc (a header before the block).
+    # A std::string returned by rexbase (sha256, StringBuffer::ToString) is freed by this executable's operator delete, so the
+    # executable must forward to HostAlloc too; without it real Windows stops on heap corruption (0xC0000374). ELF and Mach-O
+    # already resolve one operator new for the whole process.
+    rexglue_link_host_allocator(thps_p8_identify)
+  endif()
 else()
   target_compile_definitions(thps_p8_identify PRIVATE THPS_P8_IDENTIFY_UPSTREAM=0)
   if(NOT EXISTS "${THPS_P8_SDK_ROOT}/include/rex/filesystem/devices/disc_image_device.h")

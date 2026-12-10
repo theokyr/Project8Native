@@ -763,6 +763,10 @@ int main(int argc, char** argv) {
     return 1;
   }
 
+  // A crashing child must exit, not wait in a Windows Error Reporting dialog: the wait below is unbounded. The child
+  // inherits the error mode.
+  ::SetErrorMode(::GetErrorMode() | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+
   STARTUPINFOA si{};
   si.cb = sizeof(si);
   PROCESS_INFORMATION pi{};
@@ -782,12 +786,21 @@ int main(int argc, char** argv) {
     return 1;
   }
   // Structured-exception codes are 0xC0000000-flagged. An access violation from
-  // the parser lands here exactly as a SIGSEGV does on POSIX.
+  // the parser lands here exactly as a SIGSEGV does on POSIX. Any other exception
+  // (heap corruption, stack overflow) is a fault in this program, not a property
+  // of the disc, and must not be reported as "not a disc".
   if ((code & 0xF0000000u) == 0xC0000000u) {
     std::fprintf(stderr, "thps_p8_identify: disc parse died with exception 0x%08lX\n",
                  (unsigned long)code);
-    EmitJson("NOT_A_DISC",
-             "that disc image looks incomplete - it may not have finished copying");
+    if (code == 0xC0000005u) {
+      EmitJson("NOT_A_DISC",
+               "that disc image looks incomplete - it may not have finished copying");
+    } else {
+      char detail[96];
+      std::snprintf(detail, sizeof(detail), "the disc checker stopped unexpectedly (0x%08lX)",
+                    (unsigned long)code);
+      EmitJson("IO_ERROR", detail);
+    }
     return 1;
   }
   return int(code);

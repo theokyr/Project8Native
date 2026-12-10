@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0-beta2: Windows fix
+
+Windows only. Linux, Steam Deck and macOS stay on 1.0.0-beta.
+
+- Windows: **Check disc** no longer fails on a good disc image with "That file
+  is not a game disc", and **Prepare graphics** no longer fails. Both helper
+  programs freed memory with the wrong allocator, which real Windows stops
+  on (#18, #19).
+- A crash of the disc checker is now reported as an error with its code,
+  not as "not a game disc".
+
 ## 1.0.0-beta: Project8Native
 
 The project is renamed **Project8Native** (app: "Project 8 Native"). Earlier
