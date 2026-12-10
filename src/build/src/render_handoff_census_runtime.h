@@ -31,9 +31,9 @@ using Event = capture::ReducedEvent;
 using AllocatorSet = capture::AllocatorSet;
 constexpr std::size_t kJournalCapacity = 262144, kDrainBatch = 64;
 using CaptureJournal = capture::Journal<RawRecord, kJournalCapacity>;
-// Root's initial V318 64-bit measurement: RawRecord 208 B; journal 56,623,136 B
+// Initial V318 64-bit measurement: RawRecord 208 B; journal 56,623,136 B
 // (~54 MiB); reducer 889,384 B; ReducedEvent 2280 B, TLS pending 291,840 B.
-// Output-only DTO additions require root to remeasure the latter two layouts.
+// Output-only DTO additions require remeasuring the latter two layouts.
 // Admission reservation is capacity-dependent strong-CAS progress, NOT a
 // fixed-small-step or real-time bound. This budget targets the 75-second fixture
 // but is not a promise of complete capture; actual raw capacity loss stays fatal.

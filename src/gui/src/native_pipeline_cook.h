@@ -1,5 +1,5 @@
-// The per-device cooked Vulkan pipelines (owner decision 2026-11-20: shader
-// cooking is a required step before Play). "Prepare graphics" translates the
+// The per-device cooked Vulkan pipelines (shader cooking is a required step
+// before Play). "Prepare graphics" translates the
 // shaders (native_translation_set.h) and then cooks the pipelines the game would
 // otherwise build mid-play: the shipped pipeline recipe (render-state keys that
 // name their shaders by digest, no shader code) is resolved against the player's

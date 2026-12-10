@@ -33,7 +33,7 @@
 # plays, the guest runs - but no window maps.
 #
 # So: start one only when we are not already inside one. This is also the exact
-# configuration every measurement in recomp/notes/deck-perf.md was taken under,
+# configuration the Deck measurements were taken under,
 # which makes what you play the thing that was benchmarked.
 set -u
 
@@ -42,7 +42,7 @@ INSTALL="$ROOT/current"
 # Disc tree: a sibling of the versioned installs so an update never re-copies or loses it.
 GAME_DATA="${THPS_P8_GAME_DATA:-$ROOT/game}"
 # Everything the player owns (settings, profiles, saves, logs, per-device caches) lives in
-# the XDG data dir, never under the replaceable install (release decision 2026-11-16).
+# the XDG data dir, never under the replaceable install.
 # Not ".../thps_p8": that name is the legacy ReXGlue runtime root, which is an adoption
 # SOURCE below, so the new root must be a different directory.
 XDG_DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -93,7 +93,7 @@ link_stable() {
   local target="$INSTALL/$1" stable="$LAUNCHER_STATE/$1"
   # A link is only a pointer: re-aim one that points anywhere else. Bench runs launch a stage through this
   # script with their own THPS_P8_ROOT/USER_DATA, which plants a link into a per-run folder that is later
-  # deleted (dv528/dv529/dv532 shipped pointing at recomp-bench/<run>/config); never trusting a foreign
+  # deleted; never trusting a foreign
   # link makes the player's launch heal it. Real directories still fall through to the rule below.
   if [ -L "$target" ]; then
     [ "$(readlink "$target")" = "$stable" ] || ln -sfn "$stable" "$target"
@@ -187,8 +187,8 @@ fi
 # gpu_debug_markers through a branch that is taken precisely when that cvar is
 # false, so nothing can decline it from the command line.
 #
-# Measured on this hardware, 2026-08-21: 18.76 us/draw with it attached against
-# 11.78 without - 37% of per-draw cost, for a debugger nobody asked for. The
+# Measured on the Deck, it costs about a third of the per-draw CPU time, for a
+# debugger nobody asked for. The
 # staged build carries a stub that exports no RENDERDOC_GetAPI; putting its
 # directory first means dlopen finds that instead and the runtime concludes
 # RenderDoc is absent.
@@ -212,8 +212,8 @@ cd "$INSTALL" || die "cannot enter $INSTALL"
 # tcmalloc. SteamOS ships /usr/lib/libtcmalloc_minimal.so.4 in its read-only
 # image (gperftools, a libjxl dependency; 2.16 on SteamOS 3.8.8). The native
 # renderer allocates per draw on four threads at once, and glibc's arenas cost
-# the Deck most of a core: measured 2026-10-24 at 1280x800, centre nodes route,
-# 33.0 -> 37.0 scenes/s with it preloaded and no change in faults. Prepended,
+# the Deck most of a core; with it preloaded the scene rate rises measurably,
+# with no change in faults. Prepended,
 # never replacing, so Steam's overlay preload still loads; skipped when an
 # image update drops the library. Passed through `env` like LD_LIBRARY_PATH
 # (see the note above), and only on the game side of a gamescope wrapper.
@@ -285,7 +285,7 @@ case "$mode" in
     # Not exec'd: the native product stage's supervisor exits 78 when the
     # per-device graphics set has not been prepared yet (first launch), or no longer
     # matches this install (after an update), or when this device's pipelines are not
-    # cooked for it (shader cooking, 2026-11-20: a new GPU or graphics driver - a
+    # cooked for it (a new GPU or graphics driver - a
     # SteamOS update - needs a new cook, or the first session stutters). Returning to Steam silently would look
     # like a crash, so that one status opens the launcher, whose Play screen does
     # the preparation. Every other status is passed through unchanged, and

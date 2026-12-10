@@ -43,7 +43,7 @@ struct Mem {
     Store32(a, v);
   }
 };
-// The generated bodies (recomp/build/generated thps_p8_recomp.100.cpp, sub_823B9000 / sub_823B8E50), transcribed statement for statement for
+// The generated bodies (the generated thps_p8_recomp.100.cpp, sub_823B9000 / sub_823B8E50), transcribed statement for statement for
 // the stamp path (the fence-write mark path is the caller's: the native body declines it).
 void RetailSetIndices(Mem& m, std::uint32_t r3, std::uint32_t r4) {
   const std::uint32_t r30 = m.Load32(r3 + 12164);

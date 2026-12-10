@@ -13,7 +13,7 @@ struct ShaderPrelaunchPrepareResult {
   std::vector<std::string> game_args;
 };
 
-// Explicit owner-approved recipe, never an unknown-profile approval or player
+// Explicit approved recipe, never an unknown-profile approval or player
 // fallback. The pinned isolated Python worker validates/cooks only a NEW
 // candidate. Native byte/catalog validation is NOT independent SPIRV semantic
 // validation: pinned worker validation and the final SDK profile gate remain

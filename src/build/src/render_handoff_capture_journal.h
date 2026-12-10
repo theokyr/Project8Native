@@ -96,7 +96,7 @@ class Journal {
     // larger counter because no operation resets/decrements it. There can be
     // at most Capacity failures before full; no retry cap fabricates contention
     // loss. This is a capacity-dependent bound, NOT fixed-small-step, wait-free,
-    // or real-time suitability. Production capacity/hook cost needs a gate.
+    // or real-time suitability. Production capacity/hook cost needs measuring.
     for (std::size_t attempt = 0; attempt < Capacity; ++attempt) {
       if (FirstFailure() != Failure::None) return {};
       if (candidate >= Capacity) { Fail(Failure::Capacity); return {}; }

@@ -1,4 +1,4 @@
-// Self-recorded first-view seed (owner decision P3): the trimmer, the key / validator and the atomic write. Game-free.
+// Self-recorded first-view seed: the trimmer, the key / validator and the atomic write. Game-free.
 //   native_seed_selfrecord_test                          unit tests on synthetic seeds
 //   native_seed_selfrecord_test --trim IN OUT MIN [keep] the whole-file trim of a real seed (keep: 1 = --keep-first), for the byte
 //                                                        comparison with first_view_seed.py trim (tools/seed_selfrecord_equiv.sh)

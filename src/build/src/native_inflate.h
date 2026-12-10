@@ -1,6 +1,6 @@
 // The title's raw-deflate inflate (sub_821E5410), natively: zlib's raw inflate, plus the guards that make its output the title's.
 //
-// The title's inflate is gzip 1.2.4's inflate.c adapted to memory buffers (engine-render-hook-scoping section 36): a pooled 0x24440-byte
+// The title's inflate is gzip 1.2.4's inflate.c adapted to memory buffers: a pooled 0x24440-byte
 // state with a 32 KB window at +0x14440, an 8 KB bump area for the Huffman tables (1,024 eight-byte hufts at +0x12440, offset at +0x1243C,
 // no capacity check) whose frees go through a 128-record FIFO at +0x12028, and laxer header checks than zlib (no HLIT > 286 / HDIST > 30
 // test, huft_build's result ignored for the literal and distance codes, a code-16 repeat at the first length repeats 0, distances past the

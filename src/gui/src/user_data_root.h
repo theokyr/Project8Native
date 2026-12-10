@@ -10,9 +10,8 @@
 namespace thps {
 
 // Where a player's data lives on every platform that has no explicit root
-// (release decision 2026-11-16, docs/plans/2026-11-16-v1.0.0-release.md section 4,
-// G1.1): the XDG data directory, never the install folder, which an update
-// replaces. The Steam Deck wrapper (recomp/dist/steamdeck/thps-p8-run) computes
+// the XDG data directory, never the install folder, which an update
+// replaces. The Steam Deck wrapper (src/dist/steamdeck/thps-p8-run) computes
 // the same directory and passes it explicitly; the two agree by construction
 // and by test (test_user_data_root.cpp, test_deck_profile_handoff.py).
 //

@@ -109,7 +109,7 @@ Witnesses read_witnesses(const std::filesystem::path& scene_path,const std::file
         require(c[0]==r[0] && c[1]<=0x3fff && c[4]<=0x3fff && c[5]<=0x3fff && c[2]<=64 && c[6]==2,
             "Consumption witness identity/mask/load bound");
         const auto slots=uint64_t(std::popcount(uint32_t(c[1])));
-        // A repeated single slot is unambiguous (V2049 order224 reads slot0 twice).
+        // A repeated single slot is unambiguous (a draw may read slot0 twice).
         // A multi-slot receipt has no per-slot multiplicity, so reject ambiguity.
         require((!slots && !c[2] && !c[3]) || (slots==1 && c[2]>=1) || (slots>1 && c[2]==slots),
             "Consumption receipt has ambiguous per-slot read multiplicity");

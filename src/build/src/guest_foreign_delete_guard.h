@@ -1,6 +1,6 @@
-// Stop-gap guard for crash B (recomp/facts/roam-soak-crashes-2026-10-20.md). The title's per-frame collector sweep (`sub_82323190`) calls a collector's deleting destructor
+// Stop-gap guard for crash B. The title's per-frame collector sweep (`sub_82323190`) calls a collector's deleting destructor
 // (`sub_8234ADE8`), which frees the object through the engine allocator (`sub_823990A0`). For an object that is not one of that allocator's blocks the free reads a block header with no
-// owner and the dispatch through the null owner faults, taking the process with it. Reproduced with a real pad (run user-drive-2): ram pedestrians, the inset opens, the main view goes
+// owner and the dispatch through the null owner faults, taking the process with it. Reproduced with a real pad: ram pedestrians, the inset opens, the main view goes
 // black, the inset closes, the window goes.
 //
 // The object is foreign in a measured way, not an assumed one: it is outside the engine allocator's small-block pool range and outside the job arena's range (`sub_822FC340`, the only

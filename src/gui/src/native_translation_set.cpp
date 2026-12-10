@@ -359,8 +359,8 @@ SetCheckResult CheckSetCheap(const fs::path& set_dir, std::string_view expected_
   }
   // Fewer files than the receipt is a damaged set. More is the in-game miss path doing its job: the game
   // translates a shader the offline step did not cover and adds its pair (translated_*) to the active set,
-  // so an exact count refused every set after the first play session that hit a miss (1.0.0-rc4 on the Deck:
-  // "Prepare graphics" again on every launch, and status 78 from the supervisor). The receipt's own files
+  // so an exact count refused every set after the first play session that hit a miss ("Prepare graphics"
+  // again on every launch, and status 78 from the supervisor). The receipt's own files
   // are still what VerifySetFull hashes.
   const std::uint64_t found = CountSetFiles(set_dir);
   if (found < result.receipt.files) {

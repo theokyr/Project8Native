@@ -51,7 +51,7 @@ inline void Chunk(std::vector<std::uint8_t>& out, const char type[4], const std:
 
 // Writes RGBA8 (row-major, top row first) to `path`. Returns false if the file cannot be written.
 // `opaque` writes alpha 255: a screenshot of what the window shows, which never shows RT0's alpha. The title leaves alpha 0 on whole
-// surfaces (the houses ground writes its shadow term there), and kept, a viewer drew them black - a "missing floor" (runs tour9/tour10).
+// surfaces (the houses ground writes its shadow term there), and kept, a viewer drew them black - a "missing floor".
 inline bool WritePngRgba(const std::string& path, const std::uint8_t* rgba, std::uint32_t width,
                          std::uint32_t height, bool opaque = false) {
   if (rgba == nullptr || width == 0 || height == 0) return false;

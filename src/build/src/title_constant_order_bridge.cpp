@@ -3712,27 +3712,22 @@ void PrepareSceneShaderInputs(TitleSceneInputs& owned,bool publish_cpu_outcome) 
     // mask is a hand-written row field; a nonzero fetch constant is the guest saying it bound
     // something here, and the two disagree. The packet builds from the draw's fetch list, so a
     // slot the mask omits but the guest bound left the capture null and the packet refused
-    // with "asset unavailable" - which is how 168 draws stood still while every other class in
-    // the sweep was cleared. The fetch words are already here; no new state needed.
+    // with "asset unavailable". The fetch words are already here; no new state needed.
     // The recipe's mask, plus every slot this draw's pixel program reads. `pixel_resources`
     // is the resource set the packet builds its fetch list from, so this is exactly the set
     // the packet will ask for - no wider. An earlier version of this filled every slot with a
-    // nonzero fetch, which is a superset: it cleared the same 168 refusals but prepared
-    // textures the packet never read, and the run cost showed it (sealed 56 -> 41,
-    // scene_max 716 -> 697).
+    // nonzero fetch, which is a superset: it cleared the same refusals but prepared
+    // textures the packet never read, at a visible run cost.
     // The recipe's mask, plus every fetch the pixel resource list names - and that list is
     // exactly what the packet iterates when it builds its textures. `texture_mask` is not the
-    // same set: it is the post-effect side's mask, and filling from it left 162 refusals
+    // same set: it is the post-effect side's mask, and filling from it left refusals
     // standing while the broader "any nonzero fetch" rule cleared them at a visible run cost.
     //
-    // **The mask arm is gone (R-B).** It is measured redundant: over the 7,715 retained draws
-    // of `out/v2011-live-candidate` the recipe's `asset_mask` is equal to the pixel fetch set
-    // on 7,070 and a strict *subset* on the other 645, and names a slot the fetch set does not
-    // have on **zero**. The 645 extra bits are the reserved high bindings (`0xc000`, `0x1000`,
+    // **The mask arm is gone.** It is measured redundant: over the retained draws of a
+    // capture the recipe's `asset_mask` is equal to the pixel fetch set or a strict *subset*
+    // of it, and never names a slot the fetch set does not have. The extra bits are the reserved high bindings (`0xc000`, `0x1000`,
     // `0x8000`), never an asset the mask knows and the microcode does not. So the mask could
     // only ever add slots the fetch list already had, and the derivation stands alone.
-    // Reproduce with `tools/native_asset_mask_audit.py`; the audit fails closed, so a single
-    // draw where the mask names an uncovered slot blocks the replacement.
     if(owned.shaders)for(uint32_t slot=0;slot<14;++slot)
         if(std::any_of(owned.pixel_resources->textures.begin(),owned.pixel_resources->textures.end(),
                        [slot](const auto& texture){return texture.fetch==int(slot);})) {
@@ -6020,8 +6015,8 @@ bool NativeTitleGpuJoin(const rex::graphics::NativeGuestOutputProbeContext& orig
                 // owned draw, order==current_order and an owned packet - and `order` and
                 // `current_order` are the same variable there, so it reduces to packet ownership.
                 // Naming only the marker's terms said "another frame" for gaps that path never
-                // looks at, which is how I came to guard on a condition the suppression does not
-                // use and zeroed every candidate in the frame.
+                // looks at, and guarding on a condition the suppression does not use zeroed
+                // every candidate in the frame.
                 const bool cpu=CpuFrameAssemblyEnabled();
                 const bool owned_draw=native_indexed_ui||native_full_frame_draw;
                 const char* why=cpu?(!frame_takeover.requested?"cpu: takeover not requested":

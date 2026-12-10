@@ -49,13 +49,13 @@ struct TranslatedPairAbi {
     std::map<std::string,uint32_t> system_fields;
     std::map<std::string,uint32_t> flag_shifts;
     // Unique per parsed ABI (copies share it: same contents). The two lookups below are memoized per thread by (serial, name pointer): every
-    // translated draw makes ~20 of them, each a std::string built and a map searched (9% of the conversion pool on the Deck, dk176-cpu).
+    // translated draw makes ~20 of them, each a std::string built and a map searched (a measurable share of the conversion pool on the Deck).
     // `name` must be a string literal or otherwise outlive the ABI.
     uint64_t serial=0;
     uint32_t system_field_offset(const char* name) const;
     uint32_t flag_shift(const char* name) const;
     // The fields and flags the translated packet writes, resolved once when the ABI is read (-1: the ABI has none). Every translated draw
-    // looked ~22 of them up by name (memoized_lookup and its string map: ~8 cpu-s of the Deck's conversion pool in dk265-cpu).
+    // looked ~22 of them up by name (memoized_lookup and its string map: a measurable share of the Deck's conversion pool).
     struct Resolved {
         int32_t flags=-1,vertex_base_index=-1,vertex_index_endian=-1,vertex_index_min=-1,vertex_index_max=-1,color_exp_bias=-1,param_gen_scale_x=-1,param_gen_scale_y=-1,ndc_scale=-1,ndc_offset=-1,alpha_test_reference=-1,textures_resolution_scaled=-1,texture_swizzled_signs=-1,texture_swizzles=-1;
         int32_t flag_xy_divided_by_w=-1,flag_z_divided_by_w=-1,flag_w_not_reciprocal=-1,flag_primitive_polygonal=-1,flag_primitive_line=-1,flag_msaa_samples=-1,flag_alpha_pass_if_less=-1,flag_alpha_pass_if_equal=-1,flag_alpha_pass_if_greater=-1;

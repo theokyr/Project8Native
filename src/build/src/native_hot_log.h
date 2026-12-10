@@ -1,7 +1,7 @@
 #pragma once
 // native_hot_log_quiet: routine in-level chatter from the hot threads (walk, presenter) logs at info by default and at debug
-// (filtered before formatting, so no run.log write) when the cvar is on. Each such write can wait 20-40 ms on ext4's jbd2 commit
-// (every 5 s), which is the 5 s drop grid (300-frame round, ab513lq / ab514lq; ab515lg / ab516lg for this lever).
+// (filtered before formatting, so no run.log write) when the cvar is on. Each such write can wait tens of ms on ext4's jbd2 commit
+// (every 5 s), which shows up as a frame drop every 5 s.
 #include <rex/cvar.h>
 #include <rex/logging.h>
 

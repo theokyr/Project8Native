@@ -5,8 +5,8 @@
 namespace thps::native_renderer {
 // Owner device +20000 advances in 823C4228, near the end of 823BB778,
 // including presents that skip VdSwap. It identifies a CPU submission interval,
-// not GPU completion. V1083 joins 32 emitted swap addresses to GPU consumption;
-// counter+1 == GPU frame in that trace is not an identity rule.
+// not GPU completion. Joining emitted swap addresses to GPU consumption shows
+// counter+1 == GPU frame is not an identity rule.
 struct TitleFrameIdentity {
     uint32_t device=0, present_count=0;
     bool operator==(const TitleFrameIdentity&) const = default;

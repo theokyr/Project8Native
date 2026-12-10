@@ -71,7 +71,7 @@ void WaitWalkIdle(std::uint32_t backlog);
 #ifdef THPS_TITLE_STATE_DIAGNOSTICS
 // Observers, defined in title_state_link_override.cpp.
 void ObserveGraphicsRegistrationBefore(PPCContext& ctx, std::uint8_t* base);  // MMIO census, before the status register
-void ObserveGraphicsRegistrationAfter(PPCContext& ctx, std::uint8_t* base);   // legacy host-timer source (A/B)
+void ObserveGraphicsRegistrationAfter(PPCContext& ctx, std::uint8_t* base);   // legacy host-timer source (for comparison)
 void ObserveGateBlockBefore(PPCContext& ctx, std::uint8_t* base);
 void ObserveGateBlockAfter(PPCContext& ctx, std::uint8_t* base);
 void ObserveTextFlush(PPCContext& ctx, std::uint8_t* base, std::uint32_t face, std::uint32_t chain,

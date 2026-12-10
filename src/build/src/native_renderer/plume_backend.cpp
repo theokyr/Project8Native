@@ -85,7 +85,7 @@ RenderFormat scene_depth_format() {
     return depth_unorm24().load(std::memory_order_relaxed) ? RenderFormat::D24_UNORM_S8_UINT : RenderFormat::D32_FLOAT_S8_UINT;
 }
 // A submit that never returns does not reach the fence wait below, so a hung GPU used to look like a presenter thread that stopped logging with the process
-// alive and nothing in the log to say why (2026-10-21, Xid 109 CTX SWITCH TIMEOUT while driving: `thps-present` spun inside vkQueueSubmit for minutes). The
+// alive and nothing in the log to say why (an Xid 109 CTX SWITCH TIMEOUT: `thps-present` spun inside vkQueueSubmit for minutes). The
 // watch records when a pass starts submitting and a detached thread names it if the submit or its fence has not returned after eight seconds.
 struct GpuSubmitWatch {
     std::atomic<std::uint64_t> started_ns{0};
@@ -134,7 +134,7 @@ struct MaterialPush {
     uint32_t alpha_enabled=0,alpha_compare=0,alpha_reference=0;
 };
 // Set the first time Vulkan reports VK_ERROR_DEVICE_LOST. Nothing clears it: the GPU does not come back inside a run, and rebuilding the session only
-// turned one loss into a refusal on every present for the rest of the run (2026-10-21: `session recovered`, then `queue submit` forever).
+// turned one loss into a refusal on every present for the rest of the run (`session recovered`, then `queue submit` forever).
 std::atomic<bool> g_device_lost{false};
 // native_clothing_draw_log (request_clothing_draw_log): one line per skater-clothing receiver draw (pixel program 737360ED) as recorded.
 std::atomic<bool> g_clothing_draw_log{false};
@@ -315,7 +315,7 @@ public:
     }
     PassHelpers(const PassHelpers&)=delete;
     PassHelpers& operator=(const PassHelpers&)=delete;
-    // native_arena_overlap (presenter-investigation-5 P2): hand a job to the helpers and return at once; join() runs the chunks no helper
+    // native_arena_overlap: hand a job to the helpers and return at once; join() runs the chunks no helper
     // claimed and waits for the ones in progress. The claim scheme of native_helpers_claim_join, so a late helper never touches a closed job.
     // At most one job is open: parallel_for joins an open one first.
     template<class Body> void start(size_t count,size_t grain,Body&& body) {
@@ -357,7 +357,7 @@ public:
         }
         wake_.notify_all();
         if(claim) {
-            // native_helpers_claim_join (presenter-investigation-5 P1): the caller waits only for the chunks being run, not for every helper to
+            // native_helpers_claim_join: the caller waits only for the chunks being run, not for every helper to
             // wake. Closing the job (its generation's claim set to kClosed) before reading in_progress_, against a helper's increment before it
             // reads the claim (both seq_cst): either the caller sees the helper and waits, or the helper sees the job closed and leaves it.
             claim_work(gen);
@@ -428,7 +428,7 @@ public:
     size_t size() const noexcept {return threads_.size();}   // native_parallel_record's chunk count
     bool open() const noexcept {return async_open_;}   // a start()ed job not joined yet (native_record_defer_join's census)
 };
-// native_parallel_record (losing-frames-2026-10-30.md section 10): a pass's draws recorded into Vulkan secondary command buffers in contiguous
+// native_parallel_record: a pass's draws recorded into Vulkan secondary command buffers in contiguous
 // chunks on the pass helpers, executed in draw order from the primary. RecordCanon is the canonical form of what a recording leaves bound at
 // each draw (the Vulkan-level arguments of every bind, push constant bytes hashed), which mode 2 compares between today's loop and the chunks.
 struct RecordCanonDraw {
@@ -609,9 +609,9 @@ void upload(VulkanBuffer* buffer, const void* data, size_t size) {
     vmaUnmapMemory(buffer->device->allocator, buffer->allocation);
     check(result, ErrorCode::creation, "upload flush");
 }
-// native_vk_pipeline_cache (pipeline-stall round, 2026-11-03). Without a VkPipelineCache every pipeline creation that misses RADV's in-memory
-// cache looks in Mesa's on-disk shader cache; with the Deck's page cache evicted under the running game that read() sits ~35 ms in D state
-// (the same cold read the burst round measured on the scene artifacts), so a single new pipeline mid-route costs ~35 ms of the present and
+// native_vk_pipeline_cache. Without a VkPipelineCache every pipeline creation that misses RADV's in-memory
+// cache looks in Mesa's on-disk shader cache; with the Deck's page cache evicted under the running game that read() sits in D state
+// (a cold read), so a single new pipeline mid-route costs tens of ms of the present and
 // two vblanks. This cache is one file read once at session start: hits come from memory. A nice-19 thread saves it back when it grew.
 class PipelineCacheStore {
 public:
@@ -719,16 +719,16 @@ struct ThreadUsage {
         return u;
     }
 };
-// native_texture_upload_helper (last-mile-2026-10-30.md). A new texture image cost the presenter, in a burst present (~50 new images), ~7 us
-// of staging memcpy and ~26 us of copy recording each (present.csv tex_upload_ms / copy_ms; RADV records a buffer-to-image copy as a meta
-// operation per region, and native_texture_upload_batch's grouping did not move it: 26-27 us an image in ab419). The bind still creates the
+// native_texture_upload_helper. A new texture image cost the presenter, in a burst present, a staging memcpy and
+// copy recording each (RADV records a buffer-to-image copy as a meta
+// operation per region, and native_texture_upload_batch's grouping did not move it). The bind still creates the
 // image (its view goes into the draw's descriptors) and rents the staging buffer, then hands the rest here: this thread copies the payload
 // into the staging buffer and records the barrier, copy and barrier into its own command buffer while the presenter binds the pass's other
 // draws. At the copy point the presenter takes the ended buffer and submits it at once, on its own, with the helper's own fence - before the
 // pass's commands are submitted (alone or in the batch / shared recording, which go later on the same queue), so the copies and their
 // barrier to SHADER_READ precede every draw that samples the images in submission order. The helper's submissions are tracked by their own
-// fences (a buffer is re-begun only after its fence), apart from the pass / batch bookkeeping: dv422 handed the buffer to the batch, and every
-// run with the helper on hit a terminal GPU timeout at the first batched scene (the menus' standalone submits ran 6,000 passes cleanly).
+// fences (a buffer is re-begun only after its fence), apart from the pass / batch bookkeeping: handing the buffer to the batch instead
+// hit a terminal GPU timeout at the first batched scene.
 // Mode 2 hashes the payload at the bind and again just before the helper copies it, and counts a difference.
 uint64_t upload_helper_hash(const uint8_t* bytes,size_t size) {
     if(const auto hash=title_texture_source_hash().load(std::memory_order_relaxed))return hash(bytes,size)^size;
@@ -1275,7 +1275,7 @@ struct BufferRecycler {
     void operator()(RenderBuffer* buffer) const {
         constexpr size_t max_entries=1024;
         // 64 MB. Raised to 384 MB (so the Deck's ~20 MB pass arenas would be reused and keep their identity), the Deck title faulted at its
-        // zone load every run (guest read of 0x0000000C at 0x82359E90, dk181-*): the pooled buffers count against its memory cap.
+        // zone load every run (guest read of 0x0000000C at 0x82359E90): the pooled buffers count against its memory cap.
         constexpr uint64_t max_bytes=64ull<<20;
         if(pool && pool->entries.size()<max_entries && pool->bytes+capacity<=max_bytes) {
             pool->entries.push_back({kind,capacity,std::unique_ptr<RenderBuffer>(buffer),serial});
@@ -1287,7 +1287,7 @@ using RecycledBuffer=std::unique_ptr<RenderBuffer,BufferRecycler>;
 using SetLayout=std::vector<std::array<uint32_t,4>>;
 // Free descriptor sets by the hash of the layout they serve. A set is expensive to make: Plume gives each one its own layout object and its own descriptor pool, three
 // driver objects. The pool was a 1,024-entry vector scanned and erased from the middle on every rent, so a pass of a couple of thousand draws (a heavy zone) made a
-// thousand fresh sets each pass and a rent was a scan of a thousand layouts: the descriptor phase went from 11 to 37 ms as the draws went from 1,170 to 2,018 on the Deck.
+// thousand fresh sets each pass and a rent was a scan of a thousand layouts: the descriptor phase grew much faster than the draw count on the Deck.
 // Now a rent is a bucket lookup and a pop, and the pool keeps enough sets for the biggest pass.
 struct SetPool {
     struct Entry {SetLayout layout; std::unique_ptr<RenderDescriptorSet> set;};
@@ -1376,7 +1376,7 @@ constexpr uint64_t align_up(uint64_t value,uint64_t alignment) {return (value+al
 // A resident half's drop epoch, unique in the process: a slot stamped by one session (on a decode or fetch block a converter memo keeps)
 // can never match a half of another session, whose epochs would otherwise restart at the same numbers.
 uint64_t fresh_resident_epoch() {static std::atomic<uint64_t> next{1};return next.fetch_add(1,std::memory_order_relaxed);}
-// native_template_presenter_state (design B1, abstract-pipeline-coherence-2026-10-29.md section 14): what the presenter resolved for a draw
+// native_template_presenter_state: what the presenter resolved for a draw
 // template's persistent packets (DrawPacket::template_state names it) - the binding memo, the pipeline bundle and where the template's system
 // block is resident - so a frame-to-frame hit takes them without memo_by_binding's and pipeline_by_id's lookups and without the system block's
 // ring copy. Every entry is used only while the stamps it was made under still hold, and those are the id path's own: the session, the memo
@@ -1384,7 +1384,7 @@ uint64_t fresh_resident_epoch() {static std::atomic<uint64_t> next{1};return nex
 // the id path checks them); the pipeline cache's generation, the packet's pipeline id and generation and the composer's live words; the
 // resident half's epoch and the block's param-gen words. `owner` keeps the entries to the template that holds the index.
 // Read and written by the presenter thread only (the pass helpers read it while the presenter waits for them); the converters only take and
-// return indices, moving `owners` as an index changes hands. Weak only (dv413's rule): a raw memo pointer, a weak bundle reference and a ring
+// return indices, moving `owners` as an index changes hands. Weak only: a raw memo pointer, a weak bundle reference and a ring
 // offset - never a texture, stream or index snapshot.
 struct alignas(64) TemplatePresenterState {
     // Line 0: the lean plan's lookups.
@@ -1447,7 +1447,7 @@ void release_template_presenter_state(uint32_t index) noexcept {
         table.free.push_back(index);
     } catch(...) {}   // lost to the table: one fewer index
 }
-// native_texture_preupload (entry first-sight round, 2026-11-06): the textures native_texture_preconvert's replay prepared during a load screen,
+// native_texture_preupload: the textures native_texture_preconvert's replay prepared during a load screen,
 // offered to the presenter (any thread), which makes and uploads their images in load-screen passes (RenderSession::Impl::preupload_pass).
 namespace {
 struct PreuploadOffers {
@@ -1605,8 +1605,7 @@ struct UploadArena {
     void copy_deferred(size_t begin,size_t end) {
         for(size_t i=begin;i<end;++i)std::memcpy(deferred[i].destination,deferred[i].data,size_t(deferred[i].bytes));
     }
-    // (Sharing equal blocks within a pass was tried, 2026-10-23: the key's reads of cold packet bytes and the map cost ~1.2 ms a 1,640-draw
-    // frame to save ~0.4 ms of copies - perf-look10. Removed.)
+    // (Sharing equal blocks within a pass costs more in the key's reads of cold packet bytes and the map than it saves in copies.)
     void finish() {
         copy_deferred(0,deferred.size());deferred.clear();   // whatever run_deferred has not done (none when it ran); ring copies need no arena
         if(!mapped)return;
@@ -1616,8 +1615,8 @@ struct UploadArena {
     }
 };
 // native_resident_table: the lean resident regions' identity -> offset lookup as one flat open-addressed table (linear probing, 16-byte slots,
-// at most half full) instead of std::unordered_map. The map's find was ~0.8 ms of a heavy Deck frame (dk404-cpu: _M_find_before_node and its
-// key compare inlined at lean_resident_offset's find, ~0.45 us a draw): the bucket, the node before the bucket's first and that node are three
+// at most half full) instead of std::unordered_map. The map's find was a measurable share of a heavy Deck frame (_M_find_before_node and its
+// key compare inlined at lean_resident_offset's find): the bucket, the node before the bucket's first and that node are three
 // dependent cold loads, and each step of a chain hashes the next key modulo the bucket count. Here a lookup is one line, at an address the
 // draw loop can prefetch two packets ahead (slot_address). The keys are the identities the map is keyed by (odd, never 0, which marks an
 // empty slot), so a hit names the same entry. The sources the map's entries kept (the snapshots the identity is made of: they cannot be
@@ -1813,8 +1812,8 @@ static void prepare_apple_vulkan_loader() {
 #if defined(__APPLE__)
 // macOS: the translated fragment shaders mark their arithmetic NoContraction (the title's no-FMA rounding). SPIRV-Cross turns every such
 // operation into a call to an [[clang::optnone]] helper (spvFMul / spvFAdd: fma(a, b, 0) behind a non-inlinable call), and MoltenVK
-// also turns Metal fast math off for the whole shader: measured on an M1 that made the in-level frame ~450 ms of GPU time at 2560x1600
-// (~2 fps, the GPU 99 % busy; recomp/facts/macos-port-2026-11-29.md). The decorations are dropped from FRAGMENT shaders on Apple only
+// also turns Metal fast math off for the whole shader: on an M1 that made the in-level frame take hundreds of ms of GPU time
+// (a few fps). The decorations are dropped from FRAGMENT shaders on Apple only
 // (vertex shaders keep them: positions must stay invariant between passes). Words are copied; the translated set is unchanged.
 static std::vector<uint32_t> apple_fragment_spirv(const uint32_t* words,size_t bytes) {
     const size_t n=bytes/4;
@@ -1847,7 +1846,7 @@ struct RenderSession::Impl {
     };
     static constexpr size_t max_cached_pipelines=1024;
     static constexpr size_t max_pipeline_key_bytes=16*1024*1024;
-    // native_pipeline_prewarm (losing-frames-2026-10-30.md section 9; ps3-project-8-plus-study-2026-10-30.md item 2). Every pipeline the presenter
+    // native_pipeline_prewarm. Every pipeline the presenter
     // creates for a cacheable key is appended to a file: the key (which spells out every creation input, the shader code by its digest), whether
     // its layout is the translated set layout, and each shader's SPIR-V once. A later session reads the file on this thread at session start
     // (nice 19), decodes each key back into its descriptors, keeps it only if the descriptors encode back to the same key bytes and the stored
@@ -2282,13 +2281,13 @@ struct RenderSession::Impl {
     BufferPool buffers;
     SetPool sets;
     // The completion fence a pass or a present borrows and hands back after its wait and reset. Creating and destroying one per pass and per present
-    // was two driver round trips each (about 2 ms apiece with the GPU at its idle clocks): 36% of the presenter thread's CPU in a level. Declared after
+    // was two driver round trips each (slow with the GPU at its idle clocks): a large share of the presenter thread's CPU in a level. Declared after
     // the device, so it dies before it. It is dropped on a failure (recover) and whenever a pass or present leaves by an exception.
     std::unique_ptr<RenderCommandFence> spare_fence;
     // native_pass_overlap: a pass that reads nothing back is submitted and left running; its owners (command list, framebuffer, arena,
     // descriptor sets, textures, upload buffers) and any retained object the next pass replaces wait here for its fence. The next pass is
     // recorded while the GPU runs it and waits for it only after its own submit - a scene's four passes used to block the presenter four
-    // times (8.5 ms of fence a 1,640-draw scene with the GPU at its P5 clocks, perf-look9). Every entry point that may destroy or replace
+    // times. Every entry point that may destroy or replace
     // what a pass uses retires them first (retire_in_flight).
     struct InFlight {
         std::unique_ptr<RenderCommandFence> fence;
@@ -2297,7 +2296,7 @@ struct RenderSession::Impl {
     bool pass_overlap=false;
     // native_translated_set_cache: translated draws bind a set from a per-pass cache keyed by their images and samplers, with the seven
     // guest blocks (40-46) as dynamic buffers whose offsets go with the bind. Plume has no dynamic descriptors and writes a fresh set per
-    // draw (~15 descriptor writes a translated draw, ~5 ms of a 1,640-draw pass). The set layouts are ours, one per texture-binding list;
+    // draw (~15 descriptor writes a translated draw). The set layouts are ours, one per texture-binding list;
     // a translated pipeline's layout is ours too (swapped into the Plume layout object, which then owns and destroys it).
     bool translated_set_cache=false;
     // native_resident_guest_memory: one GPU copy of each translated packet's composite guest memory that carries an identity (built from
@@ -2305,9 +2304,9 @@ struct RenderSession::Impl {
     // arena every draw of every frame (~10 MB a heavy frame, the pass's "buffers" phase). Two halves: new copies fill the active one;
     // when it is full, the other half's entries are dropped (drawn again, they are copied into the new half) and its space is reused
     // once kResidentSafePasses passes have gone by since - a pass in flight is at most a few passes old. (A single ring reused oldest
-    // first stalled: the oldest entries are the level's static geometry, drawn every frame - sync-dv83, 1.07 M refusals.)
+    // first stalled: the oldest entries are the level's static geometry, drawn every frame.)
     struct ResidentGuestMemory {
-        // The upload heap is the GPU's 256 MB BAR window when resizable BAR is off (sync-dv84: a 260 MB buffer exceeded it), shared with
+        // The upload heap is the GPU's 256 MB BAR window when resizable BAR is off (a 260 MB buffer exceeds it), shared with
         // the pass arenas: two 32 MB halves. slack: the cached set's fixed range past an entry's offset.
         static constexpr uint64_t half=32ull<<20,slack=4ull<<20;
         static constexpr uint64_t kResidentSafePasses=64;
@@ -2422,7 +2421,7 @@ struct RenderSession::Impl {
     }
     std::deque<InFlight> in_flight;   // reaped from the front: a vector shifted every remaining entry (and its keep list) per reap
     // Command lists of completed passes, kept for the next pass: Plume makes a command pool and a buffer for every list, and the main pass made
-    // and destroyed one four times a frame (~3% of the presenter on the Deck, dk190-cpu). A list goes back here when its pass's fence is reaped.
+    // and destroyed one four times a frame (a few percent of the presenter on the Deck). A list goes back here when its pass's fence is reaped.
     std::vector<std::unique_ptr<RenderCommandList>> spare_commands;
     std::unique_ptr<RenderCommandList> take_command_list() {
         if(spare_commands.empty())return queue->createCommandList();
@@ -2436,7 +2435,7 @@ struct RenderSession::Impl {
     }
     void give_back_command_list(std::unique_ptr<RenderCommandList> list) {
         // 64: the ordered postfx chain renders ~22 passes a frame, most of them in flight together; with 8 kept the rest were destroyed
-        // and made again every frame (their command pools: ~2.8 cpu-s of the presenter in a Deck run, dk250-cpu).
+        // and made again every frame (their command pools cost the presenter measurably on the Deck).
         if(list && spare_commands.size()<64)spare_commands.push_back(std::move(list));
     }
     std::shared_ptr<void> command_list_return(std::unique_ptr<RenderCommandList> list) {
@@ -2444,10 +2443,10 @@ struct RenderSession::Impl {
     }
     std::vector<std::unique_ptr<RenderCommandFence>> spare_fences;
     // The translated sets' per-pass descriptor pools, reset and kept for the next pass instead of destroyed (a pool made and destroyed per
-    // pass was ~4.4 cpu-s of the presenter with the postfx chain's passes, dk250-cpu). maxSets with each: a pass takes one at least as large.
+    // pass cost the presenter measurably with the postfx chain's passes). maxSets with each: a pass takes one at least as large.
     std::vector<std::pair<VkDescriptorPool,uint32_t>> spare_translated_pools;
-    // native_translated_pool_reserve (descriptor-path round, 2026-11-08): dt573 / dt574 found 7-20 of these pools made inside one entry present
-    // (1.6-5.1 ms, ~3.6 us a minor fault): the menus' and load screen's passes leave only small spares, and the entry's heavy passes each need
+    // native_translated_pool_reserve: a level entry can make many of these pools inside one present
+    // (each costly in minor faults): the menus' and load screen's passes leave only small spares, and the entry's heavy passes each need
     // one sized to their 2,000+ packets. In load-screen passes (under 64 packets) up to 4 pools a pass are made, by the same call, until the
     // spares hold N of at least the session's largest pass (or the floor) - so the entry takes them instead of creating them.
     uint32_t translated_pool_reserve=0,translated_pool_reserve_sets=0,translated_sets_max=0;
@@ -2464,8 +2463,8 @@ struct RenderSession::Impl {
     std::chrono::steady_clock::time_point translated_last_heavy{};
     void fill_translated_pool_reserve(VkDevice device_vk,size_t packets) {
         // A load screen, as preupload reads it: this pass under 64 packets and no pass of 64+ for 250 ms (a gameplay frame's small postfx
-        // passes are not one: dt575-1 made 3072-set pools inside heavy presents, 16-22 ms each). Sized as the miss path makes them (256 sets):
-        // only passes of <=5 packets take a translated pool (dt575b-1 max_sets=5); the entry runs out of spares by count, not by size.
+        // passes are not one: treating them so made 3072-set pools inside heavy presents). Sized as the miss path makes them (256 sets):
+        // only passes of <=5 packets take a translated pool; the entry runs out of spares by count, not by size.
         const auto now=std::chrono::steady_clock::now();
         if(packets>=64) {translated_last_heavy=now;return;}
         if(!translated_pool_reserve || now-translated_last_heavy<std::chrono::milliseconds(250))return;
@@ -2513,7 +2512,7 @@ struct RenderSession::Impl {
     template<class T> void keep_alive(T& owner) {
         if(!owner)return;
         // In a submission batch the newest work is the batch's, not yet submitted: what it may use is held with it (freeing it with the
-        // newest in-flight pass, or now, lost the GPU on the Deck - dv252, device lost at the third present of the chain).
+        // newest in-flight pass, or now, lost the GPU on the Deck: device lost at the third present of the chain).
         if(batching) {batch.keep.push_back(std::make_shared<T>(std::move(owner)));return;}
         if(in_flight.empty()) {owner.reset();return;}
         in_flight.back().keep.push_back(std::make_shared<T>(std::move(owner)));
@@ -2535,7 +2534,7 @@ struct RenderSession::Impl {
     size_t persistent_set_count=0;
     std::vector<VkDescriptorPool> persistent_pools;   // every pool persistent sets come from (destroyed with the session)
     std::vector<VkDescriptorPool> persistent_free_pools;   // the FREE_DESCRIPTOR_SET pools of today's path (a subset of persistent_pools)
-    // native_descriptor_pool_reset (entry-cost round 2, 2026-11-06): persistent sets come from pools without FREE_DESCRIPTOR_SET, which RADV
+    // native_descriptor_pool_reset: persistent sets come from pools without FREE_DESCRIPTOR_SET, which RADV
     // allocates from by bumping an offset, instead of FREE pools, where once a pool's bump end is reached every allocation searches the
     // pool's sorted set list for a hole and inserts into it (and every free searches and removes): O(sets in the pool) per call at a level
     // entry, when the last level's sets have been retired into holes and ~600 new sets are made in one present. A retired set is not freed:
@@ -2543,8 +2542,8 @@ struct RenderSession::Impl {
     // after every pass that could bind any of its sets completed (the same release point today's free uses), and reused. Past
     // kResetPoolMax pools with none spare (long-lived sets pinning old pools), new sets take today's FREE pools.
     uint32_t descriptor_pool_reset=0;
-    // native_descriptor_pool_reserve (descriptor-path diagnostic, 2026-11-08): FREE persistent pools made ahead in load-screen passes and
-    // taken when the current one is full. dt573b-1: a pool made inside an entry present cost 5.1 ms (1,428 minor faults in
+    // native_descriptor_pool_reserve (diagnostic): FREE persistent pools made ahead in load-screen passes and
+    // taken when the current one is full. A pool made inside an entry present costs milliseconds (minor faults in
     // vkCreateDescriptorPool); made in the load screen the same call costs the entry nothing. The pool is created exactly as the miss path
     // creates it.
     uint32_t descriptor_pool_reserve=0;
@@ -2582,7 +2581,7 @@ struct RenderSession::Impl {
     static constexpr size_t kPersistentSetLimit=12288;
     // The translated blocks (bindings 40-46) of a draw whose set is kept across passes: one ring for the session, so the buffer a cached
     // set names is the same every pass (the pass arenas are pooled buffers whose identity does not repeat on the Deck, and the pool cannot
-    // grow there - dv181). A pass's span of the ring is released when its fence is reaped; an allocation that would overrun unreleased space
+    // grow there). A pass's span of the ring is released when its fence is reaped; an allocation that would overrun unreleased space
     // waits for the oldest pass in flight, and falls back to the pass arena when nothing is left to wait for. The fixed ranges a cached set
     // binds (16 KB of uniform block, kRingMemoryRange of guest memory) always fit past an allocation: the ring keeps that much at its end.
     struct TranslatedRing {
@@ -2665,7 +2664,7 @@ struct RenderSession::Impl {
     std::unordered_map<uint64_t,PipelineById> pipeline_by_id;
     uint64_t translated_pipeline_generation=1;
     std::atomic<uint64_t> lean_pipeline_hits{0},lean_pipeline_misses{0},lean_pipeline_differ{0};
-    // native_template_presenter_state (design B1): 0 off, 1 on, 2 verify, 3 the lookups only; template_system: modes 1-2 with the resident
+    // native_template_presenter_state: 0 off, 1 on, 2 verify, 3 the lookups only; template_system: modes 1-2 with the resident
     // ring (the template's system block is copied once into a pair of halves of its own and bound there). session_serial stamps the states
     // with this session (a memo pointer of another session names nothing).
     uint32_t template_state=0;
@@ -2693,7 +2692,7 @@ struct RenderSession::Impl {
     // one; when it is full the other half's entries are dropped and its space is reused once the ring has released everything written before
     // the drop (every pass that could read the dropped copies has been reaped). A draw the region cannot take now copies into the ring as before.
     // The indices have two halves of their own past the guest memory's (native_lean_resident_indices): sharing the guest memory's halves
-    // doubled what they hold, so they switched (dropping a half) twice as often and refused 7x the draws (ab298: refusals 56k against 8k).
+    // doubled what they hold, so they switched (dropping a half) twice as often and refused several times the draws.
     // native_fetch_resident: the shared fetch blocks (native_shared_fetch_block) get a third pair, past the others, of 4 MB halves (768-byte
     // blocks at 256-byte alignment: ~5,000 a half, against ~2,000 draws a heavy frame), and one 256-byte zero block after it (the bool/loop
     // block of every draw without shader_controls). Their slots are on the blocks (SharedFetchBlock::resident), so the pair keeps no map.
@@ -2707,7 +2706,7 @@ struct RenderSession::Impl {
             std::array<uint64_t,2> dropped_written{0,0};   // ring.written (+1) when a half's entries were dropped
             // Half 0 is active from the start and holds entries; half 1 holds none yet. With {true,true} the second switch (back to half 0)
             // neither erased half 0's entries nor moved its epoch, so its first fill's entries and slots named bytes the new copies overwrote
-            // and no pass in flight was waited for (vs393: native_index_resident_slot=2's differs, all in the index halves' half 0).
+            // and no pass in flight was waited for (native_index_resident_slot=2 reports the differences, all in the index halves' half 0).
             std::array<bool,2> dropped{false,true};
             std::array<uint64_t,2> epoch{fresh_resident_epoch(),fresh_resident_epoch()};   // a new one when a half's entries are dropped (the slots
                                                                                           // of native_index_resident_slot / native_fetch_resident go stale with it)
@@ -2740,9 +2739,9 @@ struct RenderSession::Impl {
     uint32_t block_prefetch=0;   // native_block_prefetch: how many packets ahead the draw loop fetches the blocks a translated draw copies (0 off)
     uint64_t block_prefetch_packets=0,block_prefetch_lines=0,block_prefetch_slots=0;
     // native_lean_memo_summary: 1 a memo's counts stand in for its texture walks where it binds no cascade, 2 the same with every use's walk
-    // compared against the counts. The lean commit's walk was ~0.31 ms of a heavy Deck frame (dk404-cpu: pb:3583 the counter loop's cascade
-    // test 0.12, pb:3732 the look-ahead's entry prefetches 0.19 - a cold line per texture, for an entry the commit writes once in 16 passes),
-    // and the plan's validity loop another ~0.09 on the presenter (pb:3433) plus the helpers' share.
+    // compared against the counts. The lean commit's walk was a measurable share of a heavy Deck frame (the counter loop's cascade
+    // test and the look-ahead's entry prefetches - a cold line per texture, for an entry the commit writes once in 16 passes),
+    // and the plan's validity loop more on the presenter plus the helpers' share.
     uint32_t lean_memo_summary=0;
     bool lean_prefetch_fit=false;   // native_lean_prefetch_fit (hints only)
     std::atomic<uint64_t> memo_summary_checked{0},memo_summary_differ{0};   // mode 2's compares (the helpers' plans compare too)
@@ -3159,7 +3158,7 @@ struct RenderSession::Impl {
         in_flight.back().keep.push_back(std::make_shared<V>(std::move(value)));
     }
     // Render targets kept by shape for the next pass that wants that shape. Each pass of a scene changes shape (1024, 512, 1280x720, ...), so
-    // every pass created its colour and depth targets and destroyed the last pass's: ~1 ms a frame of image creation (perf-look10). A target
+    // every pass created its colour and depth targets and destroyed the last pass's: measurable image creation every frame. A target
     // given back may still be read by a pass in flight; the pass that takes it renders after it on the one queue, behind the layout barrier
     // Plume records from the texture's tracked layout.
     enum class TargetKind:uint32_t {color,depth,resolved_color,resolved_depth};
@@ -3187,7 +3186,7 @@ struct RenderSession::Impl {
     bool batching=false;
     std::vector<VkCommandBuffer> batch_buffers;
     InFlight batch;
-    // native_chain_one_recording (presenter-investigation-6 #5): the batch's passes and resolves are recorded into one command buffer, begun by
+    // native_chain_one_recording: the batch's passes and resolves are recorded into one command buffer, begun by
     // the first and ended at the flush, instead of a command list, a reset, a begin and an end each (~45 a chain frame). The buffer goes into
     // batch_buffers when it is closed, and anything else pushed there closes it first, so queue order is the recording order. A pass or resolve
     // that holds it and leaves by an exception takes it with it: its earlier steps never run, the session is failed, and recover() drops the
@@ -3317,20 +3316,20 @@ struct RenderSession::Impl {
                 std::fprintf(batch_time_out,"%llu %zu %.1f %s\n",(unsigned long long)seq,k,us(t[k],t[k+1]),labels[k].c_str());
         }));
     }
-    // native_record_defer_join (records-2100-2026-10-30.md section 5): a parallel-recorded pass in the shared batch recording leaves its chunks
+    // native_record_defer_join: a parallel-recorded pass in the shared batch recording leaves its chunks
     // running. Its recording is split where the render pass would begin: the head (earlier steps and this pass's uploads, clears and barriers)
     // is ended into the batch, then a primary for the render pass (begin for secondary contents, the chunks executed in order, end) that is
     // recorded here at the flush once the chunks are joined, and the pass goes on in a fresh primary that stays the shared recording. One
     // submission, in that order: the same commands as the inline split, only in three buffers. Every object the chunks bind is in the batch's
     // owners (the pass's keep), so it lives to the batch's fence; the chunks' own inputs are in `inputs` and the pass's moved entries.
     bool record_defer_join=false;
-    // native_ring_copy_async (presenter-parallelism round, 2026-11-02): the lean commit's ring copies on the pass helpers; the counts are
+    // native_ring_copy_async: the lean commit's ring copies on the pass helpers; the counts are
     // logged every 1,024th deferred pass.
     uint32_t ring_copy_async=0,ring_copy_batch=128;
     uint64_t ring_copy_passes=0,ring_copy_copies=0,ring_copy_bytes=0,ring_copy_batches=0,ring_copy_join_ns=0,ring_copy_checked=0,
              ring_copy_differ=0;
     std::atomic<uint64_t> ring_copy_helped{0};   // copies a pass helper (not the presenter) made
-    // native_lean_pre (lean-commit round, 2026-11-02): commits that used a pre-made result, those whose plan was remade in the loop, the
+    // native_lean_pre: commits that used a pre-made result, those whose plan was remade in the loop, the
     // resident hits taken from it, and (mode 2) the compares.
     uint32_t lean_pre=0;
     uint64_t lean_pre_used=0,lean_pre_resident_hits=0,lean_pre_resident_stale=0,lean_pre_not_ready=0,lean_pre_checked=0,lean_pre_differ=0,lean_pre_resident_checked=0,
@@ -3483,7 +3482,7 @@ struct RenderSession::Impl {
     // presents (by then the swapchain has handed the image back at least once).
     std::deque<std::pair<std::unique_ptr<RenderCommandSemaphore>,std::unique_ptr<RenderCommandSemaphore>>> present_semaphores;
     // Pairs past present_semaphores' four presents, reused instead of destroyed and made again (two semaphores a present: part of the window
-    // present's ~0.66 ms, presenter-investigation-2026-10-27.md): reusing one is as safe as destroying it then, the same four presents later.
+    // present's cost): reusing one is as safe as destroying it then, the same four presents later.
     std::vector<std::pair<std::unique_ptr<RenderCommandSemaphore>,std::unique_ptr<RenderCommandSemaphore>>> spare_present_semaphores;
     // native_present_ready_per_image: the semaphore a present waits on (signalled by its blit), one per swapchain image, indexed by the image
     // the acquire returned. The present engine is done with the previous present of an image (its wait included) once that image is acquired
@@ -3586,7 +3585,7 @@ struct RenderSession::Impl {
     struct SelectedPostfxCopy {RetainedTarget* source;PostfxTargetCopy region;};
     std::vector<SelectedPostfxCopy> selected_postfx_copies;
     // array_view/resolved_array_view: the one-layer 2D-array views a translated program samples a cascade through, made once per cascade
-    // and frame (they were made and destroyed per draw: ~3% of a heavy pass plus the driver's share, prof88-1; heavy compose -0.68 ms, cv95-1).
+    // and frame (they were made and destroyed per draw: a few percent of a heavy pass plus the driver's share).
     struct ShadowTarget {std::unique_ptr<RenderTexture> texture,resolved;uint32_t width,height,samples;uint64_t frame,attachment,resolved_attachment;
                          std::unique_ptr<RenderTextureView> array_view={},resolved_array_view={};
                          uint64_t serial=0,resolved_serial=0;};   // native_persistent_cascades: the images' session serials (0: frame images)
@@ -3617,9 +3616,9 @@ struct RenderSession::Impl {
         }
         return render_target_pool?render_target_pool->createTexture(desc):device.createTexture(desc);
     }
-    // native_texture_block_pool (entry-loss round, 2026-11-05). A level entry's first presents create ~800 images; in the default heap VMA
-    // makes a new 128 MB device-local block for them when the previous level's blocks were freed as they emptied (pe548-1: vmaCreateImage ->
-    // VmaBlockVector::CreateBlock, ~15 ms in the kernel inside cretepark's first present). The pool's blocks are made once, at the session's
+    // native_texture_block_pool. A level entry's first presents create ~800 images; in the default heap VMA
+    // makes a new 128 MB device-local block for them when the previous level's blocks were freed as they emptied (vmaCreateImage ->
+    // VmaBlockVector::CreateBlock, milliseconds in the kernel inside the entry's first present). The pool's blocks are made once, at the session's
     // start, and kept. The image is the same image (same create info, other memory); one the pool cannot place comes from the default heap.
     uint64_t texture_pool_images=0,texture_pool_fallbacks=0;
     std::unique_ptr<RenderTexture> create_scene_texture(RenderDevice& device,const RenderTextureDesc& desc) {
@@ -3633,8 +3632,8 @@ struct RenderSession::Impl {
         }
         return device.createTexture(desc);
     }
-    // native_memo_preclear (entry-loss round, 2026-11-05). The binding memo table is cleared when it reaches 16,384 memos, inside the pass that
-    // made the last one: on the inschool route that is cretepark's first present every run, ~16 ms of BindingMemo destructors (pe548-1) on
+    // native_memo_preclear. The binding memo table is cleared when it reaches 16,384 memos, inside the pass that
+    // made the last one: that can be a level entry's first present, many ms of BindingMemo destructors on
     // top of the entry's own work. With the cvar the table is cleared during a load screen (no pass of 64+ packets for >= 1 s) once it holds memo_preclear memos (a level's new
     // textures make new memos anyway: the old level's are stale), and every clear's old table is destroyed on a nice-19 thread. A clear is
     // what the cap already does (the same generation bump, the same id table and resident back-references dropped), so the binds after it are
@@ -3681,8 +3680,8 @@ struct RenderSession::Impl {
         memo_graves.clear();
     }
     // At a pass's start: a pass of 64+ packets is a level (its main pass has hundreds every present, light views and warps included); a
-    // pass under 64 after >= 1 s without one is a load screen or a menu (vf548-1: a 500 / 100 split also cleared after in-level light views
-    // and warps, 8 times a run).
+    // pass under 64 after >= 1 s without one is a load screen or a menu (a 500 / 100 split also cleared after in-level light views
+    // and warps).
     void preclear_memos_at_pass_start(size_t packets) {
         const auto now=std::chrono::steady_clock::now();
         if(packets>=64) {memo_last_heavy=now;memo_heavy_seen=true;return;}
@@ -3717,7 +3716,7 @@ struct RenderSession::Impl {
     }
     // Texture images that stay resident across passes, keyed by the address of the immutable payload that is their content (a texture snapshot's
     // bytes). The entry pins the payload, so the address cannot be reused for other content while the image lives; changed content is a new
-    // snapshot, so a new key. Creating, uploading and destroying ~500 images a present was 12 ms of a 114 ms present. Unused entries go after a while,
+    // snapshot, so a new key. Creating, uploading and destroying ~500 images a present was a large share of the present. Unused entries go after a while,
     // and the oldest go past the budget; a pass completes (fence) before the next begins, so the GPU never holds an image that is destroyed here.
     struct ResidentTexture {
         std::shared_ptr<const std::vector<uint8_t>> pin;
@@ -3740,7 +3739,7 @@ struct RenderSession::Impl {
     std::unordered_map<const void*,ResidentTexture> resident_textures;
     // The same, for images a translated program samples as 2D arrays: their view is a 2D-array view, which a bridge draw of the same snapshot cannot
     // use, so they are kept apart under the same key. Before this they were per-draw images: every translated draw created, uploaded and destroyed its
-    // textures every present - 1,621 images and ~1 GB a present in the factory, 258 ms of upload and 147 ms of teardown (run pad-xlate5).
+    // textures every present - over a thousand images and ~1 GB a present in the factory, with hundreds of ms of upload and teardown.
     std::unordered_map<const void*,ResidentTexture> resident_array_textures;
     // Textures a packet carries without a shared snapshot (the 1x1 placeholders among them): the resident map keys by the snapshot's pointer, which these do not have, so they were
     // created and uploaded again on every bind - ~64 a frame, measured (native_texture_create_trace: 1x1 row_bytes=4 payload=4 shared=0 creates=89,088 for one identity).
@@ -3748,15 +3747,15 @@ struct RenderSession::Impl {
     std::unordered_map<uint64_t,ResidentTexture> payload_textures;
     // payload_bytes is the content-keyed map's own account. Its images were charged to resident_bytes and never evicted, so once they passed the
     // budget, every 32 passes the budget loop evicted every snapshot-keyed texture trying to get under it: the centre's views recreated 150-600
-    // textures a frame (one 128x128 BC1 shape 302,080 times in 150 s, perf-center-nodes.json) and compose rose to 20-35 ms.
+    // textures a frame and compose rose by tens of ms.
     uint64_t resident_bytes=0,payload_bytes=0,pass_serial=0;
     uint64_t trace_idle_evicted=0,trace_budget_evicted=0,trace_array_hits=0,trace_array_inserts=0,trace_array_insert_fails=0;   // native_texture_create_trace
     static constexpr uint64_t payload_budget_bytes=128ull<<20;
     static constexpr uint64_t resident_idle_passes=360,resident_budget_bytes=768ull<<20;
-    // native_texture_dormant (transition-textures-2026-10-30.md). A present is ~25 passes (shadow cascades, the scene splits, the postfx
+    // native_texture_dormant. A present is ~25 passes (shadow cascades, the scene splits, the postfx
     // chain), so the idle limit above is ~14 presents, a quarter of a second: an image its view stopped sampling that long is destroyed while
     // the CPU cache still holds its snapshot, and the next view that samples it creates, uploads and copies it again (the warps back to
-    // Restart_00 re-created 1,039-1,041 images in one present with 12-21 CPU-cache arms; >= 14% of a bench run's creates). With the cvar on,
+    // Restart_00 re-created ~1,000 images in one present). With the cvar on,
     // the idle sweep moves such an entry here instead: its pin becomes a weak reference, so the snapshot - and the CPU cache's live budget -
     // is not held (a pinned cache once refused draws). The same payload bound again while its snapshot lives is the same immutable bytes
     // (the weak reference shares the snapshot's ownership, so the address cannot have been reused): the image is moved back to the resident
@@ -3768,10 +3767,10 @@ struct RenderSession::Impl {
         uint64_t since=0,hash=0;
     };
     std::unordered_map<const void*,DormantTexture> dormant_textures,dormant_array_textures;
-    // native_texture_preupload (entry first-sight round, 2026-11-06; RenderSessionOptions::texture_preupload). A level entry's first presents
-    // create ~650-800 images each (inschool: 653 at its first present, 779 at the 2,451-draw one 0.4 s later; cretepark 800), ~5 ms of image
-    // creation and ~0.8 ms of staging a burst on the presenter plus the helper's copy recording, all inside an entry present - while the
-    // load screen just before ran 3-draw passes with the textures already prepared (native_texture_preconvert's replay ends 0.2-0.4 s before
+    // native_texture_preupload (RenderSessionOptions::texture_preupload). A level entry's first presents
+    // create ~650-800 images each, milliseconds of image
+    // creation and staging a burst on the presenter plus the helper's copy recording, all inside an entry present - while the
+    // load screen just before ran 3-draw passes with the textures already prepared (native_texture_preconvert's replay ends shortly before
     // the entry). In load-screen passes the presenter makes the offered textures' images exactly as a bind's miss makes them (the same
     // description, the same pool, the helper's staging copy and copy commands, submitted ahead of that pass) and holds each under its payload
     // pointer with a weak reference (as a dormant image: the CPU cache is not pinned, and a live reference proves the address names the same
@@ -3980,9 +3979,9 @@ struct RenderSession::Impl {
                          (unsigned long long)pass_serial);
         }
     }
-    // native_sweep_candidates (losing-frames-2026-10-30.md). The idle sweep (every 32 passes) evicts an entry whose last use is more than
+    // native_sweep_candidates. The idle sweep (every 32 passes) evicts an entry whose last use is more than
     // resident_idle_passes old; the set sweep (every 64) retires a set unused for kPersistentSetAge. Both walked every entry - cold node
-    // chases, 0.48 ms a present at the 2,200+ record stretch (dk421-cpu). An entry's last use only grows (binds and the lazy refresh write the
+    // chases, a measurable cost a present on heavy stretches. An entry's last use only grows (binds and the lazy refresh write the
     // current pass) and a new entry starts at the current pass, so an entry a full scan at pass F finds used at or after
     // F + interval * sweeps - limit cannot go at any of the next `sweeps` sweeps: the full scan lists only the others, and the sweeps between
     // walk that list (dropping entries used since). The same entries go at the same sweeps; only the order of a sweep's evictions follows
@@ -4194,7 +4193,7 @@ struct RenderSession::Impl {
            (!sized_frame || (fog_depth->target.width==packet.width && fog_depth->target.height==packet.height)))
             return &*fog_depth;
         // Kept by retire_frame, so it is an earlier frame's: the packets' frame_id does not tell frames apart (the presenter numbers every
-        // composition's packets from 1; run j-on), so the test is that this frame has made no snapshot yet.
+        // composition's packets from 1), so the test is that this frame has made no snapshot yet.
         if(RenderSession::depth_history_setting() && sized_frame && !fog_depth && previous_fog_depth && previous_fog_depth->target.texture &&
            previous_fog_depth->target.width==packet.width && previous_fog_depth->target.height==packet.height)
             return &*previous_fog_depth;
@@ -4415,7 +4414,7 @@ std::vector<SkippedShadowDraw> RenderSession::last_pass_skipped_shadow_draws() c
 namespace {
 size_t intern_fast_hash(const std::string& key);
 // The shard map's hash: the fast hash when native_intern_fast_hash is on (one function per run), so a miss does not hash the key a second
-// way under the shard's lock (walk-investigation-7 #2).
+// way under the shard's lock.
 struct InternKeyHash {
     size_t operator()(const std::string& key) const {
         static const bool fast=RenderSession::intern_fast_hash_setting();
@@ -4429,7 +4428,7 @@ struct LeanBindingShard {
 std::array<LeanBindingShard,16>& lean_binding_shards() {static auto* shards=new std::array<LeanBindingShard,16>();return *shards;}
 std::atomic<uint32_t> g_lean_binding_generation{1};
 // A converting thread's recent interns, direct-mapped by the key's hash: a key met again (most packets, frame after frame) gets its id without
-// the shard's lock and map (the interning was ~13.5 cpu-s of the Deck's stream workers, dk338-cpu). A hit compares the whole key, so an id is
+// the shard's lock and map (the interning was a measurable share of the Deck's stream workers). A hit compares the whole key, so an id is
 // still only ever handed to equal bytes; the id keeps the generation it was given under, which the presenter checks.
 struct InternMemo {size_t hash=0;std::string key;uint32_t id=0,generation=0;};
 // native_intern_fast_hash: eight bytes a step, a multiply-xorshift mix (std::hash's Hash_bytes went a byte at a time through 150-400 bytes).
@@ -4607,8 +4606,8 @@ bool RenderSession::admits(const DrawPacket& packet,std::string* reason,bool fir
         validate_packet(packet,first_draw);
         admit_draw(packet);
         // The bind loop refuses an owned texture whose dimension the pixel stage does not declare (a cube texture at a 2D image, or the reverse) by
-        // throwing mid-pass, which refused the whole frame and presented UI only - the black gameplay with a live HUD the owner saw with translated
-        // pairs (run pad-xlate2: "Owned texture does not match shader image dimension", 8 frames). The same test here refuses that one packet instead.
+        // throwing mid-pass, which refused the whole frame and presented UI only - black gameplay with a live HUD with translated
+        // pairs ("Owned texture does not match shader image dimension"). The same test here refuses that one packet instead.
         // The binding is the bind loop's own; cascades and resolve-backed textures (no owned bytes) are bound by other paths and not tested.
         {
             const bool translated=packet.abi==DrawPacket::Abi::scene_translated_v1;
@@ -4787,7 +4786,7 @@ void RenderSession::recover() {
     // A resident texture the failed pass created may never have been uploaded (its copy was recorded in a command buffer that did not run). Only
     // those go: an entry's last_use is the pass that created it or last bound it, so the failed pass's are the ones used in the last two passes.
     // Every pass before it completed (the wait above), so their uploads ran. Clearing all of them made every recovery re-create and re-upload the
-    // whole working set, and the centre's views recover continually (perf-center-nodes.json: 1.5 M creates of ~4,700 snapshots in 150 s).
+    // whole working set, and the centre's views recover continually.
     uint64_t recent=impl_->pass_serial>2?impl_->pass_serial-2:0;
     // native_chain_one_recording: an abandoned shared recording held every step since it was begun, none of which ran.
     if(impl_->unsubmitted_from!=UINT64_MAX) {recent=std::min(recent,impl_->unsubmitted_from);impl_->unsubmitted_from=UINT64_MAX;}
@@ -4997,7 +4996,7 @@ bool RenderSession::has_resolve_target(std::uint32_t guest_address) const {
     const auto found = impl_->resolve_targets.find(guest_address & 0x1FFFFFFFu);
     if (found == impl_->resolve_targets.end() || !found->second.texture) return false;
     // Only a resolve written within the last few passes counts. A target that was written once and then stopped being written kept compositing its last (or
-    // never-written) content: the inset went black and stayed black while the title had long stopped resolving into it (2026-10-21). With this window the
+    // never-written) content: the inset went black and stayed black while the title had long stopped resolving into it. With this window the
     // presenter drops such a composite and the inset comes back with the next valid resolve instead of freezing on a dead one.
     constexpr std::uint64_t kFreshPasses = 4u;
     if (impl_->pass_serial > found->second.pass_written && impl_->pass_serial - found->second.pass_written > kFreshPasses) {
@@ -5641,7 +5640,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
     }
     // A packet admitted where it was converted (RenderSession::admits ran admit_draw on it) is not admitted again: nothing the composer changes
     // is read there (the texture formats and the families' shapes), and the family tests were a run of shader-hash compares on every cold
-    // packet of every pass (admit_draw ~1.7 cpu-s of the Deck's presenter, dk319-cpu).
+    // packet of every pass (a measurable share of the Deck's presenter).
     const bool trust_admitted=trust_admitted_packets_setting();
     for(const auto& draw:packets) if(!(trust_admitted && draw.admitted)) admit_draw(draw);
     if(impl_->failed) throw Error(ErrorCode::device_lost,"Native renderer session is terminal");
@@ -5717,7 +5716,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
     if(!fence)fence=device->createCommandFence();
     auto* f = checked<VulkanCommandFence>(fence);
     stall_mark("checks+command list+fence");
-    // Measurement: which target creation stalls (dk331-stall: the ~30 ms setup stalls are all in this segment, on small passes).
+    // Measurement: which target creation stalls (long setup stalls land in this segment, on small passes).
     const auto timed_create=[&](const RenderTextureDesc& desc) {
         const auto started=std::chrono::steady_clock::now();
         auto texture=impl_->create_target(*device,desc);
@@ -5756,7 +5755,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
     }
     // A multisampled pass needs its resolve images too: retaining the previous pass (retain_resolved_target/depth) moved them out, and a pass of
     // the same shape then declared their ids - both 0 - as outputs ("Duplicate execution attachment output", the ordered postfx chain's repeated
-    // passes at one size, run chord117-1).
+    // passes at one size).
     const bool resolves_taken=packet.samples>1 && impl_->color && (!impl_->resolved || !impl_->resolved_depth) && !continue_attachments;
     if(!impl_->color || width!=impl_->width || height!=impl_->height || packet.samples!=impl_->samples || resolves_taken) {
         // Reallocate only when target shape changes. The previous pass may still be running (native_pass_overlap): its targets are held
@@ -5894,7 +5893,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
         bool index16=false;   // the indices went up as 16-bit (native_index16)
         bool ib_in_ring=false;   // the indices are a resident copy in the translated ring's buffer (native_lean_resident_memory), not the arena
         // A lean draw's fields the record loop reads, taken by the lean commit while the packet's lines are hot: the loop then reads only this
-        // entry, not the cold packet (its viewport, scissor, index count and ledger ids were ~0.4 ms of a heavy frame, presenter-investigation-2).
+        // entry, not the cold packet (its viewport, scissor, index count and ledger ids were a measurable share of a heavy frame).
         bool lean=false;
         std::array<float,6> viewport{};
         std::array<int32_t,4> scissor{};
@@ -5917,12 +5916,12 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
     // is destroyed with the pass's other owners (after its fence).
     VkDescriptorPool translated_pool=VK_NULL_HANDLE;
     // The guest memory block's fixed range in a cached set (binding 46): the pass's largest block. A dynamic descriptor cannot use
-    // VK_WHOLE_SIZE with a non-zero offset (VUID-vkCmdBindDescriptorSets-pDescriptorSets-06715, sync-dv71); the arena keeps this much past its end.
+    // VK_WHOLE_SIZE with a non-zero offset (VUID-vkCmdBindDescriptorSets-pDescriptorSets-06715); the arena keeps this much past its end.
     uint64_t translated_memory_range=256;   // summed with the arena's plan below: one sweep of the pass's packets, not three (N4)
     struct CachedTranslatedSet {VkDescriptorSetLayout layout;std::vector<std::array<uint64_t,3>> images;VkDescriptorSet set;};
     std::unordered_map<uint64_t,std::vector<CachedTranslatedSet>> translated_sets;
     std::vector<DrawResources> draws;
-    // native_lean_records (S4, presenter-investigation-2 C2): a lean draw's whole record, ~130 B against DrawResources' ~400 B and its pipeline
+    // native_lean_records: a lean draw's whole record, ~130 B against DrawResources' ~400 B and its pipeline
     // reference (an atomic count up and down a draw, and the entries' teardown at the fence). The bundle is held by the plan it came from: the
     // helpers' plans go with the pass's owners, a plan made in the loop leaves its bundle in lean_holds.
     struct LeanDraw {
@@ -5978,10 +5977,10 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
             std::array<Cascade,4> cascade{};
         } pre;
     };
-    // native_pass_scratch_reuse (presenter-investigation-6 #3): the pass's per-draw tables - the compact entries, entry_of, the lean plans and
+    // native_pass_scratch_reuse: the pass's per-draw tables - the compact entries, entry_of, the lean plans and
     // the ledger's skip list - kept by the session from pass to pass, cleared rather than freed. A heavy pass's leans (~290 KB) and plans
     // (~100 KB) were allocated afresh every pass - large spans tcmalloc may return to the OS - and their first-touch stores were a co-run
-    // cost (pb:3444 0.23 ms, ~0 alone; present.csv minflt says whether faults are why). The same contents; only the storage persists. One pass at a time is the presenter's rule;
+    // cost (present.csv minflt says whether faults are why). The same contents; only the storage persists. One pass at a time is the presenter's rule;
     // a pass that finds the kept tables in use takes its own.
     struct PassScratch {
         std::vector<LeanDraw> leans;
@@ -6095,7 +6094,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
     }
     stall_mark("arena");
     lap.mark(perf.t_targets);   // the command list, fence, targets and initial-attachment uploads before the first packet
-    // native_ring_copy_async (presenter-parallelism round, 2026-11-02): the lean commit's copies into the draw's own ring reservation (its
+    // native_ring_copy_async: the lean commit's copies into the draw's own ring reservation (its
     // blocks, the packed blocks, its placed guest memory) are recorded instead of made, and handed to the pass helpers every ring_copy_batch
     // packets while this thread goes on with the loop (start() joins the batch before; a helper normally finished it long ago); the last batch
     // is joined before the record chunks start, so before the ring flush and the submit. Exact: a reservation is the pass's own (released only
@@ -6153,13 +6152,13 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
     }
     // Packets ahead, fetched while this one is prepared: the packets were built by the conversion threads on other cores and a heavy frame's do
     // not fit the Deck's 4 MB L3, so the preparation's first touch of each packet's fields, texture list, snapshots and blocks was a cache miss
-    // chain (the presenter's hottest lines were plain loads of packet fields, dk190-cpu --lines). Staged so that each level reads only memory
+    // chain (the presenter's hottest lines were plain loads of packet fields). Staged so that each level reads only memory
     // the level before brought in: the packet three ahead, the vectors of the one two ahead, the textures' own data of the next. Hints only.
     const bool hot_lines=packet_prefetch_hot_setting();   // native_packet_prefetch_hot: the presenter's per-draw lines only
     const auto prefetch_struct=[hot_lines](const DrawPacket& p) {prefetch_packet(p,hot_lines);};
     const bool skip_lean_textures=lean_texture_prefetch_skip_setting();
     // native_lean_prefetch_fit: a memo-planned lean draw never reads its texture-binding list (the plan was made from the memo), nor its guest
-    // memory when that has an identity the resident region holds (89% of lean draws hit, ab405 run.log); a miss reads it on demand as before.
+    // memory when that has an identity the resident region holds (most lean draws hit); a miss reads it on demand as before.
     const bool fit_children=impl_->lean_prefetch_fit,resident_vertices=impl_->lean_resident;
     // native_index_heap: a packet whose indices the heap copy will stand for (the commit's test): its index bytes are never read.
     const uint32_t heap_generation=impl_->index_heap_generation;
@@ -6197,9 +6196,8 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
     };
     // native_block_prefetch: every line of what a translated draw copies into the ring and the arena - its system, vertex, pixel and fetch
     // blocks (or the packed buffer), its indices when they are not resident, its guest memory when it has no identity - where
-    // prefetch_children brings in only each block's first line. The copies' memmove was ~2.7 ms of a heavy Deck frame (dk404-cpu: the ring
-    // blocks 1.75, the arena's indices 1.10), mostly loads of lines the converters wrote on other cores and the L3 no longer holds (a 768-byte
-    // fetch block took ~0.33 us). A resident index copy found through the decode (native_index_resident_slot) fetches the decode's slot line
+    // prefetch_children brings in only each block's first line. The copies' memmove was a large share of a heavy Deck frame (the ring
+    // blocks and the arena's indices), mostly loads of lines the converters wrote on other cores and the L3 no longer holds. A resident index copy found through the decode (native_index_resident_slot) fetches the decode's slot line
     // instead. Hints only: nothing read or written changes.
     const auto prefetch_span=[](const void* data,size_t bytes) -> uint64_t {
         if(!data || !bytes)return 0;
@@ -6257,7 +6255,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
     for(size_t i=0;blocks_ahead && i<blocks_ahead && i<packets.size();++i)prefetch_blocks(packets[i],false);
     if(!packets.empty())prefetch_textures(packets[0]);
     // native_translated_lean_path: the preparation of a translated draw whose binding memo holds a valid persistent set and whose pipeline the
-    // session already made - most of a heavy frame (dk209: ~79% of scene draws). What the full preparation does for such a draw, and nothing
+    // session already made - most of a heavy frame's scene draws. What the full preparation does for such a draw, and nothing
     // else: its indices into the pass arena, the memo hit's effects (resident use, the pass's shared-image list, counters), its seven guest
     // blocks into the translated ring in the same order and sizes, the memo's set with the blocks' dynamic offsets, and the pipeline its state
     // names. Every condition is checked before any of that, so a declined draw takes the full preparation exactly as before.
@@ -6456,7 +6454,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
         plan.ok=true;
         return true;
     };
-    // native_lean_pre (lean-commit round, 2026-11-02): the packet-only part of a planned lean draw's commit (LeanPlan::Pre), made on the pass
+    // native_lean_pre: the packet-only part of a planned lean draw's commit (LeanPlan::Pre), made on the pass
     // helpers while the loop runs (PrepJob), or remade in the commit (mode 2's reference). Reads only what the loop does not change: the
     // packet, the plan's memo (its textures and summary are final once made; the memo table's clear at its limit finishes the job first) and
     // bundle, and the pass's index heap generation. Never throws (a helper body must not): a bundle whose layout is not Vulkan's leaves pre_ok
@@ -6871,7 +6869,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
             if(heap_blocks)++impl_->block_heap_draws;
             if(((impl_->block_heap_draws+impl_->block_heap_unplaced)&0x3FFFFu)==0) {
                 const auto st=lean_heap_stats();
-                // The census (round 4): TSC ticks per ns from the activation, and the placements' mean cost by thread kind.
+                // The census: TSC ticks per ns from the activation, and the placements' mean cost by thread kind.
                 const double ns=double(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-
                                                                                           impl_->block_heap_clock0).count());
                 const double per_ns=ns>0?double(__rdtsc()-impl_->block_heap_tsc0)/ns:1.0;
@@ -7128,19 +7126,19 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
             if(blocks_ahead && at+blocks_ahead<packets.size() && !pre_ready(at+blocks_ahead))
                 prefetch_blocks(packets[at+blocks_ahead],copies_deferred(at+blocks_ahead));
             // A draw the converter cleared for the lean path with a binding id is planned from its memo, not its TexturePackets: fetching those
-            // (each texture's payload and mips) was demand traffic the lean path never reads (~0.65 ms a heavy frame of prefetch lines,
-            // presenter-investigation-2-2026-10-27.md C2).
+            // (each texture's payload and mips) was demand traffic the lean path never reads (a measurable share of a heavy frame
+            // in prefetch lines).
             if(at+1<packets.size() && !pre_ready(at+1)) {
                 const auto& next=packets[at+1];
                 if(!(next.lean_checked && next.lean_decline==0xFF && next.lean_binding_id))prefetch_textures(next);
             }
             // The lean commit's pointer chase (the plan's memo, then each memo texture's resident entry) was the presenter's other cold
-            // loads (dk233-cpu --lines): the memo two ahead, its entries one ahead.
+            // loads: the memo two ahead, its entries one ahead.
             if(at+2<lean_plans.size() && lean_plans[at+2].ok) {
                 __builtin_prefetch(lean_plans[at+2].memo);
                 // native_lean_prefetch_fit: the memo's other lines too. The plan check and the commit read its epochs, `set` and `set_use`
-                // (line 1) and `dead`, `set_resident` and the summary (line 2), and only line 0 was fetched (dk404-cpu: pb:3551's plan check
-                // 0.12 + pb:3550's memo_stale 0.06 ms a heavy frame, demand misses on those lines).
+                // (line 1) and `dead`, `set_resident` and the summary (line 2), and only line 0 was fetched (the plan check and memo_stale
+                // then took demand misses on those lines).
                 if(impl_->lean_prefetch_fit) {
                     const uintptr_t first=reinterpret_cast<uintptr_t>(lean_plans[at+2].memo)&~uintptr_t(63);
                     const uintptr_t last=(reinterpret_cast<uintptr_t>(lean_plans[at+2].memo)+sizeof(Impl::BindingMemo)-1)&~uintptr_t(63);
@@ -7283,7 +7281,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
             const auto& fog=impl_->fog_depth;
             // A chain op (the brightpass, the DoF composite) is sized as its guest target (1040x584) while the snapshot is the frame's; it samples
             // the depth by its own normalised coordinates, so only the frame has to match. The size test skipped both on every frame: no bloom
-            // and no DoF (owner, pad-fmvchain1 pack 2; "native fog skip ... 1040x584" in run ntt132-2).
+            // and no DoF ("native fog skip ... 1040x584" in the log).
             // native_depth_history: a draw before this frame's snapshot (the water before the fog) reads the previous frame's instead.
             if(!impl_->depth_snapshot_for(packet)) {
                 static std::atomic<uint32_t> skipped_logged{0};
@@ -7337,7 +7335,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
         const auto& vs=packet.vertex_shader.spirv;
         const auto& ps=packet.pixel_shader.spirv;
         // The sampled slots the shaders actually declare, from their own SPIR-V: the family tables are a hand-maintained subset, and the two validation
-        // failures of 2026-10-21 were one class - a material family reading fetch 14 whose draw used binding 28 that its layout did not declare (07988),
+        // failures seen were one class - a material family reading fetch 14 whose draw used binding 28 that its layout did not declare (07988),
         // and a declared fetch whose texture the packet did not stage, left unwritten (08114). The layout is stretched to cover every declared slot and
         // the bind loop fills what the draw did not stage.
         // Both lists are a function of the shader pair, so they are kept per pair (a heavy frame asked ~1,640 times, each merging four copies).
@@ -7354,7 +7352,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
         const bool needs_wide_fetches = !declared_bindings.empty() && declared_bindings.back()>=20u;
         // A program that declares a block at 20/21 *and* a texture fetch the wide layout needs cannot be described by one Vulkan layout: the two
         // tables put different types at those bindings, and Vulkan allows one type per set binding. That is an artifact-generation question, so the draw
-        // is skipped and counted - refusing the whole frame for it turned one family's layout into a black screen (2026-10-21).
+        // is skipped and counted - refusing the whole frame for it turned one family's layout into a black screen.
         const bool unlayoutable=!translated && !postfx && needs_wide_fetches && needs_narrow_blocks;
         if(unlayoutable) {
             static std::atomic<std::uint32_t> logged{0};
@@ -7542,7 +7540,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
                 // Some material variants reserve shadow slots but do not use them: a slot the shader declares *no* image at is skipped. It used to skip
                 // whenever the image was not declared multisampled, which made the resolved-2D path below unreachable: a family that reads the cascade as a
                 // plain 2D image got no descriptor at all, and reading it is exactly the invalid-descriptor draw Vulkan validation reported (binding 28,
-                // "fetch14_texture", 2026-10-21) and the class that can hang the GPU.
+                // "fetch14_texture") and the class that can hang the GPU.
                 if(!multisampled && !sampled)return {};
                 auto& shadow=impl_->shadow_depth.at(cascade);
                 if(shadow.frame!=packet.frame_id || (shadow.samples!=1 && shadow.samples!=2) || (*multisampled && shadow.samples!=2))
@@ -7680,7 +7678,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
                 // The cascade is the fetch's, not the slot order's: fetch 14 samples cascade 0 (its texel scale is c143.x, the extent the material path
                 // checks against cascade 0) and fetch 15 cascade 1 (c143.y). A translated ABI lists its slots in instruction order, and a pixel program
                 // that samples fetch 15 first (A6C61FE21ED264EE/737360EDE3DFF6C4, the tutorial's floor) had its two cascades swapped: each read with the
-                // other's projection - shadow wedges across the floor, far NPCs' shadows landing near the camera (owner, pad-nocull1, the factory).
+                // other's projection - shadow wedges across the floor, far NPCs' shadows landing near the camera (the factory).
                 // The mapped image binding is fetch * 2 (28 for fetch 14, 30 for fetch 15).
                 if(binding!=28u && binding!=30u)
                     throw Error(ErrorCode::invalid_input,"Translated cascade binding is not fetch 14 or 15");
@@ -7692,7 +7690,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
                 const auto cascade_bound=bind_shadow(cascade,binding);
                 // A translated pair has a sampler binding per fetch (binding + 1, "xe_sampler14/15"), unlike the hand-written materials whose cascade
                 // slots carry none: left unwritten it was an undefined sampler on every shadow-receiving translated draw (Vulkan validation
-                // VUID-vkCmdDrawIndexed-None-08114, binding 29, run sync-dv41) - the skater clothing's flickering self-shadow (owner, dv34-dv41).
+                // VUID-vkCmdDrawIndexed-None-08114, binding 29) - the skater clothing's flickering self-shadow.
                 RenderSamplerDesc cascade_sd;
                 cascade_sd.minFilter=t.min_filter==TexturePacket::Filter::nearest?RenderFilter::NEAREST:RenderFilter::LINEAR;
                 cascade_sd.magFilter=t.mag_filter==TexturePacket::Filter::nearest?RenderFilter::NEAREST:RenderFilter::LINEAR;
@@ -7821,7 +7819,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
                     resolve_sd.minLOD=0;resolve_sd.maxLOD=0;
                     // Through descriptor_index, as every other setter: a translated layout is not dense, and the raw binding (2 x fetch) wrote past
                     // a one-texture layout's end - plume's bounds check is an assert, compiled out - and corrupted the heap. The Deck's menu
-                    // aborts ("free(): invalid pointer", double free; SIGSEGV in VulkanDescriptorSet::setDescriptor, run gate-d7-nowarp-3).
+                    // aborts ("free(): invalid pointer", double free; SIGSEGV in VulkanDescriptorSet::setDescriptor).
                     // A translated program samples it as a 2D array (the ordered postfx chain): a one-layer array view, kept on the target.
                     RenderTextureView* resolve_view=resolved->second.view.get();
                     if(translated) {
@@ -8760,7 +8758,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
                 bundle=warm.bundle;
                 impl_->prewarm->adopted.fetch_add(1,std::memory_order_relaxed);
             } else if(warm.state==Impl::PipelinePrewarm::State::ready && impl_->prewarm->mode==3 && retain && warm.bundle && warm.bundle->pipeline) {
-                // native_pipeline_prewarm=3 (entry round 4, 2026-11-07): only the prewarm thread's VkPipeline (and the shader modules it was made
+                // native_pipeline_prewarm=3: only the prewarm thread's VkPipeline (and the shader modules it was made
                 // from) is taken; the pipeline layout is the presenter's own, made here exactly as the creation below makes it (the translated set
                 // layout swapped in), so every bind names the presenter's layout objects as without prewarm. The two layouts are created from the
                 // same description (the key round-trips it), so the pipeline is layout-compatible with it. Only for a key the cache retains: the
@@ -9015,7 +9013,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
             " size="+std::to_string(packet.width)+"x"+std::to_string(packet.height)+" postfx="+std::to_string(resolve_for_postfx)+
             " frame="+std::to_string(packet.frame_id)+" draw="+std::to_string(packet.draw_id));
     }
-    // native_parallel_record (losing-frames-2026-10-30.md section 10): the draw loop below, recorded into secondary command buffers in
+    // native_parallel_record: the draw loop below, recorded into secondary command buffers in
     // contiguous chunks, started here on the pass helpers (the draws' entries, the arena and the framebuffer are final) so they record while this
     // thread prepares the ledger, records the uploads and clears and opens the render pass; this thread records whatever chunk no helper took.
     // A chunk is the loop's own code over its range from a cleared state, so its first draw binds viewport, scissor, pipeline and indices as the
@@ -9307,10 +9305,10 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
     if(link_postfx && impl_->selected_postfx_source)
         commands->barriers(RenderBarrierStage::GRAPHICS,
             RenderTextureBarrier(impl_->selected_postfx_source->texture.get(),RenderTextureLayout::SHADER_READ));
-    // native_texture_upload_batch (transition-textures-2026-10-30.md): the pass's new images go to COPY_DEST in one barrier, each image's
+    // native_texture_upload_batch: the pass's new images go to COPY_DEST in one barrier, each image's
     // levels and faces are one vkCmdCopyBufferToImage with a region apiece (the regions Plume's copyTextureRegion makes, one call each), and
     // they go to SHADER_READ in one barrier. The same copies to the same images before the same draws; only the barrier and call grouping
-    // differ. A burst present paid ~22 us an image here (copy_ms 23 ms for 1,039 images): two barriers and a call per level each.
+    // differ. A burst present paid two barriers and a call per level for each image here.
     if(upload_helper) {
         // native_texture_upload_helper: every image this pass created was handed to the helper at its bind (staging copy, barriers, copy). The
         // loop keeps only the 1x1 stand-in's one-time transition, under the inline loop's conditions; then the helper's ended buffer is taken
@@ -9644,8 +9642,8 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
             continue;
         }
         // State a draw shares with the one before is not set again: Plume issues every call as given, and on a heavy frame's ~2,000
-        // draws the repeated viewport, scissor, pipeline and index-buffer binds were a large part of the record phase (2.9 ms at 1,500+
-        // draws on the Deck, dk231-a). Plume's pipelines all take viewport and scissor as dynamic state, so a pipeline change keeps them.
+        // draws the repeated viewport, scissor, pipeline and index-buffer binds were a large part of the record phase on the
+        // Deck. Plume's pipelines all take viewport and scissor as dynamic state, so a pipeline change keeps them.
         const bool lean=draw.lean;
         const auto& vp=lean?draw.viewport:packet.viewport;
         if(!recorded_any || vp!=last_viewport) {
@@ -9946,7 +9944,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
         pass.keep.push_back(impl_->ring_release());   // the ring span this pass wrote, free once its fence is reaped
         // native_parallel_record: the secondary buffers the primary executes. Like the pool's owner, it holds a null pointer, so it tests
         // false: `if(prec_owner)` never kept it, the set went back to the spares at the pass's end and a later split reset its pools while
-        // the GPU still ran them (vl430: VUID-vkResetCommandPool-commandPool-00040 x20, then the hang ab429 saw).
+        // the GPU still ran them (VUID-vkResetCommandPool-commandPool-00040, then a GPU hang).
         if(prec_owner.use_count())pass.keep.push_back(std::move(prec_owner));
         if(defer_state) {
             // native_record_defer_join: the chunks run on past this function. What they read stays where they read it: the full entries are in
@@ -10070,7 +10068,7 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
 
 namespace thps::native_renderer {
 namespace {
-// native_vblank_display_lock (window-stalls-2026-10-30.md): present ids on the swapchain and a waiter thread that timestamps when each present
+// native_vblank_display_lock: present ids on the swapchain and a waiter thread that timestamps when each present
 // is shown (vkWaitForPresentKHR). Off unless request_present_timing(true) ran before the presenter was created.
 std::atomic<bool> g_present_timing_requested{false};
 std::atomic<bool> g_present_ready_per_image{false};   // request_present_ready_per_image (native_present_ready_per_image)
@@ -10191,7 +10189,7 @@ struct WindowPresenter::Impl {
 #if !defined(_WIN32)
             if(render->wayland_surface) {
                 // The application's window is a Wayland surface (SDL's wayland video driver, e.g. a KDE or GNOME Wayland session): present into it through
-                // VK_KHR_wayland_surface. No X display is opened - an SDL Wayland window has no X11 id, and treating the SDL handle as one was the rc5
+                // VK_KHR_wayland_surface. No X display is opened - an SDL Wayland window has no X11 id, and treating the SDL handle as one was a
                 // desktop crash (BadWindow, then SIGSEGV in libX11).
                 if(!render->wayland_display || !render->window_size) throw Error(ErrorCode::creation,"Native Wayland presentation needs the window's display and size query");
                 surface_window.waylandDisplay=static_cast<struct wl_display*>(render->wayland_display);
@@ -10215,7 +10213,7 @@ struct WindowPresenter::Impl {
             if(!display) throw Error(ErrorCode::creation,"Native Vulkan X display unavailable");
             if(render->native_window) {
                 // Present into the application's own window: one window, its title bar, its focus, its input. The window belongs to the SDK, so it is neither named, re-mapped nor
-                // destroyed here (the X11 id is unique per server, so opening a second connection to it is fine). This is what V1696 and UnleashedRecomp do: the renderer draws into the
+                // destroyed here (the X11 id is unique per server, so opening a second connection to it is fine). This is what the earlier fork renderer and UnleashedRecomp do: the renderer draws into the
                 // app's window, it does not open a second one.
                 window=static_cast<::Window>(reinterpret_cast<uintptr_t>(render->native_window));
                 owns_window=false;
@@ -10315,7 +10313,7 @@ WindowPresentSplit window_present_split() noexcept {
 WindowPresenter::WindowPresenter(RenderSession& session):impl_(std::make_unique<Impl>(session.impl_.get())) {
 #if defined(__linux__) || defined(_WIN32) || defined(__APPLE__)
     // Once per presenter: what the swapchain really is (Plume clamps the requested 2 images to the surface's minimum and uses FIFO unless
-    // told otherwise), so a window stall can be read against the image count and present mode (window-stalls-2026-10-30.md).
+    // told otherwise), so a window stall can be read against the image count and present mode.
     if(auto* chain=dynamic_cast<plume::VulkanSwapChain*>(impl_->swap.get())) {
         VkSurfaceCapabilitiesKHR caps{};
         vkGetPhysicalDeviceSurfaceCapabilitiesKHR(chain->commandQueue->device->physicalDevice,chain->surface,&caps);
@@ -10502,7 +10500,7 @@ void WindowPresenter::present() {
     commands->barriers(RenderBarrierStage::COPY,RenderTextureBarrier(target,RenderTextureLayout::PRESENT));
     check(vkEndCommandBuffer(c->vk),ErrorCode::recording,"Native present end");
     // All commands, not just transfer: the image's layout transition (the Plume barrier above) must chain to the acquire semaphore's wait, and
-    // its source stage is not transfer - validation reported a write-after-read on the swapchain image after acquire (runs sync-dv41/42).
+    // its source stage is not transfer - validation reported a write-after-read on the swapchain image after acquire.
     VkPipelineStageFlags stage=VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.waitSemaphoreCount=1;submit.pWaitSemaphores=&acquire->vk;submit.pWaitDstStageMask=&stage;
     submit.commandBufferCount=1;submit.pCommandBuffers=&c->vk;submit.signalSemaphoreCount=1;submit.pSignalSemaphores=&signal->vk;

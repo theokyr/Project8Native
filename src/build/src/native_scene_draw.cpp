@@ -93,19 +93,18 @@ REXCVAR_DECLARE(std::string, native_mark_capture_dir);
 REXCVAR_DECLARE(std::string, mark_screenshot_dir);
 REXCVAR_DECLARE(int32_t, native_walk_core);   // native_record_pool_prewarm keeps its thread off the walk core
 REXCVAR_DECLARE(uint32_t, native_stream_tail_helper);   // defined with the walk core's pinning (native_runtime_core.cpp)
-// Diagnostic for the stale HUD over the quit loading screen (recomp/facts/stale-hud-loading-2026-12-10.md): each indexed quad (primitive 13, four
+// Diagnostic for the stale HUD over the quit loading screen: each indexed quad (primitive 13, four
 // indices: the loading screen's backdrop, wheel and tip) with its thread, the UI batches pending at it and the thread that appended the last one.
 REXCVAR_DEFINE_UINT32(native_late_ui_quad_log, 0, "Native",
                       "Diagnostic: log up to N indexed quads (primitive 13, 4 indices) with their thread and the UI batch count at the draw. 0 = off.");
-// The stale HUD over the quit loading screen (owner beta3-rc1 pack 09; recomp/facts/stale-hud-loading-2026-12-10.md): a draw converted from a template
+// The stale HUD over the quit loading screen: a draw converted from a template
 // (native_draw_templates, native_template_bodies, native_engine_mesh) takes the template's finished packet, placement included, so the loading
 // backdrop kept the UI batch count of the frame the template was made in (34) while this frame's draw counted 45: the backdrop went under
 // UI batches 34-44 - the pause menu and the ticker over the loading screen. With this on the packet takes the record's own count.
 REXCVAR_DEFINE_BOOL(native_template_ui_batches, true, "Native",
                     "A draw converted from a template (draw templates, template bodies, engine mesh) takes its own frame's UI batch count "
-                    "(native_chain_late_scene_ui_order) instead of the one the template was made with. On since the Deck A/B (same session, "
-                    "stale-hud-quit.json): loading-screen presents with UI composed over the backdrop off 7 / 9, on 0 / 0; burst frames with "
-                    "menu UI over the loading screen off 5 / 5, on 0 / 0; 0 faults (recomp/facts/stale-hud-loading-2026-12-10.md).");
+                    "(native_chain_late_scene_ui_order) instead of the one the template was made with. On by default: without it, menu UI "
+                    "is composed over the loading screen.");
 REXCVAR_DEFINE_BOOL(native_scene_async_code_copy, false, "Native",
                     "With native_scene_async_stream_copy: the draw's vertex and pixel programs are copied by the helper too.");
 REXCVAR_DEFINE_BOOL(native_scene_code_memo, true, "Native",
@@ -117,23 +116,22 @@ REXCVAR_DEFINE_BOOL(native_scene_helper_snapshots, true, "Native",
 REXCVAR_DEFINE_BOOL(native_scene_async_stream_copy, true, "Native",
                     "Copy a draw's two vertex streams on a helper thread while the draw hook captures the rest; the hook waits for them "
                     "before returning to the title. The helper spins between draws, so it only runs on machines with 12+ hardware threads.");
-// The presenter released each composed frame's records itself: 7% of its CPU on the heavy view (RecycleRecords, the inputs' and packets'
-// destructors, the texture memo; cpuprof156-1), about 0.9 ms a frame on the thread that limits the frame rate there.
+// The presenter released each composed frame's records itself (RecycleRecords, the inputs' and packets' destructors, the texture memo), a
+// measurable share of a frame on the thread that limits the frame rate on heavy views.
 REXCVAR_DEFINE_BOOL(native_scene_recycle_async, true, "Native",
                     "Release a composed frame's draw records and textures on a background thread instead of the presenter's.");
 REXCVAR_DEFINE_BOOL(native_tail_texture_layouts, false, "Native",
                     "A deferred tail decodes each sampled texture's layout for the conversion's size check (the snapshot's source size against a "
                     "decode of the same fetch words, which the texture cache makes itself). false: the tail records only the fetch words and the "
-                    "check is skipped; an invalid fetch still refuses the draw through the cache's own throw (walk-investigation-2 item 4, "
-                    "~2 cpu-s of the converters on a heavy view, dk349-cpu). false since dv353 (mk351 matches, no reference refusals; ab351: "
-                    "tail 0.7 / 0.8 / 0.7 ms against 1.0 / 1.0 / 0.9, 1,500+ one vblank 49.9 / 50.8 / 47.9% against 46.1 / 44.7 / 45.2%).");
+                    "check is skipped; an invalid fetch still refuses the draw through the cache's own throw (the decode is a measurable "
+                    "converter cost on heavy views). false by default.");
 REXCVAR_DEFINE_UINT32(native_tail_raster_from_commit, 0, "Native",
                       "A deferred tail takes the draw's raster state from the observed state after the draw's own commit (FinishDraw copies it under "
                       "the lock it holds) instead of replaying the pending register runs onto the capture-time state on the converter "
-                      "(walk-investigation-2 item 4, ~1.4 cpu-s of the converters on a heavy view). 1: on; 2: both, compared on every draw (logged), "
+                      "(the replay is a measurable converter cost on heavy views). 1: on; 2: both, compared on every draw (logged), "
                       "the replay's kept; 0: off.");
 REXCVAR_DEFINE_UINT32(native_defaults_runs, 0, "Native",
-                      "Walk-investigation-3 #2: a defaults memo hit applies its words as runs of consecutive words - a run already known and "
+                      "A defaults memo hit applies its words as runs of consecutive words - a run already known and "
                       "equal is one mask test and memcmp - instead of word by word. 1: on; 2: on and the word-by-word load also applied to a "
                       "copy and compared; 0: off.");
 REXCVAR_DEFINE_UINT32(native_s3_wake_every, 0, "Native",
@@ -142,123 +140,120 @@ REXCVAR_DEFINE_UINT32(native_s3_wake_every, 0, "Native",
 REXCVAR_DEFINE_UINT32(native_walk_memo_slots, 0, "Native",
                       "The walk's two per-thread program tables at this many direct-mapped slots (a power of two, 512-65536): the frame code memo "
                       "(512 today, both stages) and the resources-by-block table (256, behind native_resources_fast, which this turns on). "
-                      "dk452pcpu: the code memo's misses (metadata reads + in-place microcode compare) and the resources map's hashtable walk "
-                      "were ~0.27 ms of a 2,000+ walk. Same entries, same keys, only fewer collisions. Logs hits / misses every 4M lookups. 0 = off.");
+                      "The code memo's misses (metadata reads + in-place microcode compare) and the resources map's hashtable walk "
+                      "are measurable in a heavy walk. Same entries, same keys, only fewer collisions. Logs hits / misses every 4M lookups. 0 = off.");
 REXCVAR_DEFINE_BOOL(native_resources_fast, false, "Native",
-                    "Walk-investigation-4 #3: a program's resources found by its shared words' block through a small direct-mapped table "
+                    "A program's resources found by its shared words' block through a small direct-mapped table "
                     "before the per-thread map.");
 REXCVAR_DEFINE_UINT32(native_draw_fused, 1, "Native",
-                      "Draw-pass round (2026-10-31): the three draw hooks' per-draw host work as one pass. A draw's commit takes the observers' "
+                      "The three draw hooks' per-draw host work as one pass. A draw's commit takes the observers' "
                       "state lock once and holds it through FinishDraw (released around the commit's guest calls), and its observers use the "
                       "device entry the hold resolved (no Observing()/Admit a call); records are issued 8 at a time (native_issue_batch's path) "
                       "with the tail stream's sfence once a batch and the deferred-capture count in a per-thread slot (native_issue_count_local); "
                       "records come from the pool 16 at a time (native_record_pool_batch); and when the commit ran natively the post-call "
                       "fetch-block compare (and the capture's hot copy of the block for it) is skipped - the native commit and its guest "
                       "callees do not write device + 1024..1791. 0 off, 1 on, 2 on with the fetch compare kept and every draw whose compare "
-                      "would have been skipped checked (logged: 'native draw fused verify'). Default 1 since 2026-11-01 (ab455/ab456: "
-                      "catch-up 0 spike/walk -27%, fps +0.3, latency flat against the same-session control; vf455/vf456 0 changed, mk455 clean).");
+                      "would have been skipped checked (logged: 'native draw fused verify'). Default 1.");
 REXCVAR_DEFINE_UINT32(native_draw_fused_batch, 8, "Native",
                       "native_draw_fused: the records the walk holds before it issues them (1-64). 1 issues every record at its FinishDraw, as "
                       "without the fused pass (its sfence, QueueMutex hold and Enqueue each record), keeping the per-thread count slot and the "
-                      "pool batch; 8 is the dv454 pass. native_issue_batch > 1 overrides it.");
+                      "pool batch; 8 is the default. native_issue_batch > 1 overrides it.");
 REXCVAR_DEFINE_BOOL(native_commit_state_scope, false, "Native",
-                    "Walk-investigation-3 #2: a draw commit (NativeDrawCommit) takes the observers' state lock once, not once for each of its "
+                    "A draw commit (NativeDrawCommit) takes the observers' state lock once, not once for each of its "
                     "2-9 observer calls; it lets go around the commit's guest calls.");
 REXCVAR_DEFINE_UINT32(native_dirty_bank_host, 1, "Native",
-                      "Walk-investigation-3 #1: a committed constant bank is compared group by group as the title holds it (the device block "
+                      "A committed constant bank is compared group by group as the title holds it (the device block "
                       "resolved once a frame) with each chunk's big-endian image, so an unchanged group is one memcmp - no staging read, swap or "
                       "value compare. 1: on; 2: on and the old path also run on a copy and compared; 0: off.");
 REXCVAR_DEFINE_UINT32(native_guest_hash_memo, 1, "Native",
-                      "Walk-investigation-2 #3: the converters' SDK hash of a program (twice a draw) is kept per thread with the shared code block "
+                      "The converters' SDK hash of a program (twice a draw) is kept per thread with the shared code block "
                       "it was made from, so a repeat of the block is a pointer test instead of a byte swap and XXH3 of its words. 1: on; 2: on and "
                       "each hit also hashed and compared; 0: off.");
 REXCVAR_DEFINE_BOOL(native_tail_line_census, false, "Native",
-                    "Measurement (walk-investigation-3 #3): for each 64-byte line of a deferred tail's packed device-block copy, how often it "
+                    "Measurement: for each 64-byte line of a deferred tail's packed device-block copy, how often it "
                     "differs from the previous draw's on the guest's thread; logged every 2^18 draws.");
 REXCVAR_DEFINE_UINT32(native_hot_tail, 0, "Native",
-                      "walk-investigation-5 A: the converter that finished a capture's tail hands it to a shared freelist the walk takes from, most "
+                      "The converter that finished a capture's tail hands it to a shared freelist the walk takes from, most "
                       "recently freed first, so the next capture writes lines still in cache; the draw's lean registers live in the tail. 0 off (the "
                       "record keeps its tail for its next capture, 2-3 frames later), 1 on, 2 on and a released tail poisoned (a late read refuses).");
 REXCVAR_DEFINE_UINT32(native_tail_stream_copy, 1, "Native",
-                      "A deferred capture's packed copy of the device block (20 lines into the record's recycled tail, ~0.76 ms of a heavy walk "
-                      "on dk404-cpu) is written with non-temporal stores, so the tail's cold lines are not read for ownership first, and "
-                      "FinishDraw's post-call fetch compare (0.31 ms) reads a per-thread hot copy of the fetch range instead of the tail; one "
+                      "A deferred capture's packed copy of the device block (20 lines into the record's recycled tail) "
+                      "is written with non-temporal stores, so the tail's cold lines are not read for ownership first, and "
+                      "FinishDraw's post-call fetch compare reads a per-thread hot copy of the fetch range instead of the tail; one "
                       "sfence before the record is issued. Same bytes. 1: on; 2: on, every copy read back against the block and every fetch "
                       "compare made both ways (logged); 0: off.");
 REXCVAR_DEFINE_UINT32(native_tail_line_cow, 0, "Native",
-                      "Walk-investigation-3 #3: a deferred tail's device-block copy is 20 line pointers into a per-thread arena, and a line "
-                      "equal to the previous draw's points to that version, so ~5 of the 20 lines are written (dv359 census) instead of all of "
+                      "A deferred tail's device-block copy is 20 line pointers into a per-thread arena, and a line "
+                      "equal to the previous draw's points to that version, so only the changed lines are written instead of all of "
                       "them into the recycled record. The arena resets at the first capture of a frame with no tail outstanding. 1: on; 2: on "
                       "and the full copy also taken and compared with the lines when the tail runs; 0: off.");
 REXCVAR_DEFINE_UINT32(native_record_pool_prewarm, 6144, "Native",
-                      "walk-drops-2026-10-30.md section 1: the record pool holds only the menus' few hundred records, so the first heavy frames "
+                      "The record pool holds only the menus' few hundred records, so the first heavy frames "
                       "after a zone load build ~1,900 records (13 KB each, with an 11 KB spare tail) on the walk thread - fresh memory faulted in, "
-                      "~46 MB, the walk's 41-57 ms entry frames (37 of 94 drop-class lost vblanks over ab433). N: when the presenter starts, one "
+                      "and long entry frames. N: when the presenter starts, one "
                       "background thread at nice 19, off the walk core, builds records with their spare tails in batches of 64 and puts them in "
                       "the pool until it holds N (at most 8,192). Byte-exact: a pooled record is the path nearly every draw takes, and a new one "
                       "is in the state RecycleRecords leaves. 0 off. The 'native record pool' lines count the walk's fresh allocations. "
-                      "Default 6144 since ab435 (59.1 against 58.8; drops 4 / 4 / 6 against 9 / 13 / 13, entry drops 0 / 0 / 1 against 4 / 6 / "
-                      "3; mk435p marks match; ~149 MB, built in ~65 ms).");
+                      "Default 6144 (~149 MB).");
 REXCVAR_DEFINE_BOOL(native_record_prefetch, false, "Native",
                     "The draw hook prefetches, for writing, the next pooled draw record and its spare tail while it fills the current one: a "
                     "recycled record was last written by the presenter's recycling on another core, and the tail's device-block copy and the "
-                    "head's fills into it were ~2 cpu-s of the render thread's 17 on a heavy view (dk349-cpu). A hint only.");
+                    "head's fills into it are a measurable share of the render thread on a heavy view. A hint only.");
 REXCVAR_DEFINE_UINT32(native_tail_pre_skip, 0, "Native",
                       "The capture of a deferred draw does not clear its recycled tail's release snapshots (DeferredTail::pre): every tail that "
                       "reaches a record's spare_tail went through the converter's completion, which clears them (or is new), so the clear only "
-                      "read a line the converter wrote last - a demand miss of ~0.40-0.45 ms a 2,000+ record walk at 2.42 GHz (pc472 / px472: "
-                      "CaptureIndexedDraw's pre.clear, the cmpb of PreStreams::count; a PREFETCHW of the line one pop ahead did not remove it). "
-                      "1: on; 2: verify - the count is read and, if not 0, counted (log, first 8) and cleared as today; 0: off. Walk round "
-                      "2026-11-01.");
+                      "read a line the converter wrote last - a demand miss in a heavy walk (CaptureIndexedDraw's pre.clear, the cmpb of "
+                      "PreStreams::count; a PREFETCHW of the line one pop ahead does not remove it). "
+                      "1: on; 2: verify - the count is read and, if not 0, counted (log, first 8) and cleared as today; 0: off.");
 REXCVAR_DEFINE_UINT32(native_record_prefetchw, 1, "Native",
                       "The walk's next pooled draw record taken for writing with PREFETCHW one draw ahead, only the lines the walk writes: the "
                       "header, the head's fields (primitive .. shader_state .. lean_constants), the programs' words and resources, the lean "
                       "registers' header and the lines the previous lean draw's counts reach, and the spare tail's header, flags and committed "
                       "raster (not its device-block copy, which native_tail_stream_copy streams). native_record_prefetch's __builtin_prefetch(p, 1) "
                       "compiles to PREFETCHT0 in the portable build (no -mprfchw: a read prefetch, so a line the recycler or a converter holds "
-                      "modified still needs an ownership upgrade at the store); this is the write prefetch it meant. dk404-cpu: the capture's "
-                      "first stores into a recycled record (nsd:3345 0.18, title_scene_inputs.cpp:60 0.36, the tail resets 0.21 ms a heavy walk) "
-                      "and the locked operations that wait for them to drain (StateLock 0.33, ReserveChainOrder 0.25, the queue locks ~0.3). A hint: "
+                      "modified still needs an ownership upgrade at the store); this is the write prefetch it meant. It targets the capture's "
+                      "first stores into a recycled record (the head, the inputs, the tail resets) "
+                      "and the locked operations that wait for them to drain (StateLock, ReserveChainOrder, the queue locks). A hint: "
                       "the data are unchanged. 1: on; 2: on and a census of the prediction (the record the next draw pops against the one "
                       "prefetched, the lean lines a draw writes against those prefetched), logged; 0: off.");
 REXCVAR_DEFINE_UINT32(native_record_prefetch_ahead, 0, "Native",
                       "native_record_prefetchw's prefetch of the next record reads that record's spare-tail pointer from its header line right after "
-                      "the line's own PREFETCHW, so the read waits out the whole transfer from the recycler's core (dk437-cpu: nsd:3721, 0.34 ms of a "
-                      "2,000+ record walk, the hook's largest single stall). 1: the header line of the record after next is taken for writing a pop "
+                      "the line's own PREFETCHW, so the read waits out the whole transfer from the recycler's core (the hook's largest single "
+                      "stall). 1: the header line of the record after next is taken for writing a pop "
                       "earlier, so that read finds it here. A hint: the data are unchanged. With native_record_prefetchw=2 its census counts how often "
                       "the record so prepared is the one prefetched at the next pop. 0: off.");
 REXCVAR_DEFINE_BOOL(native_issue_count_local, false, "Native",
                     "The deferred-capture count kept at issue (DeferredCapturesOutstanding) as one single-writer counter per issuing thread on its own "
                     "line, plus the finishers' count on another, instead of a locked add on a line the stream workers' locked subtract keeps "
-                    "taking away from the walk (dk437-cpu: QueueRecord's fetch_add 0.14 ms of a 2,000+ record walk). The count a reader sees is "
+                    "taking away from the walk (QueueRecord's fetch_add). The count a reader sees is "
                     "the same sum; only the counters' layout changes.");
 REXCVAR_DEFINE_UINT32(native_record_pool_batch, 0, "Native",
                       "The walk takes this many pooled draw records (max 32) under one hold of the pool's lock into a thread-local stash and pops "
-                      "them from there, in the same order (dk437-cpu: the pool lock 0.10 ms of a 2,000+ record walk; the recycler pushes under it). "
+                      "them from there, in the same order (the recycler pushes under the same lock). "
                       "Records are interchangeable (RecycleRecords resets them); a stash outlives no thread. 0 or 1: one at a time.");
 REXCVAR_DEFINE_BOOL(native_record_arena, true, "Native",
-                    "record-arena round (2026-10-31): native_record_pool_prewarm builds its records in one huge-page arena instead of the heap, "
+                    "native_record_pool_prewarm builds its records in one huge-page arena instead of the heap, "
                     "each record with its spare tail at a fixed offset in the same slot, slots in walk order (the pool pops them in address "
                     "order). native_record_prefetchw then finds the next record's tail by address instead of reading its spare_tail pointer "
-                    "from the header line it has just prefetched (dk445pcpu: that read 0.30 ms of a 2,000+ record walk, its dependent tail "
-                    "prefetch 0.10). A slot is bound to its record for the process: records still retire through RecycleRecords and the pool "
+                    "from the header line it has just prefetched (a stall, with its dependent tail "
+                    "prefetch behind it). A slot is bound to its record for the process: records still retire through RecycleRecords and the pool "
                     "exactly as heap records do (the frame's release after the presenter is done with it), and a destroyed arena record or tail "
                     "keeps its slot unused, so no slot memory is ever handed to another object. Layout and hints only: the data are unchanged. "
                     "Needs native_record_pool_prewarm and native_scene_recycle_records; off by default.");
 REXCVAR_DEFINE_UINT32(native_lean_copy_runs, 0, "Native",
                       "A lean draw's registers (TakeLeanConstants) copied as runs of consecutive registers - the translator's ABI lists them "
                       "ascending from its float bitmap, so a plan is a few runs - with one known-bits test and one copy per run within a constant "
-                      "chunk, instead of a chunk lookup, a mask test and a 16-byte copy per register (copy_vectors: ~0.39 ms of a heavy walk on "
-                      "dk404-cpu, has_run 0.11 of it). The same words in the same order, the same false for an unknown word. 1: on; 2: on and every "
+                      "chunk, instead of a chunk lookup, a mask test and a 16-byte copy per register (copy_vectors). "
+                      "The same words in the same order, the same false for an unknown word. 1: on; 2: on and every "
                       "draw also copied register by register and compared (logged); 0: off.");
 REXCVAR_DEFINE_BOOL(native_scene_recycle_records, true, "Native",
                     "Reuse draw records: a finished frame's records are cleaned where it is released and handed back to the draw hook.");
 REXCVAR_DEFINE_BOOL(native_recycle_inputs_inplace, false, "Native",
                     "The recycler resets a record's inputs by destroying and default-constructing them in place instead of move-assigning a "
-                    "temporary (walk-investigation-7 #6).");
+                    "temporary.");
 REXCVAR_DEFINE_BOOL(native_walk_counters_local, false, "Native",
                     "Log-only per-draw counters (lean hits and snapshots, prepare calls) are added per thread and flushed every 64, not with a "
-                    "locked add every draw (walk-investigation-7 #3).");
+                    "locked add every draw.");
 REXCVAR_DEFINE_BOOL(native_scene_adopt_constants, true, "Native",
                     "The title's constant bank and default loads inside a captured draw take the constants the draw hook already computed "
                     "instead of reading guest memory again.");
@@ -292,37 +287,36 @@ REXCVAR_DEFINE_BOOL(native_lean_bank_census, false, "Native",
                     "(+1792 vertex, +5888 pixel) - whether the extraction could gather straight from the bank - and log the mismatches.");
 REXCVAR_DEFINE_BOOL(native_fetch_hash_mix, true, "Native",
                     "The fetch-constant hash ends with a 64-bit finalizer, so the stream workers' front slots and the texture map's shards see the "
-                    "texture address (FNV's low bits saw only the format and width words: 26 of StreamTextures::Get's 27 cpu-s fell through to the "
-                    "shared map, converter-investigation-2026-10-28.md), and a key whose front slot another holds takes it over.");
+                    "texture address (FNV's low bits saw only the format and width words, so nearly every StreamTextures::Get fell through to the "
+                    "shared map), and a key whose front slot another holds takes it over.");
 REXCVAR_DEFINE_UINT32(native_issue_batch, 0, "Native",
                       "The thread that takes the frames queues its records this many at a time (max 64) under one queue lock and one hand-off to "
-                      "the stream workers (walk-investigation-5 design C). 0 or 1: one at a time.");
+                      "the stream workers. 0 or 1: one at a time.");
 REXCVAR_DEFINE_BOOL(native_convert_slab, true, "Native",
                     "A frame's packets are built in one contiguous huge-page slab in queue order (with native_convert_by_reference the presenter "
-                    "reads them there instead of moving each into the frame, presenter-investigation-5 P3).");
+                    "reads them there instead of moving each into the frame).");
 REXCVAR_DEFINE_BOOL(native_convert_slab_hugepage, false, "Native",
                     "native_convert_slab: a new slab region is madvised MADV_HUGEPAGE. With the Deck's THP defrag=madvise that makes the first "
                     "write to a fresh region (a converter constructing its packet) a huge-page fault that does direct reclaim and compaction in "
-                    "the kernel: 50-110 ms on-CPU, no user-mode samples, every converter on the region released together (the level entry's "
-                    "'untimed' records, tr491-tr-2-zs1 / tr492e / tr494b / tr496-on-1). tr496 (on / off x 2): the entry's direct compactions "
-                    "29 / 29 -> 0 / 0, direct reclaims 9 / 11 -> 0 / 0. Off (default since dv494) leaves the region to the system default "
+                    "the kernel: tens of ms on-CPU, no user-mode samples, every converter on the region released together (at a level entry). "
+                    "Off (default) leaves the region to the system default "
                     "(THP enabled=always still backs it with a huge page when one is free, without compacting). A memory hint only: nothing "
                     "drawn changes.");
 REXCVAR_DEFINE_BOOL(native_kept_textures_sharded, true, "Native",
                     "native_layer_s3_textures' kept snapshots are sharded over 16 locks by fetch constant instead of one mutex.");
 REXCVAR_DEFINE_UINT32(native_kept_texture_hint, 0, "Native",
                       "native_texture_frame_table=1: a frame table place remembers where its key's kept snapshot lives in the kept map, so the "
-                      "next frame's first sight of the key in the same place reads it without the map's lookup (the find was ~3% of the "
-                      "converter pool in the heavy view's boost-ramp window, pc519). Valid while its kept shard has erased nothing since; any "
+                      "next frame's first sight of the key in the same place reads it without the map's lookup (a measurable share of the "
+                      "converter pool on heavy views). Valid while its kept shard has erased nothing since; any "
                       "erase makes every hint into that shard fall back to the lookup. Same decision as the lookup. 0 off, 1 on, 2 verify (both, "
                       "compared, differences logged).");
 REXCVAR_DEFINE_BOOL(native_trim_converter_wake, false, "Native",
-                    "Trim round (scoping note section 50): the walk's every-8-records wake of the stream converters wakes one worker, and only "
+                    "The walk's every-8-records wake of the stream converters wakes one worker, and only "
                     "when every worker is parked or the queue holds 16+ records; a woken worker that pops with 8+ still queued wakes one more "
-                    "(a chain). Off: notify_all every 8 records - a futex wake of all three parked workers on the walk (~0.38 ms of a "
-                    "2,450-record walk at 2.42 GHz, pr600is-base). Which worker converts a record never changes its output.");
+                    "(a chain). Off: notify_all every 8 records - a futex wake of all three parked workers on the walk. "
+                    "Which worker converts a record never changes its output.");
 REXCVAR_DEFINE_BOOL(native_trim_tail_nt32, false, "Native",
-                    "Trim round (section 50): the capture's tail-range copy (StreamTailLines, the 21 lines of native_tail_stream_copy) with "
+                    "The capture's tail-range copy (StreamTailLines, the 21 lines of native_tail_stream_copy) with "
                     "32-byte non-temporal stores (the build is x86-64-v3) instead of 16-byte ones: half the store instructions. Same bytes.");
 REXCVAR_DEFINE_BOOL(native_stream_done_lockfree, true, "Native",
                     "A stream worker marks a record converted without the done lock, and takes it and wakes only when the render thread waits.");
@@ -330,31 +324,28 @@ REXCVAR_DEFINE_BOOL(native_convert_census_local, true, "Native",
                     "Each converting thread keeps its own shader-pair census (merged by the readers) instead of two ConvertMutex holds a draw.");
 REXCVAR_DEFINE_BOOL(native_stream_wait_helps, true, "Native",
                     "The present's wait for the stream workers' last records converts queued records on the guest's thread instead of sleeping: its core "
-                    "is otherwise idle until the workers finish (the present tail). On since dv294 (ab292, ab293, marks mk292h/mk293).");
+                    "is otherwise idle until the workers finish (the present tail). On by default.");
 REXCVAR_DEFINE_BOOL(native_offscreen_movie, true, "Native",
                     "A Bink strip the title draws into a render target of its own and resolves into a texture that a later scene quad samples "
                     "(Skater Selection's skatepark backdrop) is rendered into a native target of its own and resolved where the title resolves it, "
                     "and the quad samples that native resolve - instead of the strip going to the UI layer over the whole frame, where it covered "
-                    "the skater lineup (rc5 RC pass: Skater Selection showed no skaters).");
+                    "the skater lineup (Skater Selection showed no skaters).");
 REXCVAR_DEFINE_BOOL(native_offscreen_movie_own_target, true, "Native",
                     "native_offscreen_movie keys each page it notes by the target the title resolved it out of, takes only a target no indexed scene "
                     "draw went to (never RT0), drops a page another target also resolves into (the frame's shared depth copy), and moves a Bink strip "
                     "off the UI layer only when the strip's own target was resolved into that page. Off: any page ever noted counts for any strip, so "
                     "after Skater Selection noted the shared depth copy page, every later full-screen movie drawn into RT0 (the career's opening movie, "
-                    "the main menu's background) was rendered off screen and drew black (owner rc7 pass 2026-11-21). On since bb664: host and Deck same-session "
-                    "before/after on bink-bloom routes (movie and menu back, Skater Selection backdrop kept), Deck full RC pass 27/27 unchanged, 0 faults "
-                    "(recomp/facts/bink-movie-loading-bloom-2026-11-21.md).");
+                    "the main menu's background) was rendered off screen and drew black. On by default.");
 REXCVAR_DEFINE_BOOL(native_offscreen_movie_recent_scene_target, true, "Native",
                     "native_offscreen_movie_own_target counts a target as the scene's only while an indexed scene draw went to it (or the title "
                     "resolved it with a clear: RT0 at the end of every frame) in the last 120 frames, a full record replaces its oldest entry, and "
                     "a movie page another target last resolved into 120+ frames ago is the strip's again. Off: a target the scene ever drew into "
                     "never takes a movie page, and after 32 targets every target counts as the scene's - the title reuses render-target addresses, "
-                    "so after a level (owner rc8 pass 2026-11-22, Deck pack 06) Skater Selection's Bink strip stayed on the UI layer and covered "
-                    "the skater lineup. On since mv688: host and Deck same-session before/after with the test lever (lineup covered -> all six "
-                    "skaters), RC pass 27/27 and bink-bloom routes unchanged without it, 0 faults (recomp/facts/rc8-owner-marks-2026-11-22.md).");
+                    "so after a level Skater Selection's Bink strip stayed on the UI layer and covered "
+                    "the skater lineup. On by default.");
 REXCVAR_DEFINE_STRING(native_offscreen_movie_test_scene_target, "", "Native",
                       "Test lever (empty = off): a render-target address (hex, e.g. 40060F50) recorded as a scene target at the first resolve of the "
-                      "run, as if the title had drawn a scene into that address before reusing it - the owner rc8 session 018 condition, where Skater "
+                      "run, as if the title had drawn a scene into that address before reusing it - the condition where Skater "
                       "Selection's Bink target 40060F50 had been a scene target earlier. For before/after runs of "
                       "native_offscreen_movie_recent_scene_target only.");
 REXCVAR_DEFINE_BOOL(native_resolve_sheet_current, true, "Native",
@@ -362,36 +353,35 @@ REXCVAR_DEFINE_BOOL(native_resolve_sheet_current, true, "Native",
                     "of resolve destinations remembers the texture object each one was last resolved through, but the title frees texture objects and "
                     "reuses their addresses: after a movie shown through a resolve (E656B000, 1040x584), the pedestrian inset's first texture got the "
                     "movie texture's freed object, the lookup by object found the movie's stale destination first, and the inset's composite sampled a "
-                    "texture no longer written - dropped, so the inset showed its black panel (owner, rc8 first session 2026-11-21). On: a stale object "
-                    "match is looked up again by the page the object names now, and a resolve clears the object from any other destination. Off: rc8. Default on after host and Deck (Steam, rc7->rc8 scratch upgrade) same-session off/on, new career -> Picket fence photo: stale matches 1024+ -> 0, inset samples E6734000 and shows the goal camera, 0 faults (recomp/facts/rt-first-target-inset-2026-11-22.md).");
+                    "texture no longer written - dropped, so the inset showed its black panel. On: a stale object "
+                    "match is looked up again by the page the object names now, and a resolve clears the object from any other destination. "
+                    "Off: the first match by object is used. Default on.");
 REXCVAR_DEFINE_BOOL(native_chain_late_scene_ui_order, true, "Native",
                     "With native_chain_late_scene: a scene draw after the chain's last op is drawn among the UI packets where the title drew it "
                     "(over the UI batches the frame had at its draw, under the later ones) instead of under the whole UI. The loading screen's "
                     "quads (DD3D2FB3/9567C793) follow the career room's UI in the title's order; under the whole UI, the room's bottom panel covered "
-                    "the loading screen's \"LOADING...\" row with a black bar for its first seconds (owner rc7 pass 2026-11-21). The scene draws "
+                    "the loading screen's \"LOADING...\" row with a black bar for its first seconds. The scene draws "
                     "record the UI batch count at the draw (a relaxed load) only while this is on. Positions are used only in a present with a new scene (a retained scene goes under the whole UI); "
-                    "the presenter's overlays after the last batch stay on top. On since bs678: host Q0/Q1 bar 124 -> 1 frame, Deck b04 burst frames "
-                    "52 -> 0 with the bar, RC pass 27/27 unchanged, 0 faults (recomp/facts/bink-movie-loading-bloom-2026-11-21.md).");
+                    "the presenter's overlays after the last batch stay on top. On by default.");
 REXCVAR_DEFINE_BOOL(native_movie_skip_open_draw, true, "Native",
                     "The Bink quad's first draw of a newly opened movie (its luma plane at an address no recent draw used, more than eight "
                     "quads after the last new address) is not drawn. When an intro is skipped (or the title screen starts the attract movie), the title draws the "
                     "new movie's first frame from a plane set Bink has not decoded yet - the new buffers overlap the old movie's, so the frame is "
                     "the old movie's bytes read with the new layout: a pink/magenta or green-striped frame held ~100 ms while the movie opens "
-                    "(owner rc7 pass 2026-11-21; also rc5, and the emulated GPU shows the same magenta frame). The next draw is the decoded "
-                    "frame. Without the quad the frame shows what the title drew under it (the opaque black panel before every movie). On since "
-                    "bs674: host intro-skip route, same session, 10 of 12 runs with a garbage frame off vs 0 of 12 on (5 opens skipped a run); "
-                    "Deck bs-fix674 RC pass 27/27 packs unchanged, 0 faults (recomp/facts/bink-movie-loading-bloom-2026-11-21.md).");
+                    "(the emulated GPU shows the same magenta frame). The next draw is the decoded "
+                    "frame. Without the quad the frame shows what the title drew under it (the opaque black panel before every movie). On by "
+                    "default.");
 REXCVAR_DEFINE_UINT32(native_movie_skip_stall_draw_ms, 0, "Native",
                       "With native_movie_skip_open_draw: a Bink quad whose plane set no recent quad used is an open (not drawn) when it comes more "
                       "than this many milliseconds after the last quad that showed a new set, instead of more than eight quads after it. A movie's "
-                      "two buffer sets appear 6-47 ms apart at a normal open (host w2 traces); at the first boot the second set was drawn undecoded "
-                      "0.67 s after the first (a green-banded frame, host R1), and an intro skipped 0.1 s after it started opened the next movie "
-                      "six quads later (w2-1). 0: the quad count.");
+                      "two buffer sets appear a few to tens of ms apart at a normal open; at the first boot the second set can be drawn undecoded "
+                      "much later (a green-banded frame), and an intro skipped just after it started can open the next movie "
+                      "within eight quads. 0: the quad count.");
 REXCVAR_DEFINE_UINT32(native_movie_planes_at_draw, 0, "Native",
                       "The Bink movie quad's k_8 planes (Y/Cr/Cb, read through fetch constants of format k_8) are copied out of guest memory at the "
                       "draw, on the title's thread, where the console's GPU would read what the title decoded for that frame, instead of at the "
                       "conversion, after the title has moved on (at a movie open or close it frees and reuses the planes: a frame of pink/green "
-                      "garbage when an intro is skipped, owner rc7 pass 2026-11-21). 0 off (the conversion reads guest memory, as before); 1 the "
+                      "garbage when an intro is skipped). 0 off (the conversion reads guest memory, as before); 1 the "
                       "draw's copy is what the quad samples; 2 diagnostic: the copy is taken and compared with guest memory at the conversion, "
                       "but guest memory is what the quad samples. 1 and 2 log how many plane reads differed (native movie planes: ...).");
 REXCVAR_DEFINE_BOOL(native_offscreen_pass, true, "Native",
@@ -399,35 +389,31 @@ REXCVAR_DEFINE_BOOL(native_offscreen_pass, true, "Native",
                     "(Suburbia's koi pond: a five-item MRT pre-pass 5ED5A9A0/D9BC28E0 into 40057350, resolved RT0 -> 0704C000 and RT1 -> 0701F000, "
                     "sampled by the stencilled composite EBEB69D2/7B739169 at fetches 11/10) is rendered into a native target of its own, at the "
                     "frame's sample count, and resolved where the title resolves it; a pixel program's second output (oC1) is rendered as a pass of "
-                    "its own with the second target's blend and write mask. Off: the pass is not rendered and the composite samples zeros. On since kp651: "
-                    "Deck (27-pack RC pass + pond route) and host same-session A/B, 0 faults; the koi and the shops fountain's jets match the "
-                    "emulated GPU's look, other packs unchanged (recomp/facts/koi-offscreen-pass-2026-11-21.md).");
+                    "its own with the second target's blend and write mask. Off: the pass is not rendered and the composite samples zeros. On by "
+                    "default: the koi and the shops fountain's jets match the emulated GPU's look.");
 REXCVAR_DEFINE_BOOL(native_scene_copy, true, "Native",
                     "A scene draw that samples a page the title resolves RT0 into (the frame's colour copy E45B6000, bound at fetch 12 for every "
                     "world draw; Suburbia's pond surface CF63C4DA/1E237FE2 refracts it) samples the native resolve the ordered chain makes there, "
                     "by address, with the k_8_8_8_8 fetch's X/Z selectors swapped for the native RGBA image - instead of guest memory our path "
-                    "never writes (all zero: the pond had no refraction, owner RC pass 2026-11-20). On since pd650: Deck and host same-session A/B, "
-                    "the pond matches the emulated GPU; the other RC-pass packs unchanged, 0 faults (recomp/facts/pond-scene-copy-2026-11-20.md).");
+                    "never writes (all zero: the pond had no refraction). On by default: the pond matches the emulated GPU.");
 REXCVAR_DEFINE_BOOL(native_bgra_swizzle_once, true, "Native",
                     "A translated scene draw's k_8_8_8_8 texture whose fetch names (Z, Y, X, W) or (Z, Y, X, 1) is decoded with red and blue already "
                     "exchanged, so its X/Z selectors in the system block are swapped back - otherwise the program swaps red and blue a second time "
                     "(Suburbia's shops fountain: its water's cube-map reflection drew gold where the emulated GPU draws blue). Off keeps the double swap. "
-                    "On since bs652: every world cube-map reflection and the 512x512 map 16700086 change with it; host same-session off/on vs the "
-                    "emulated GPU (fountain, pond, pool, tutorial floor) and the Deck 27-pack RC pass (0 faults) "
-                    "(recomp/facts/bgra-swizzle-fountain-2026-11-21.md).");
+                    "On by default: every world cube-map reflection and the 512x512 map 16700086 change with it and match the "
+                    "emulated GPU (fountain, pond, pool, tutorial floor).");
 REXCVAR_DEFINE_BOOL(native_depth_texture_replicate, true, "Native",
                     "A translated draw's depth texture (a k_24_8 / k_32_FLOAT fetch the backend binds to the native R32 depth snapshot: the fog's "
                     "and the water CF63C4DA/1E237FE2's fetch 12) reads depth in every channel the fetch names, as the emulated GPU's R32 view with "
                     "host swizzle RRRR does: selectors Y, Z, W become X in the system block. Without it the native view's G and B read 0 and A 1: the "
                     "water's fetch (X, Y, 1, 1) perturbs its normal by c7 * (x - z, y - w), which on the emulated GPU is (d - 1, d - 1) and natively "
-                    "(d - 1, -1): the cartoon pool's water drew smoothed, pink and light. Off keeps the native view's channels. On since wd659: host "
-                    "off/on vs the emulated GPU (cartoon water luma sd 23 -> 35, emulated 37) and the Deck cartoon route + 27-pack RC pass, 0 faults, "
-                    "other packs unchanged (recomp/facts/water-depth-replicate-2026-11-21.md).");
+                    "(d - 1, -1): the cartoon pool's water drew smoothed, pink and light. Off keeps the native view's channels. On by default "
+                    "(the cartoon water matches the emulated GPU).");
 REXCVAR_DEFINE_BOOL(native_convert_quiet, true, "Native",
-                    "The converters' measurement-only work off (the converter-pool round, 2026-10-29: after native_record_prefetchw the walk waits "
-                    "on the pool, ab408 on-time stream wait 1.2 -> 1.8 ms): the stage clocks of the packet conversion (ConversionClock, ~10 a "
-                    "record, two clock_gettime and a fetch_add on one line the four converting threads share: 0.67 ms of pool CPU a heavy "
-                    "present, dk404-cpu), the byte and prepare counters ConvertSceneRecord adds to shared atomics every record and every "
+                    "The converters' measurement-only work off (after native_record_prefetchw the walk waits "
+                    "on the pool): the stage clocks of the packet conversion (ConversionClock, ~10 a "
+                    "record, two clock_gettime and a fetch_add on one line the four converting threads share), "
+                    "the byte and prepare counters ConvertSceneRecord adds to shared atomics every record and every "
                     "texture (g_bytes_*, g_texture_prepares, the snapshot's texture bytes read only to count them), the memo hit/miss "
                     "counters, the stencil census's global mutex and set every stencilled draw, and the log-once counters that fetch_add every "
                     "record after they are full (only read now). Every one feeds a log line native_scene_probe or native_session_profile prints "
@@ -443,11 +429,11 @@ REXCVAR_DEFINE_UINT32(native_stream_wait_spin, 200, "Native",
                       "condition as before; the workers then see no waiter and skip the done lock and wake. Only while native_walk_core has "
                       "pinned the render worker: its core and SMT sibling are its own, so the spin takes no CPU from the pool, the presenter "
                       "or main, while each sleep let the idle core drop into a deep C-state and cost a futex wake plus its exit latency (the "
-                      "tail is ~10-25% of the wait: dk404-cpu's render thread converted 1.17 ms of a ~1.4 ms heavy wait itself). Scheduling "
+                      "tail is a minor part of the wait: the render thread converts most of a heavy wait's records itself). Scheduling "
                       "only: the records and packets are unchanged. 0: off (sleep at once).");
 REXCVAR_DEFINE_UINT32(native_stream_tail_async, 1, "Native",
-                      "Ramp-window round (native-d3d-layer-plan.md, 2026-11-01): the stream wait leaves the render worker's critical path. At "
-                      "the 2.42 GHz boost ramp the walk thread spends ~1.4 ms a heavy frame (2.2 on the frames that lose a vblank) at the "
+                      "The stream wait leaves the render worker's critical path. While the CPU clock "
+                      "ramps the walk thread spends a large share of a heavy frame at the "
                       "present converting the stream's backlog and waiting for its last records, while the presenter thread sits idle "
                       "until it is handed the frame. 1: BeginFrame takes the frame's records and returns without waiting; the presenter "
                       "thread waits for (and helps convert) that frame's records when it converts the frame (ConvertFrame), then takes its "
@@ -458,49 +444,45 @@ REXCVAR_DEFINE_UINT32(native_stream_tail_async, 1, "Native",
                       "all streamed (no measurement mode, no S3 sequencer, no block heap). 2: the control's timing (the walk waits) plus a "
                       "census of that hazard: every live guest read the converters make during the stream wait is hashed, and rehashed "
                       "native_stream_tail_async_verify_us after the release; a range that changed is one a late read would have read "
-                      "differently. 0: off. Default 1 since 2026-11-01 (with native_stream_tail_take_async and the release snapshots; "
-                      "ab465/ab465b: catch-up 0 fps 57.98 -> 58.14, losses 104.4 -> 96.8 a run, ramp-window losses 117.7 -> 101.8 per 1,000 "
-                      "gaps, latency flat against the same-session control; ab465cu catch-up 1 neutral-better; vf464b late reads changed 0; "
-                      "mk466 clean).");
+                      "differently. 0: off. Default 1 (with native_stream_tail_take_async and the release snapshots).");
 REXCVAR_DEFINE_UINT32(native_stream_tail_lock_help_us, 0, "Native",
                       "native_stream_tail_async=1: in the title's frame-rate lock wait (an on-time frame's slack), the render worker converts "
                       "the released frames' queued records itself until this many microseconds before the next vblank is due (e.g. 300), as "
                       "it did in the stream wait, so the presenter finds the tail done. A late frame has no wait and leaves its tail to the "
-                      "presenter and the workers. ab463: no gain (it helped in ~1,000 lock waits a run; fps 57.93 against 58.27 without), so "
+                      "presenter and the workers. No measured gain, so "
                       "0: off (the worker never helps).");
 REXCVAR_DEFINE_UINT32(native_stream_tail_async_verify_us, 4000, "Native",
                       "native_stream_tail_async=2: how long after the release the census rehashes the stream tail's guest reads (mode 1's "
                       "release-to-done time is logged beside it; this should cover its maximum).");
 REXCVAR_DEFINE_BOOL(native_stream_tail_release_snap, true, "Native",
-                    "native_stream_tail_async=1 (correctness, 2026-11-01 tail-safety round): before BeginFrame releases the guest it snapshots the "
+                    "native_stream_tail_async=1 (correctness): before BeginFrame releases the guest it snapshots the "
                     "vertex streams (fetch 94/95, and a rebound pair) of every record of the frame whose deferred tail has not started, and waits "
                     "for the tails already running; those tails then take the release-time snapshots instead of reading the guest's streams "
-                    "late. The census (mode 2) found vertex streams the only tail reads the guest rewrites within 4 ms of the release. The "
+                    "late. The census (mode 2) finds vertex streams the only tail reads the guest rewrites soon after the release. The "
                     "title's present counter (device + 20000) read by a tail after the release is the value at the release, so a late tail "
-                    "cannot straddle its advance. Only with mode 1; false: the late reads of dv462b.");
+                    "cannot straddle its advance. Only with mode 1; false: the tails read the guest's streams late.");
 REXCVAR_DEFINE_BOOL(native_stream_tail_take_async, true, "Native",
-                    "native_stream_tail_async=1: the released frame's stream texture take (StreamTextures::Take: ~0.15-0.25 ms a heavy frame "
+                    "native_stream_tail_async=1: the released frame's stream texture take (StreamTextures::Take "
                     "that the presenter paid in CompleteStreamTail once the frame's records are converted) runs on the tail helper thread "
                     "(native_stream_tail_helper's; on the shared CPUs when the helper is off). The set stays pending until the take is done, "
-                    "so the frame two later, which reuses it, waits for it at BeginFrame as before (WaitSetFree). Off: the presenter takes. Default true since 2026-11-01 (ab465: "
-                    "presenter take at 2.42 GHz 0.92 -> 0.69 ms, spike/presenter 35 -> 28 a run, +0.18 fps against mode 1 alone; mk466 clean).");
+                    "so the frame two later, which reuses it, waits for it at BeginFrame as before (WaitSetFree). Off: the presenter takes. Default true.");
 REXCVAR_DEFINE_UINT32(native_stream_tail_pass_helpers, 0, "Native",
-                      "Presenter-parallelism round (2026-11-02), native_stream_tail_async=1: when the presenter completes a released frame's "
+                      "native_stream_tail_async=1: when the presenter completes a released frame's "
                       "tail and finds at least this many of the frame's records still queued, the pass helpers (native_parallel_lean's threads, "
                       "idle at that point of the present) convert them with it: each pops the frame's queued records until none is left, then "
                       "the presenter waits for the held ones as before. The same conversions on more threads (the pool already converts on "
-                      "four); on the presents that lose a vblank at 2.42 GHz the presenter converted ~22 records itself (ab472). 0 off.");
+                      "four); on the presents that lose a vblank the presenter converts some records itself. 0 off.");
 REXCVAR_DEFINE_BOOL(native_stream_tail_timing, false, "Native",
                     "native_stream_tail_async=1, measurement: every streamed record's conversion is timed (pop to done, two clock reads on the "
                     "converting thread), so present.csv's tail_held_conv_ms / tail_last8_conv_ms / tail_last_after_ms say how long the records "
                     "the presenter waited for took, and how long after its arrival the frame's last one was done. The other tail_* columns "
                     "are written without it.");
 REXCVAR_DEFINE_BOOL(native_walk_watch, false, "Native",
-                    "Measurement (300-frame drop round, 2026-11-03): the walk joins the record watch - a walk still running 16 / 32 / 64 / 128 ms after "
+                    "Measurement: the walk joins the record watch - a walk still running 16 / 32 / 64 / 128 ms after "
                     "the previous body ended is logged with the kernel's view of the render thread (state, wchan, the syscall, and the file a file "
                     "syscall names). Off by default.");
 REXCVAR_DEFINE_UINT32(native_convert_slow_trace_us, 0, "Native",
-                      "Measurement (burst round, 2026-11-02): a streamed record whose conversion takes at least this many microseconds is logged "
+                      "Measurement: a streamed record whose conversion takes at least this many microseconds is logged "
                       "with where its time went - the pair lookup's lock wait and body (and the artifact reads inside it), the texture provider, "
                       "admission, the lean intern, the deferred capture tail - against its own thread CPU time, voluntary / involuntary context "
                       "switches and major faults (getrusage), so an off-CPU first-sight stall is told from conversion work. 0 off (first 4,000 lines).");
@@ -528,8 +510,8 @@ REXCVAR_DEFINE_UINT32(native_texture_frame_table, 1, "Native",
                       "StreamTextures' per-frame shared map (a front-slot miss: each converting thread's first use of each texture of the frame) "
                       "becomes an open-addressed table kept across frames, its places emptied by a frame epoch instead of a fresh unordered_map "
                       "and bucket array per shard every frame (Take swapped the maps out and reserved new ones). The map's bucket and node "
-                      "misses, node allocation and operator[] were ~1.6 of Shared's 3.2 ms of pool CPU a heavy present (dk404-cpu: "
-                      "hashtable_policy 0.81, hashtable 0.56, operator[] 0.24). The entries and their preparation are as before (the thread that "
+                      "misses, node allocation and operator[] were about half of Shared's pool CPU on a heavy present. "
+                      "The entries and their preparation are as before (the thread that "
                       "places a key prepares it, the others spin), so every lookup returns the same snapshot. A key whose probe run is full goes "
                       "to the map. 1: on; 2: on and the map kept as well, every lookup's entry compared with the map's (the map's is used), "
                       "differences logged; 0: off.");
@@ -537,15 +519,14 @@ REXCVAR_DEFINE_INT32(native_convert_nice, 0, "Native",
                      "The conversion workers' nice value (0-19): above 0 they yield the CPU to the guest's threads where cores are scarce.");
 REXCVAR_DEFINE_BOOL(native_layer_s3_textures, true, "Native",
                     "Native D3D layer stage 3: the conversion keeps each frame's texture snapshots for the next frames and takes one again while "
-                    "the texture watch says its source pages are unwritten, instead of the texture cache's lookup every frame. On since dv342: "
-                    "neutral while the walk bound the frame (ab315t), a gain once the converters finish last (ab339k: stream wait 0.3 / 0.4 ms "
-                    "against 0.6 / 0.6, 1,200-1,500-draw presents one vblank 74.2 / 79.2% against 71.4 / 74.3%).");
+                    "the texture watch says its source pages are unwritten, instead of the texture cache's lookup every frame. On by default: "
+                    "a gain when the converters finish last.");
 REXCVAR_DEFINE_UINT32(native_texture_front_persist, 0, "Native",
-                    "converter round (2026-11-08): each converting thread keeps its texture places across frames. A place answers a draw's "
+                    "Each converting thread keeps its texture places across frames. A place answers a draw's "
                     "texture while the kept map's own rule holds for it - verified through the texture cache fewer than 8 frames ago and its "
                     "source (and mip) pages unwritten since its watch stamp, proved once a frame per place - instead of going once a frame per "
-                    "key through the frame table, the kept map's lock and find and that proof (~3.1 ms of converter CPU a heavy present on "
-                    "pb570st, pr570is-1). Needs native_layer_s3_textures, native_texture_watch and native_texture_source_hash (else off). "
+                    "key through the frame table, the kept map's lock and find and that proof (a measurable converter cost on a heavy "
+                    "present). Needs native_layer_s3_textures, native_texture_watch and native_texture_source_hash (else off). "
                     "1 on; 2 verify: the place's answer is compared with the frame path's (which draws): same snapshot, or one with the same "
                     "source hashes and fingerprint, else counted as differ (must stay 0). The 'native texture front persist' line counts hits and "
                     "misses. 0 off.");
@@ -557,58 +538,54 @@ REXCVAR_DEFINE_BOOL(native_scene_stream_snapshots, false, "Native",
                     "Share a draw's vertex stream with the last draw that copied the same range when its bytes still hash the same "
                     "(XXH3 of the guest bytes in place), instead of copying it in the draw hook every time.");
 REXCVAR_DEFINE_UINT32(native_snapshot_shards, 32, "Native",
-                      "Burst round (2026-11-02): the vertex-stream snapshot table (native_scene_stream_snapshots, the deferred tails' stream reads) "
+                      "The vertex-stream snapshot table (native_scene_stream_snapshots, the deferred tails' stream reads) "
                       "split into this many shards (a power of two, 2-256), each with its own lock, LRU counter and a 1/N share of the 384 MB "
                       "budget, and an over-budget eviction frees its snapshots after the shard's lock is released. With one table the eviction "
-                      "(an age scan of ~80k entries, then ~40k erased and freed) ran under the table's lock every 10-20 s on the bench route: "
-                      "26-40 ms on one converter while the other converters - and the walk, whose capture hook takes the same lock each draw to "
-                      "decide its log line - slept on it (tr485: the stream tail's 'spike/texture-pipeline burst' and drop losses). Snapshots are "
+                      "(an age scan of tens of thousands of entries, then half of them erased and freed) ran under the table's lock every few "
+                      "seconds: tens of ms on one converter while the other converters - and the walk, whose capture hook takes the same lock each "
+                      "draw to decide its log line - slept on it. Snapshots are "
                       "keyed by the hash of the bytes they hold, so which ones are evicted changes hits and copies, never a byte drawn. 0 = the "
-                      "single table. Default 32 since 2026-11-02 (with native_pair_preload: ab489 cu0 59.33 -> 59.40 fps, losses 35.0 -> 29.7 a run, "
-                      "latency 36.0 / 40.5 -> 35.3 / 40.0; ab489cu 59.63 -> 59.70, losses 16.3 -> 14.7; tr486: evict_max 1.77 ms, no capture-tail "
-                      "stall over 5.2 ms; mk489 clean).");
+                      "single table. Default 32.");
 REXCVAR_DEFINE_UINT32(native_pair_preload, 1, "Native",
-                      "Burst round (2026-11-02): a translated pair's first draw read its artifacts (translated_<vs>_<ps>.vert.spv / .frag.spv / "
-                      ".abi) from the stage under the converters' shared lock; on the Deck a cold read of a large pair took 36-40 ms off-CPU "
-                      "(tr486: 59529EEA22EB82BE/4A1378399F29ABDF, EEB60DC788FC7901/D2C19D940F98E81D) while every converter waited on the lock and "
-                      "the presenter on them (tr490: the reader in D state, wchan folio_wait_bit_common, in read() of the recipe's bridge module - "
-                      "scene_material_4a13.frag.spv, 80 KB - that the lookup loads before it upgrades the pair to its translation). With this on, "
+                      "A translated pair's first draw read its artifacts (translated_<vs>_<ps>.vert.spv / .frag.spv / "
+                      ".abi) from the stage under the converters' shared lock; on the Deck a cold read of a large pair took tens of ms off-CPU "
+                      "while every converter waited on the lock and "
+                      "the presenter on them (the reader in D state, in read() of a bridge module "
+                      "that the lookup loads before it upgrades the pair to its translation). With this on, "
                       "every scene artifact a session reads from disk (translated modules and sidecars, bridge modules) is appended to "
                       "native_pair_preload_file, and at the presenter's start a nice-19 thread reads the listed files into memory; the pair "
                       "lookup takes a preloaded file's bytes instead of the disk's (the same files, so the same bytes). A file not preloaded yet "
                       "is read from disk as before. "
                       "0 off, 1 on, 2 on and every preloaded file used is compared with a fresh read of the disk (the 'native pair preload' "
-                      "line: differ= must stay 0). Default 1 since 2026-11-02 (with native_snapshot_shards=32, ab489 / ab489cu / mk489; the "
-                      "route's cold-lookup stalls - the 59529EEA22EB82BE/4A1378399F29ABDF view at +143 s, the second warp's 19-46 ms tail - gone in "
-                      "every test run; the level entry's first present's tail 106-113 -> 39-71 ms).");
+                      "line: differ= must stay 0). Default 1: cold-lookup stalls are gone and the level entry's first present's tail is shorter.");
 REXCVAR_DEFINE_STRING(native_pair_preload_file, "", "Native",
                       "native_pair_preload's list (one artifact file name a line). Empty: native-scene-artifacts-v1.txt in the user data root (a bench run with a fresh user data directory "
                       "per run should name a shared file).");
 REXCVAR_DEFINE_BOOL(native_hot_log_quiet, true, "Native",
                     "Routine in-level chatter from the walk and presenter (render head, UI censuses, device hook, the 823B4710 census, "
                     "native ui batch/composition lines, tail-copy counts) at debug instead of info, and the stream-snapshot stats line 8x "
-                    "less often: their run.log writes wait 20-40 ms on ext4's 5 s journal commit (the 5 s drop grid). Warnings and the "
-                    "lines tools parse are unchanged. ab515lg / ab516lg: in-level drops 11 -> 0 in 6 runs, but latency mean +1.6 / +2.0 ms.");
+                    "less often: their run.log writes can wait tens of ms on ext4's 5 s journal commit (a drop every 5 s). Warnings and the "
+                    "lines tools parse are unchanged. Fewer in-level drops, at a slightly higher mean latency.");
 REXCVAR_DEFINE_UINT32(native_texture_preconvert, 1, "Native",
-                      "First-sight round (2026-11-03): the level entry's first presents meet ~1,700 textures not yet converted (tail waits "
-                      "29-63 ms of texture conversion) after ~1.5 s of near-empty presents with the zone loaded. 1: a session without a list "
+                      "The level entry's first presents meet ~1,700 textures not yet converted (long tail waits "
+                      "for texture conversion) after ~1.5 s of near-empty presents with the zone loaded. 1: a session without a list "
                       "records the textures converted around the first frame of 500+ records into native_texture_preconvert_file; a session "
                       "with one waits until the list's first textures' guest bytes hash as recorded, then prepares every listed texture through "
                       "the CPU texture cache on a nice-19 thread, once, before the entry. Exact: a prepared texture is an ordinary cache entry, "
-                      "found at its first draw by the cache's own check of the guest bytes (a changed texture converts afresh). A list recorded on another level never replays (its sentinels' guest bytes do not match). 0 off. Default 1 since 2026-11-04 (the catch-up 1 candidate): a player's first session records, later ones replay. Since dv529 per level and per entry: every level entry records into, or replays, that level's own list (native_texture_preconvert_dir).");
+                      "found at its first draw by the cache's own check of the guest bytes (a changed texture converts afresh). A list recorded on another level never replays (its sentinels' guest bytes do not match). 0 off. Default 1: a player's first session records, later ones replay. Per level and per entry: every level entry records into, or replays, that level's own list (native_texture_preconvert_dir).");
 REXCVAR_DEFINE_STRING(native_texture_preconvert_file, "", "Native",
                       "A v1 single preconvert list to replay read-only beside the per-level lists. Empty: native-texture-preconvert-v1.txt "
                       "in the user data root, if present.");
 REXCVAR_DEFINE_STRING(native_seed_dir, "", "Native",
-                      "Seed data shipped with the stage (seed round, 2026-11-04): native-texture-preconvert-v2/*.txt lists replayed read-only for a level "
+                      "Seed data shipped with the stage: native-texture-preconvert-v2/*.txt lists replayed read-only for a level "
                       "the player has no list of yet (the first write copies the list into the player's folder), native-scene-artifacts-v1.txt copied when "
                       "the player has no pair-preload list yet, and native-vk-pipeline-cache.bin "
                       "loaded when the player has no pipeline cache yet. Empty: seed/ beside the binary. \"none\": no seed.");
 REXCVAR_DEFINE_UINT32(native_texture_preconvert_own_samples, 0, "Native",
-                      "entry-cost round 3 (2026-11-07; preconvert_select.h): which list a level entry replays, by a rule that adding other lists "
+                      "preconvert_select.h: which list a level entry replays, by a rule that adding other lists "
                       "cannot change. Today's rule samples each list from the source hashes no other list holds; as a player's lists grow and "
-                      "overlap that pool empties and the samples move onto shared or stale textures (player534h: cretepark's list fell to 0.84 < "
-                      "0.85 and never replayed again, cretepark entry ~2 -> ~7 lost). 1 = a list's 32 samples are spread over all its own "
+                      "overlap that pool empties and the samples move onto shared or stale textures (a list can fall below "
+                      "0.85 and never replay again). 1 = a list's 32 samples are spread over all its own "
                       "hashed items; 2 = over its pre-entry items when it has 8 or more (today's choice), else all; with either, the "
                       "textures resident 1 s after the last entry (the level we are in, all its lists, and the common set) are left out of "
                       "the samples (they say nothing about the coming level), and so are those that are resident at the gap's first poll (the load "
@@ -622,14 +599,14 @@ REXCVAR_DEFINE_STRING(native_texture_preconvert_dir, "", "Native",
                       "lists of 4,096). Empty: native-texture-preconvert-v2 in the user data root. A bench run with a fresh user data "
                       "directory per run should name a shared directory.");
 REXCVAR_DEFINE_UINT32(native_texture_cache_mb, 128, "Native",
-                      "The conversion pool's CPU texture cache budget in MB (16-1024). ab426: with native_texture_source_free the cache is still "
-                      "full at 128 MB with ~8.5k evictions a run, and the texture-burst losses are re-conversions of evicted textures. A larger "
+                      "The conversion pool's CPU texture cache budget in MB (16-1024). With native_texture_source_free the cache is still "
+                      "full at 128 MB, and texture-burst losses are re-conversions of evicted textures. A larger "
                       "budget is byte-exact (hits are verified as at 128); it only costs memory.");
 REXCVAR_DEFINE_UINT32(native_texture_source_free, 1, "Native",
-                      "losing-frames-2026-10-30.md section 8: the conversion pool's CPU texture cache keeps no copy of a texture's guest source "
+                      "The conversion pool's CPU texture cache keeps no copy of a texture's guest source "
                       "(today's live path verifies hits by the texture watch or the XXH3 of the guest bytes, never by the copy) and charges only "
                       "the converted texels to its 128 MB budget, so it keeps about twice the converted textures: the route's texture bursts are "
-                      "mostly textures converted earlier and evicted (the miss census adds 3 new sources in its last 4,096 misses), which become "
+                      "mostly textures converted earlier and evicted (the miss census finds almost no new sources), which become "
                       "hits. A miss whose source the watch covers converts straight from guest memory and keeps the result only if no byte was "
                       "written meanwhile. Needs native_texture_source_hash (and native_texture_watch for the in-place miss). 1 on; 2 verify (each "
                       "entry keeps its copy uncharged: every hit compares it with guest memory, 1 in 256 re-converts and compares texels, every "
@@ -645,127 +622,119 @@ REXCVAR_DEFINE_UINT32(native_s3_defaults_memo, 0, "Native",
 REXCVAR_DEFINE_UINT32(native_defaults_memo, 1, "Native",
                       "The shader-default words a draw's defaults load writes, kept for the frame by (metadata, source): the title rebinds both "
                       "shaders at every draw, and each load re-read the metadata and records through guest-memory lookups and re-parsed them "
-                      "(~1 ms of a heavy walk, walk-investigation-2026-10-27.md candidate 3). Assumes shader objects do not change within a "
-                      "frame, as native_scene_stream_frame_memo does. 1: on; 2: on and each hit checked against a fresh load; 0: off. On since dv337 "
-                      "(ab336: 5.5 M hits checked, 0 differ; 51.5 / 52.3 scenes/s against 51.1 / 51.4).");
+                      "(a measurable share of a heavy walk). Assumes shader objects do not change within a "
+                      "frame, as native_scene_stream_frame_memo does. 1: on; 2: on and each hit checked against a fresh load; 0: off. On by default.");
 REXCVAR_DEFINE_UINT32(native_bind_metadata_memo, 1, "Native",
                       "A shader object's metadata resolution (source address and size) kept for the frame by (object, variant, stage) in front "
                       "of the checked code memo; the microcode compare still runs. 1: on; 2: on and each hit checked against a fresh read; 0: off. "
-                      "On since dv348 (ab346: 4.4 M hits checked, 0 differ; heavy walk 14.9 / 15.0 ms against 15.4 / 15.2).");
+                      "On by default.");
 REXCVAR_DEFINE_UINT32(native_packet_reuse, 0, "Native",
                       "Translated packets reused for draws whose inputs other than the float constants equal an earlier draw's "
-                      "(walk-investigation-2-2026-10-27.md candidate 1). 1: census only - the exact key is built and looked up, hits are counted, "
+                      "1: census only - the exact key is built and looked up, hits are counted, "
                       "nothing is reused; 0: off.");
 REXCVAR_DEFINE_UINT32(native_coherence_census, 0, "Native",
-                      "Frame-to-frame coherence census (abstract-pipeline-coherence-2026-10-29.md): where a scene batch of 1,000+ records is "
+                      "Frame-to-frame coherence census: where a scene batch of 1,000+ records is "
                       "released, it is compared draw by draw with the batch before it - draws matched by identity (pair, index range, call), "
                       "which packet components are unchanged, how many constant vec4s changed, ordinal spans. On the recycler thread; "
                       "measurement only, nothing is reused. 0: off; N: one adjacent pair every N heavy batches (1: every pair).");
 REXCVAR_DEFINE_UINT32(native_draw_templates, 1, "Native",
-                      "Persistent draw templates on the converter (abstract-pipeline-coherence-2026-10-29.md, design A1): a translated lean draw "
+                      "Persistent draw templates on the converter: a translated lean draw "
                       "whose conversion inputs other than its float constants, bool/loop words, vertex fetch addresses and unread fetch words "
                       "equal a template's (compared, not hashed) takes the template's finished packet with its own parts written in. 1: on; 2: "
                       "verify - the full conversion runs and draws, the template's packet is compared with it field by field (a differ count "
                       "and the first 8 differing draws' fields); 0: off. Hits, misses by reason and stores are logged every 131072 lookups.");
 REXCVAR_DEFINE_UINT32(native_draw_template_prefetch, 1, "Native",
-                      "native_draw_templates' prefetches (abstract-pipeline-coherence-2026-10-29.md section 12): 0 none; 1 the key's bucket set "
+                      "native_draw_templates' prefetches: 0 none; 1 the key's bucket set "
                       "at the record's start; 2 also the newest template's touched lines after the pair lookup; 3 also the packet body a hit "
-                      "copies (the dv414 behaviour). Lower modes bring fewer cold lines into the shared L3 ahead of use.");
+                      "copies. Lower modes bring fewer cold lines into the shared L3 ahead of use.");
 REXCVAR_DEFINE_UINT32(native_template_bodies, 1, "Native",
-                      "Design B0 (abstract-pipeline-coherence-2026-10-29.md section 13): a template hit writes its draw's own parts into one of "
+                      "A template hit writes its draw's own parts into one of "
                       "the template's persistent packets (claimed for the frame, released by the recycler) instead of copying the template's "
                       "packet into a fresh one; the presenter reads that packet in place. Needs native_draw_templates=1 and "
                       "native_convert_by_reference. 1: on; 2: verify - the full conversion also runs, the claimed packet is compared with it "
                       "field by field and drawn only when equal (differ count, first 8 differing draws' fields); 0: off.");
 REXCVAR_DEFINE_UINT32(native_template_body_pool, 1, "Native",
-                      "native_template_bodies' persistent packets as one bounded pool (native-d3d-layer-plan.md ab438): a slot is never freed, "
+                      "native_template_bodies' persistent packets as one bounded pool: a slot is never freed, "
                       "a dead template's slots go to a free list, and at the 16,384-slot limit a hit takes a slot idle for 16+ frames from "
                       "another template (re-made from its own template's packet) instead of copying the template's packet. 1: on; 2: verify - "
-                      "every slot hit also builds A1's copy of the template's packet with the draw's parts and compares them field by field; "
+                      "every slot hit also builds the copy of the template's packet with the draw's parts and compares them field by field; "
                       "the copy draws when they differ (differ count, first 8 logged); 0: off (a hit past the limit copies). Needs "
-                      "native_template_bodies. Default 1 since ab439 (59.1 x3 against 59.1 / 58.8 / 59.0; 2100+ losses 26 against 44, ab438 28 against 50; mk439p differs only in pedestrian positions and the skater's animation frame).");
+                      "native_template_bodies. Default 1.");
 REXCVAR_DEFINE_UINT32(native_template_fetch_blocks, 0, "Native",
-                      "native-d3d-layer-plan.md ab440: a draw template's hit gives its packet a shared, immutable fetch block - one of the two "
+                      "A draw template's hit gives its packet a shared, immutable fetch block - one of the two "
                       "its template's hits last made, when its 192 fetch words are the same bytes, else a new one - instead of writing the "
                       "words into the packet's vector, and the presenter binds a lean draw's block from a resident copy in the translated "
                       "ring (native_fetch_resident's pair; the slot is on the block), copied in once instead of into the ring every draw "
-                      "(dk437-cpu: the fetch block's ring copy is 0.43 ms of the presenter's lean phase at the 2,200+ cliff, the largest of "
-                      "its copies). 1: on; 2: verify - the blocks are made and placed as in 1, but each draw copies its block into the ring "
+                      "(the fetch block's ring copy is the largest of the presenter's lean-phase copies on heavy views). "
+                      "1: on; 2: verify - the blocks are made and placed as in 1, but each draw copies its block into the ring "
                       "as today and binds that copy, and every resident placement is compared with the packet's words (differ count, "
-                      "first 8 logged); 0: off. Needs native_draw_templates and native_lean_resident_memory. Off: vf438 7.3M checked, 0 differ; ab440 "
-                      "59.1 / 59.1 / 58.9 against 59.1 / 59.0 / 59.2, lean at 2,200-2,300 draws 5.88 -> 5.76 ms, ring blocks -22%, resident "
-                      "hits 72-80%; inside the spread.");
+                      "first 8 logged); 0: off. Needs native_draw_templates and native_lean_resident_memory. Off by default: exact, but no "
+                      "measurable frame-rate gain.");
 REXCVAR_DEFINE_UINT32(native_template_body_slots, 4, "Native",
                       "native_template_bodies: the persistent packets one draw template may hold (1-8; frames in flight times the draw's repeats "
-                      "in a frame). Past them a hit copies the template's packet (A1). Phase 3 (instance meshes: several instances of one mesh a "
-                      "frame) showed 37% of instance hits copying at 4 (oi558is).");
+                      "in a frame). Past them a hit copies the template's packet. With instance meshes (several instances of one mesh a "
+                      "frame) a sizeable share of instance hits copy at 4.");
 REXCVAR_DEFINE_UINT32(native_template_presenter_state, 0, "Native",
-                      "Design B1 (abstract-pipeline-coherence-2026-10-29.md section 14): the presenter keeps what it resolved for a draw template's "
+                      "The presenter keeps what it resolved for a draw template's "
                       "persistent packets (binding memo, pipeline bundle, resident system block) in a per-template state, so a frame-to-frame "
                       "hit skips the memo / pipeline id lookups and the system block's ring copy. Needs native_template_bodies (and the lean "
                       "path with binding and pipeline ids). 1: on; 2: verify - today's lookups and ring copy draw, the state's memo, bundle "
                       "and resident system bytes are compared with them (differ count, first 8 logged); 3: the lookups only (no resident "
                       "system blocks); 0: off.");
 REXCVAR_DEFINE_UINT32(native_block_heap_persistent, 0, "Native",
-                      "Presenter recording round (2026-11-06, engine-render-hook-scoping-2026-11-05.md section 14): with native_block_heap, a "
+                      "With native_block_heap, a "
                       "draw template body slot's heap block (its system, vertex, pixel, bool/loop and fetch blocks, bound in place by the "
                       "presenter) outlives the slot's claims: it is rewritten only when Instantiate wrote other vertex / pixel / bool-loop / "
                       "fetch bytes into the slot, the system block's param-gen words differ from the ones it was written with, the sizes or the "
                       "heap generation changed (a changed block goes to the heap's quarantine as any freed block). So the persistent packets "
                       "of engine meshes and other body hits draw from GPU memory written once instead of being copied into the ring every "
-                      "frame (the pass helpers' ~5 MB of ring copies a heavy present). 1: on for body slots, every other packet takes "
+                      "frame (megabytes of the pass helpers' ring copies a heavy present). 1: on for body slots, every other packet takes "
                       "today's ring copy (not placed); 2: on, and other packets are placed every conversion as native_block_heap alone does; "
                       "0: off (native_block_heap places every packet anew). Also lets native_stream_tail_async release a frame while the heap "
                       "is live. Exactness: native_block_heap_verify N compares every Nth in-place binding's heap bytes with the packet.");
 REXCVAR_DEFINE_BOOL(native_template_same_census, false, "Native",
                     "Measurement: at each draw-template body hit, whether the claimed slot already holds the exact lean vertex / pixel "
                     "constants, shader controls and fetch words Instantiate is about to write (the ceiling of a full hit that skips them); "
-                    "a log line every 262,144 hits. Full-hit round 2026-11-01.");
+                    "a log line every 262,144 hits.");
 REXCVAR_DEFINE_BOOL(native_texture_front_prefetch, false, "Native",
                     "A stream worker prefetches its own texture front's place for each texture a record samples before converting it: the "
-                    "front's first touch at StreamTextures::Get was a cache miss on a place handed over from another thread (~0.4 ms of pool CPU "
-                    "a present, pc468). A prefetch only: exact. Texture-provider round 2026-11-01.");
+                    "front's first touch at StreamTextures::Get was a cache miss on a place handed over from another thread. A prefetch only: exact.");
 REXCVAR_DEFINE_BOOL(native_convert_pair_cache, true, "Native",
                     "Each converting thread keeps its last shader pair answer and census row per (vertex, pixel) hash pair (256 direct-mapped "
                     "slots): a draw of a pair seen before skips ConvertMutex, the pair table's lookup and the census map's tree walk (twice a "
                     "draw). Valid while no translate-on-miss result is ready and the pair generation is unchanged (bumped whenever one is taken); "
-                    "draws with a bound program take the table as before. Exact. Needs native_convert_census_local. Converter per-record round "
-                    "2026-11-01: with native_tail_index_memo the converter pool's CPU 16.2 -> 15.2 ms a present (pc467/pc468) and the "
-                    "presenter's helped records at 2.42 GHz 17.8 -> 6.4; ab467 (catch-up 0, 3 rounds) fps 57.97 -> 58.53, losses 103 -> 76 "
-                    "a run, latency 41.1 / 47.2 -> 40.2 / 46.0; ab467cu (catch-up 1) 59.03 -> 59.23, losses 46.7 -> 36.3; marks mk467 clean. "
-                    "Default on (dv468).");
+                    "draws with a bound program take the table as before. Exact. Needs native_convert_census_local. With native_tail_index_memo "
+                    "it lowers the converter pool's CPU and the records the presenter has to help convert. Default on.");
 REXCVAR_DEFINE_BOOL(native_tail_index_memo, true, "Native",
                     "A converter's deferred tail looks the shared index decode memo up on the index range's guest bytes in place (the same key "
                     "and full compare as the conversion's lookup) and, on a hit, takes that decode with its own copy of the source as the draw's "
                     "index bytes: the pooled copy (memcpy, the pool's lock twice, a control block) and the conversion's second lookup are skipped. "
                     "A miss copies the range as before. Exact: the bytes compared equal and the decode is a pure function of them. Needs "
-                    "native_index_memo_shared and native_texture_source_hash. Converter per-record round 2026-11-01 (with "
-                    "native_convert_pair_cache: see its help for the A/Bs). Default on (dv468).");
+                    "native_index_memo_shared and native_texture_source_hash. Default on (with native_convert_pair_cache).");
 REXCVAR_DEFINE_BOOL(native_draw_phase_timing, false, "Native",
                     "Time each draw's capture phases and preparation (the census's timing line, the conversion timings). Off: no clock read a draw.");
 REXCVAR_DEFINE_BOOL(native_stream_watch, false, "Native",
                     "Watch the guest pages of a vertex stream that hashed the same twice running (native_texture_watch's page clock): while none "
                     "is written, the converter's next sight of the range takes its snapshot without hashing it (XXH3 of every stream on its "
-                    "first sight a frame, ~4.4 cpu-s of the Deck's stream workers, dk304-cpu). A stream the title rewrites is not watched. "
-                    "Measured much worse (ab318: heavy walk ~40.6 ms against 16.5, walk_cpu 33 - write faults on watched vertex pages); off.");
+                    "first sight a frame, a measurable share of the Deck's stream workers). A stream the title rewrites is not watched. "
+                    "Measured much worse (the heavy walk more than doubles: write faults on watched vertex pages); off.");
 REXCVAR_DEFINE_BOOL(native_deferred_capture, true, "Native",
                     "An indexed draw's capture is split: the guest's thread takes the head (scope, constants, vertex program) and a raw copy of the "
                     "D3D device block, and a helper thread computes the rest (raster, viewport, pixel program, fetch block, indices, streams, "
                     "textures) from that copy while the guest walks on; the render body waits for it before the frame is taken.");
 REXCVAR_DEFINE_UINT32(native_deferred_capture_helpers, 1, "Native",
                       "Helper threads that finish deferred captures of unstreamed records (1 to 4); a streamed record's is finished by the stream "
-                      "worker that converts it. More helpers spin on more cores: on the Deck two or three cost the walk its core (41.7 / 39.2 "
-                      "scenes/s, dk219).");
+                      "worker that converts it. More helpers spin on more cores: on the Deck two or three cost the walk its core.");
 REXCVAR_DEFINE_BOOL(native_in_place_program_cache, false, "Native",
                     "Keep the program an in-place bind ran (by object and variant, for the frame) until the binder patches the object again, "
-                    "instead of copying it at every bind. Off: with native_d3d_draw it changed the centre's sky and haze in every run "
-                    "(marks mk245, mk245-on2, mk246-cc against the guest body and the emulated reference; cause not found).");
+                    "instead of copying it at every bind. Off: with native_d3d_draw it changes the centre's sky and haze "
+                    "(against the guest body and the emulated reference; cause not found).");
 REXCVAR_DEFINE_BOOL(native_stream_texture_release_async, true, "Native",
                     "Release the stream workers' per-frame texture entries on the recycler's thread (false: cleared on the guest's thread, as before).");
 REXCVAR_DEFINE_BOOL(native_stream_front_swap, false, "Native",
                     "With native_stream_texture_release_async: the frame's take swaps each converting thread's texture front (its direct-mapped "
                     "memo) for an empty one from a free list, and the recycler empties the full one and returns it, instead of moving every "
-                    "used snapshot out one by one inside BeginFrame (walk-investigation-7 #4).");
+                    "used snapshot out one by one inside BeginFrame.");
 REXCVAR_DEFINE_BOOL(native_deferred_block_census, false, "Native",
                     "Measurement: record which 64-byte lines of the D3D device block the deferred tails read (the block is copied whole "
                     "but its banks per draw); logged with the stream snapshot line.");
@@ -785,51 +754,49 @@ REXCVAR_DEFINE_UINT32(native_engine_mesh, 1, "Native",
                       "conversion: the object's checks (record shape, programs, lean plan, pair generation, raster, the template's fetch read set "
                       "and the stream words, the index object, the vertex / index bytes) and its template's packet with this draw's constants, "
                       "fetch words and texture snapshots. Any check that fails converts the draw the usual way. 1 = the vertex / index bytes "
-                      "compared with the object's copies each draw (the default since em553pv); 2 = watched (the texture page clock) once proved, "
-                      "compared after a write (em553d-fp: 95% of the proved objects' pages were written, so it only adds faults); 0 = off.");
+                      "compared with the object's copies each draw (the default); 2 = watched (the texture page clock) once proved, "
+                      "compared after a write (nearly all proved objects' pages are written, so it only adds faults); 0 = off.");
 REXCVAR_DEFINE_UINT32(native_engine_mesh_check, 0, "Native",
                       "native_engine_mesh's oracle: every Nth draw the persistent path would take is converted the usual way instead (that "
                       "packet draws) and compared with the persistent packet (draw_templates::Differences, the vertex / index bytes by content); "
                       "counts in the periodic 'native engine mesh' line, the first differences logged. 0 = off.");
 REXCVAR_DEFINE_UINT32(native_engine_mesh_instances, 0, "Native",
-                      "Phase 3 of the engine-level render hook: instance meshes (the walk's item types 4 / 512 through sub_82359E88, 12-16% of a "
+                      "Phase 3 of the engine-level render hook: instance meshes (the walk's item types 4 / 512 through sub_82359E88, a minor share of a "
                       "heavy present's draws) are tagged like world meshes and take native_engine_mesh's persistent path. Their world matrix and "
                       "light set reach the draw only as shader constants (taken per draw, as for every hit); a draw with a stream-0 override "
                       "(CPU-skinned / morphed vertices) is not covered. 1: the world-mesh key (one object for every instance of a mesh in a view); "
                       "2: the key also names the item's owner (item+56); 0: off. The verify mode compares instances under models 6 (m5 + owner) "
-                      "and 7 (m5 + world matrix). em559 (2026-11-06): verify m5 100%, oracle 2.7 M checks 0 differ (tour included), marks "
-                      "clean, 0 validation messages; with native_template_body_slots=8 only -1.3 / -1.6 ms CPU a heavy present at equal "
-                      "clock and no fps / lost change (ab559is / ab559fp): off.");
+                      "and 7 (m5 + world matrix). Exact under the verify mode and the oracle, but with no frame-rate change: off.");
 REXCVAR_DEFINE_UINT32(native_engine_mesh_lean, 0, "Native",
-                      "native_engine_mesh's per-draw proof with fewer cold bytes (bits; converter-time census 2026-11-06, pr560is-1). 1: a vertex "
+                      "native_engine_mesh's per-draw proof with fewer cold bytes (bits). 1: a vertex "
                       "stream is proved by the XXH3-64 of the guest's bytes against the hash of the object's held snapshot - the rule the full path's "
                       "SnapshotStream uses to hand a draw that snapshot - instead of a memcmp that also reads the held copy (the index bytes stay "
                       "compared: the full path's index memo compares them); 2: the shard's objects are found through a flat open-addressed index "
                       "(one probe line) instead of the unordered_map's bucket + node, and the object keeps its index byte count; 4: under "
                       "native_block_heap_persistent, a template hit's fetch-word comparison as one block compare (the scalar per-word loop with "
-                      "the rebase test inside cost 1.0 ms a heavy present, pr563is-ctl); 8 (with 1): verify - "
+                      "the rebase test inside is measurable on a heavy present); 8 (with 1): verify - "
                       "both proofs run, the memcmp decides, disagreements are counted ('lean_differ' in the periodic line). 0 = off.");
 REXCVAR_DEFINE_UINT32(native_engine_mesh_carry, 0, "Native",
-                      "native_engine_mesh's persistent hit carries what the previous frame's hit proved instead of re-taking it (bits; scoping note "
-                      "sections 30.3 / 31). 2: held slot references - Instantiate leaves a payload / vertex source / index decode reference that is "
+                      "native_engine_mesh's persistent hit carries what the previous frame's hit proved instead of re-taking it (bits). "
+                      "2: held slot references - Instantiate leaves a payload / vertex source / index decode reference that is "
                       "already the one it would write; a released slot of a persistent hit keeps its references on a deferred-drop ring for 2 frames "
                       "(dropped then unless the slot was claimed again; the ring keeps the template alive, so no address is reused meanwhile); and "
                       "the hit's record takes no stream / index / texture / shader references (their only reader after the conversion is the "
-                      "packet: the readers are listed in section 31; native_coherence_census, which reads them, turns this part off). 4: object-held "
+                      "packet; native_coherence_census, which reads them, turns this part off). 4: object-held "
                       "texture snapshots - the object keeps, per sampled slot, a weak reference to the snapshot it was last proved with and the kept "
                       "entry it came from; a hit takes it under the kept map's own rule (verified through the texture cache fewer than 8 frames ago, "
                       "its source and mip pages unwritten since its stamp, the kept entry still names it), proved and its recency touched (the kept "
                       "entry's use and the texture cache's LRU) once a frame per texture; otherwise the frame's texture table answers and refills it. "
                       "8: verify - every carried answer is also taken the full way (the frame table's snapshot, the slot packet's references "
                       "against the ones written fresh, with 16 the elided byte and index proofs); disagreements are counted, the first logged, and "
-                      "the full answer used. 16: the stamp-aware page clock (section 34; section 30.3's 'bit 1', moved to 16 because the shipped "
-                      "launch.args carry=7 set 1 while it was ignored; 1 stays ignored) - SetIndices / SetStreamSource run as native bodies whose "
+                      "the full answer used. 16: the stamp-aware page clock (16 because the shipped "
+                      "launch.args carry=7 sets 1, which is ignored) - SetIndices / SetStreamSource run as native bodies whose "
                       "D3D fence stamp to the unbound buffer's header (+8) lands through the physical mapping unless a proved range covers its word "
                       "(then it counts as a write), so the byte proofs ride the texture watch's page clock (native_engine_mesh 1 is taken as 2) and "
                       "IndexRange's header words are watched once proved; needs native_texture_watch. 0 = off.");
 REXCVAR_DEFINE_UINT32(native_engine_mesh_compact, 0, "Native",
                       "The walk's compact capture of a covered mesh draw (the engine tag of native_engine_mesh_verify / native_engine_mesh: a world "
-                      "or instance mesh drawn through sub_82359E88; scoping note section 39). The record carries what the converter's persistent "
+                      "or instance mesh drawn through sub_82359E88). The record carries what the converter's persistent "
                       "hit reads and nothing the converter can rebuild: the head (shape, the program objects and their memo words) is taken from "
                       "two device words and the frame's code memo instead of the generic head reader; the vertex program's analysed resources are "
                       "left to the converter (taken from the walk's own resource cache entry by pointer, so the draw templates keep their identity) "
@@ -839,13 +806,13 @@ REXCVAR_DEFINE_UINT32(native_engine_mesh_compact, 0, "Native",
                       "1: on; 2: check - the generic head and resources are taken as today (they draw) and the compact ones beside them, compared "
                       "field by field (counts in the periodic 'native engine mesh compact' line, the first differences logged); 0: off.");
 REXCVAR_DEFINE_UINT32(native_walk_capture_ceiling, 0, "Native",
-                      "DIAGNOSTIC, the picture is wrong (scoping note section 49): the ceiling of any walk-side capture shortcut for covered mesh "
+                      "DIAGNOSTIC, the picture is wrong: the ceiling of any walk-side capture shortcut for covered mesh "
                       "draws. A lean draw with a valid engine tag takes the compact head (native_engine_mesh_compact=1's) and NO deferred tail - "
                       "no tail taken or cleared, no tail-range copy, no starting raster stored, no hot fetch copy, no fetch compare after the call - "
                       "keeps its lean registers (FinishDraw takes them), and is then refused ('ceiling diag'), so nothing converts or draws it. What "
                       "is left on the walk is what any hit format must still do. 1: on; 0: off. Never in a product's launch.args.");
 REXCVAR_DEFINE_UINT32(native_corun_idle, 0, "Native",
-                      "DIAGNOSTIC, the picture is wrong (scoping note section 51): idles one co-runner of the walk for covered mesh draws (a valid "
+                      "DIAGNOSTIC, the picture is wrong: idles one co-runner of the walk for covered mesh draws (a valid "
                       "engine tag, ~80% of a heavy frame), so its share of the walk's memory interference can be sized; the walk's own work is "
                       "unchanged in every mode. Bits: 1 = the stream converters release such a record's tail and refuse it without converting "
                       "(converters, presenter and GPU idle for it); 2 = converted in full, then left out of the frame at the assembly (presenter "
@@ -856,7 +823,7 @@ REXCVAR_DEFINE_UINT32(native_corun_idle, 0, "Native",
                       "per-thread counts (the walk cost an asymmetric barrier would leave; not exact against a racing proof mark). 0: off. "
                       "Never in a product's launch.args.");
 REXCVAR_DEFINE_BOOL(native_engine_mesh_census, false, "Native",
-                    "Gate 0 of native_engine_mesh_carry (diagnostic; needs native_engine_mesh=2): every write fault on a page an engine object "
+                    "Diagnostic for native_engine_mesh_carry (needs native_engine_mesh=2): every write fault on a page an engine object "
                     "armed is counted by its host pc (the recompiled function that stored; the stage's thps_p8 symbolizes it) and where the "
                     "faulting word lies against the object's VB / IB headers (mesh+64 / mesh+92) and data ranges; the arm-time layout of the IB "
                     "header's +24 base against the header is counted beside it. A SIGSEGV pre-handler chained in front of the runtime's records the "
@@ -866,22 +833,22 @@ REXCVAR_DEFINE_BOOL(native_engine_mesh_world, true, "Native",
                     "of the instance meshes alone.");
 REXCVAR_DEFINE_BOOL(native_engine_mesh_epoch, false, "Native",
                     "native_engine_mesh: the level epoch (the zone-streaming commands) is part of the key, so every object is rebuilt after a zone "
-                    "event (the design's rule). false (the default since em553pv): the validation words and the per-draw byte checks alone (the verify's "
-                    "model 3); ab556fp lost 8.7 -> 3.3 a run against true, the oracle 0 differ over the 12-zone tour (em557tour).");
+                    "event. false (the default): the validation words and the per-draw byte checks alone (the verify's "
+                    "model 3); fewer lost frames than true, and the oracle finds no difference over a tour of every zone.");
 REXCVAR_DEFINE_STRING(native_first_view_seed_record, "", "Native",
-                      "Gate 0 of the first-view conversion seed (scoping note section 45; measurement, default off): append one line per "
+                      "First-view conversion seed (measurement, default off): append one line per "
                       "engine-mesh object build to this file - wall ms, rebuild flag, object key, mesh / view / sub, and per guest range "
-                      "(index, stream 0, stream 1) its physical address, bytes, XXH3-64 and a 128-byte sample hash. first_view_seed.py "
-                      "turns these into per-zone seeds.");
+                      "(index, stream 0, stream 1) its physical address, bytes, XXH3-64 and a 128-byte sample hash, from which per-zone "
+                      "seeds are made offline.");
 REXCVAR_DEFINE_STRING(native_first_view_seed_probe, "", "Native",
-                      "Gate 0 of the first-view conversion seed (measurement, default off): a seed file (first_view_seed.py seed: the "
+                      "First-view conversion seed (measurement, default off): a seed file (the "
                       "record lines with a zone label first). A nice-19 thread polls every 100 ms whether each entry's guest ranges hold "
                       "the recorded bytes now (sample hash, then the full XXH3) and writes each change of state to "
                       "native_first_view_seed_probe_out.");
 REXCVAR_DEFINE_STRING(native_first_view_seed_probe_out, "", "Native",
                       "native_first_view_seed_probe: the output file ('<wall ms> <entry index> <0|1>' a state change).");
 REXCVAR_DEFINE_STRING(native_first_view_seed_write, "", "Native",
-                      "First-view conversion seed (scoping note section 46; default off): write every engine-mesh object build of the first 2 s "
+                      "First-view conversion seed (default off): write every engine-mesh object build of the first 2 s "
                       "after each level entry (the preconvert's entry: the first frame of 500+ records after >= 1 s without one) to this binary "
                       "seed file - the record as the conversion read it (shape, engine tag, shader objects and program words, lean registers, "
                       "raster, fetch block, texture references, the guest index / stream ranges with their XXH3-64). One group per entry; a "
@@ -890,7 +857,7 @@ REXCVAR_DEFINE_STRING(native_first_view_seed_file, "", "Native",
                       "native_first_view_seed: the seed files to replay (separated by ',' or '+'; written by native_first_view_seed_write "
                       "with the same binary). Several recordings of one route cover its variants (the inschool spawn comes in two).");
 REXCVAR_DEFINE_UINT32(native_first_view_seed, 0, "Native",
-                      "First-view conversion seed (scoping note section 46): when a seed group's first ranges hold their recorded bytes (the "
+                      "First-view conversion seed: when a seed group's first ranges hold their recorded bytes (the "
                       "coming level is resident, ~400 ms before its entry) and the group before it in its file was the previous level to turn "
                       "resident, nice-19 threads rebuild each of the group's records whose guest ranges still hash as recorded and convert it "
                       "twice through the frame path's own conversion (the template store, then its body hit), building the persistent object "
@@ -901,28 +868,28 @@ REXCVAR_DEFINE_UINT32(native_first_view_seed, 0, "Native",
 REXCVAR_DEFINE_UINT32(native_first_view_seed_threads, 2, "Native", "native_first_view_seed: replay threads (nice 19), 1..4.");
 REXCVAR_DEFINE_UINT32(native_first_view_seed_yield, 1, "Native",
                       "native_first_view_seed: how the replay gives way to the texture preconvert's replay in the load screen. 1: the replay "
-                      "threads run SCHED_IDLE (only on otherwise idle cores); 2: the replay waits while the preconvert replays (ab595cpg: it then "
-                      "ran out of time before inschool's first heavy view); 0: nice 19 beside it (ab595fpd: it pushed the preconvert into the "
-                      "funpark centre entry).");
+                      "threads run SCHED_IDLE (only on otherwise idle cores); 2: the replay waits while the preconvert replays (it can then "
+                      "run out of time before a level's first heavy view); 0: nice 19 beside it (it can push the preconvert past the "
+                      "level entry).");
 REXCVAR_DEFINE_UINT32(native_first_view_seed_poll_grace_ms, 3000, "Native",
                       "native_first_view_seed: the residency poll runs only while no level draws (no frame of 500+ records in the last 300 ms) and "
                       "for this long after the session's first level began drawing (it turns resident ~30 ms after its entry); in steady play it "
-                      "hashes nothing (ab596: it hashed every group's sentinels every 50 ms all session, ~4 cpu-ms/s through guest memory). "
-                      "0 = poll all session (pb596fs).");
+                      "hashes nothing (otherwise it hashes every group's sentinels all session through guest memory). "
+                      "0 = poll all session.");
 REXCVAR_DEFINE_UINT32(native_first_view_seed_min_take_ms, 10, "Native",
                       "native_first_view_seed: a level's groups are replayed only when the recording of its load (the level's first group) saw the "
                       "presenter wait at least this long on the conversion (take) in one present of 1,500+ draws in the entry's first 2 s (a seed written without it replays every group). "
                       "0 = every group.");
 REXCVAR_DEFINE_UINT32(native_first_view_seed_sentinels, 0, "Native",
                       "native_first_view_seed: a group also turns resident when N of its records spread evenly over its build order hold their "
-                      "recorded bytes (3 of 4 of them, on two polls), beside its first eight records (scoping note section 52: the session's "
-                      "first level's first-built records share a stream range the title writes only at the entry - cretepark's first group "
-                      "turned resident +44 ms after its entry while 99% of its ranges were resident ~400 ms before it, so the session's first "
-                      "level was never replayed). 0 = the first eight only (pb606tr); 8..64.");
+                      "recorded bytes (3 of 4 of them, on two polls), beside its first eight records (the session's "
+                      "first level's first-built records share a stream range the title writes only at the entry, so its first group "
+                      "turns resident only after the entry while nearly all of its ranges were resident long before it, and the session's first "
+                      "level is never replayed). 0 = the first eight only; 8..64.");
 REXCVAR_DEFINE_BOOL(native_first_view_seed_selfrecord, false, "Native",
-                    "Self-recorded first-view seed (first-launch translation plan, owner decision P3: the seed is not shipped; the game records it "
+                    "Self-recorded first-view seed (the seed is not shipped; the game records it "
                     "on the player's device, like the Vulkan pipeline cache). Default off. On: every engine-mesh object build of a level's first 2 s "
-                    "is recorded in memory (the native_first_view_seed_write format), trimmed as first_view_seed.py trim does (--keep-first with _keep_first) "
+                    "is recorded in memory (the native_first_view_seed_write format), trimmed (the first level kept whole with _keep_first) "
                     "(native_first_view_seed_min_take_ms; a level whose load saw no conversion wait keeps only its sentinels), bounded by "
                     "native_first_view_seed_selfrecord_max_mb, and written on a nice-19 thread once the entry's window is over, atomically (tmp + "
                     "rename), to <native_first_view_seed_selfrecord_dir>/fvseed-<key>-<level order>.seed. <key> is the build identity + record "
@@ -933,11 +900,11 @@ REXCVAR_DEFINE_STRING(native_first_view_seed_selfrecord_dir, "", "Native",
                       "the user data root; a relative value is taken under the user data root.");
 REXCVAR_DEFINE_UINT32(native_first_view_seed_selfrecord_max_mb, 32, "Native",
                       "native_first_view_seed_selfrecord: a file's size bound (MB). Records that would pass it are dropped (a group's first "
-                      "records, its sentinels, come first). Untrimmed, a two-level session is ~38 MB (ab607-609: +47 MB of RAM when loaded).");
+                      "records, its sentinels, come first). Untrimmed, a two-level session is ~38 MB.");
 REXCVAR_DEFINE_BOOL(native_first_view_seed_selfrecord_keep_first, false, "Native",
-                    "native_first_view_seed_selfrecord: first_view_seed.py trim's --keep-first - the session's first level is judged by its own take "
-                    "too and kept whole when it saw a conversion wait (pb607fl's cpef: cretepark first, ~38 MB, +47 MB RAM loaded; pair with "
-                    "native_first_view_seed_sentinels=16 and raise _max_mb). false (default): the trimmed form of pb606tr's stage seeds, ~14-18 MB.");
+                    "native_first_view_seed_selfrecord: the session's first level is judged by its own take "
+                    "too and kept whole when it saw a conversion wait (~38 MB for two levels; pair with "
+                    "native_first_view_seed_sentinels=16 and raise _max_mb). false (default): the trimmed form, ~14-18 MB.");
 REXCVAR_DEFINE_UINT32(native_first_view_seed_selfrecord_files, 4, "Native",
                       "native_first_view_seed_selfrecord: files of the current key kept (the oldest go); files of another key (an older build or "
                       "translation set) are removed when one is written.");
@@ -956,12 +923,12 @@ REXCVAR_DEFINE_BOOL(native_scene_stream_frame_memo, true, "Native",
                     "draws saw a range change within its frame).");
 REXCVAR_DEFINE_BOOL(native_scene_stream_snapshots_auto, true, "Native",
                     "Stream snapshots on a machine with fewer than 12 hardware threads (the Deck), where the draw hook copies its streams itself "
-                    "(the async stream copy needs threads to spare): 36.3 -> 37.5 scenes/s on the Deck's centre route. The 16-thread host keeps "
+                    "(the async stream copy needs threads to spare): measurably faster on the Deck. The 16-thread host keeps "
                     "its async copies.");
 REXCVAR_DEFINE_BOOL(native_scene_defer_indices, true, "Native",
                     "Decode a draw's copied indices on the conversion worker instead of in the draw hook on the guest's thread (off: in the hook, "
                     "as before).");
-// Stage 0 of the GPU-resident guest memory design (notes/native-renderer/gpu-resident-guest-memory-design.md): what a mirror of guest memory would
+// Stage 0 of the GPU-resident guest memory design: what a mirror of guest memory would
 // carry a frame. Per frame, the distinct vertex-stream ranges the draws read and their bytes, the 4 KB pages they touch and the span, and the
 // draws whose range held other bytes than an earlier draw of the same frame read there (in-frame aliasing, which a single mirror cannot serve).
 // Stage 3 of the GPU-resident design: whether a stream's bytes can be taken after the draw instead of during it. Each draw's stream ranges
@@ -969,8 +936,8 @@ REXCVAR_DEFINE_BOOL(native_scene_defer_indices, true, "Native",
 // frame's arena slot - they are read again and compared. Zero mismatches means the snapshot can move off the draw, up to that point.
 // Stage 3 of the GPU-resident design: a draw's vertex streams are queued to the stream helper instead of copied before the draw returns, and the
 // render body's hook waits for every queued snapshot before the handshake may release the main thread (the fault-B ordering is kept: main
-// builds into a frame's arena slot only after that frame's snapshots are taken). native_defer_verify measured one stream in 6.0 million
-// rewritten before its iteration ended (defer149-1).
+// builds into a frame's arena slot only after that frame's snapshots are taken). native_defer_verify finds streams rewritten before their
+// iteration ended only very rarely.
 REXCVAR_DEFINE_BOOL(native_defer_streams, false, "Native",
                     "Queue each draw's vertex-stream snapshots to the helper and wait for them at the end of the worker's iteration, instead of "
                     "waiting at every draw (stage 3 of the GPU-resident design).");
@@ -985,11 +952,11 @@ REXCVAR_DEFINE_BOOL(native_stream_copy_census, false, "Native",
                     "another draw of the window had already copied.");
 REXCVAR_DEFINE_STRING(native_ucode_dump_dir, "", "Native",
                       "Write the guest microcode of every pair refused at admission, once per hash, as shader_<hash>.ucode.bin.vert|frag in this "
-                      "directory - the SDK's dump_shaders form, the input of recomp/tools/native_pair_translate.py. Empty: off.");
+                      "directory - the SDK's dump_shaders form, the input of an offline pair translation. Empty: off.");
 REXCVAR_DEFINE_BOOL(native_ucode_dump_all, false, "Native",
                     "With native_ucode_dump_dir: dump every drawn pair's microcode, not only the refused ones (the translation corpus).");
 REXCVAR_DEFINE_STRING(native_texture_dump_family, "", "Native",
-                       "Dump one shader family's bound inputs for the V1696 contract diff: every slot's fetch words, decoded texels (PNG + hash), sampler "
+                       "Dump one shader family's bound inputs for a contract diff: every slot's fetch words, decoded texels (PNG + hash), sampler "
                        "state and format, plus the VS/PS constant banks, the vertex streams, the indices and the raster. Value is the vertex artifact file, "
                        "e.g. scene_material_a302.vert.spv; files go to native_mark_capture_dir. The dump runs at the guest draw hook, so the identical dump "
                        "can be taken in the emulated build (native_scene_path=false) and diffed slot by slot.");
@@ -1034,13 +1001,13 @@ bool CasterAreaLog() noexcept { return REXCVAR_GET(native_caster_area_log); }
 }  // namespace thps::scene_clip
 
 REXCVAR_DEFINE_BOOL(native_convert_by_reference, true, "Native",
-                    "The converted frame names its packets in their records instead of moving each out (presenter-investigation-4 N1); the frame keeps "
+                    "The converted frame names its packets in their records instead of moving each out; the frame keeps "
                     "its batch, and the records are recycled when the frame is dropped.");
 REXCVAR_DEFINE_BOOL(native_missing_material_checker, false, "Native",
                     "Draw a scene draw whose shader pair has no recipe with a procedural magenta/black checker over its own geometry, so a missing material "
-                    "shows where it belongs instead of leaving a hole. OFF by default: measured in run check2, the draws it covers are skinned/object families "
+                    "shows where it belongs instead of leaving a hole. OFF by default: the draws it covers are skinned/object families "
                     "whose VERTEX transform is what is missing, so the environment transform the checker packet uses draws their triangles in the wrong place "
-                    "and at the wrong scale - large black shapes across the frame (compare run check1, the same route with the checker refusing to draw). The "
+                    "and at the wrong scale - large black shapes across the frame. The "
                     "material-coverage work is the thing that fixes those families; this switch stays as the display path those translations will reuse.");
 
 REXCVAR_DEFINE_BOOL(native_scene_probe, false, "Native",
@@ -1057,20 +1024,19 @@ REXCVAR_DEFINE_BOOL(native_scene_path, true, "Native",
 
 REXCVAR_DEFINE_BOOL(native_scene_translated_pairs, true, "Native",
                     "Run a pair whose stage ships the offline translation of its guest microcode (two SPIR-V modules plus the ABI "
-                    "sidecar beside the binary) instead of the hand-authored bridge. On by default since 2026-10-22 (owner-judged on "
-                    "pad runs: materials, lighting, clothing, fog and sky); a pair with no translation, or one the upgrade cannot "
+                    "sidecar beside the binary) instead of the hand-authored bridge. On by default (materials, lighting, clothing, fog and "
+                    "sky); a pair with no translation, or one the upgrade cannot "
                     "carry, keeps its bridge. Off runs every scene pair on its bridge.");
 
 REXCVAR_DEFINE_DOUBLE(native_shadow_caster_min_bias, 1200.0, "Native",
-                      "Skater shirt flicker (RC pass 2026-11-20): a shadow-pass (depth-only) draw whose title depth bias is below this many units "
+                      "Skater shirt flicker: a shadow-pass (depth-only) draw whose title depth bias is below this many units "
                       "(D24 steps, 2^-24) is pushed back by the difference through its viewport's depth range, not its pipeline (the bias is part of "
                       "the cooked pipeline key). The shirt's own caster (96F25390, the mesh 1A1DAC5E/66CEEE9E receives on) carries bias 0 in "
                       "cascade 0, so its receiver compares against its own depth with a +-1e-5 margin and the whole shirt flips to fully shadowed "
-                      "with the pose (RenderDoc pixel debug, 2026-11-21). 1200 (the skater's other casters' bias) by default since 2026-11-21: dark "
-                      "shirt frames 12/150 -> 0/150 on the host, 5/75 and 4/75 -> 0/75 on the Deck, RC-pass packs otherwise unchanged. 0 = off.");
+                      "with the pose. 1200 (the skater's other casters' bias) by default: no dark shirt frames. 0 = off.");
 REXCVAR_DEFINE_DOUBLE(native_shadow_bias_scale, 1.0, "Native",
                       "Measurement: multiply the depth bias of every shadow-pass (depth-only) draw. The skater's casters carry a bias of 64 "
-                      "units (3.8e-6) against the world's 1200-1600; A/B for the self-shadow flicker at his clothing and feet.");
+                      "units (3.8e-6) against the world's 1200-1600; for testing the self-shadow flicker at his clothing and feet.");
 
 REXCVAR_DEFINE_BOOL(native_translated_casters, true, "Native",
                     "Depth-only draws (the shadow casters: no pixel object) run the offline translation of their own vertex program "
@@ -1112,14 +1078,14 @@ REXCVAR_DEFINE_STRING(native_scene_world_tint, "", "Native",
                       "Measurement only: pixel constant 0 of the world-textured draw, as r,g,b,a. Empty leaves the reader's value.");
 REXCVAR_DEFINE_BOOL(native_pixel_fallback, false, "Native",
                     "A draw whose pixel object reads zero uses the device's last committed one (the GPU keeps its bound program); off reads zero as "
-                    "no pixel program. Measurement until owner-verified: the Career room's posters, downtown awnings (117ED964325D72C4).");
+                    "no pixel program. Measurement until verified: the Career room's posters, downtown awnings (117ED964325D72C4).");
 REXCVAR_DEFINE_BOOL(native_scene_read_past_extent, false, "Native",
                     "An indexed translated draw whose guest indices reach past its vertex stream's fetch-constant extent reads the stream on to the "
                     "index span, as the console's vfetch does (the slums wall, school/slums ground). Off refuses those draws.");
 REXCVAR_DEFINE_BOOL(native_scene_trim_past_stream, false, "Native",
                     "Measurement: a translated draw whose indices reach past its vertex stream's fetch-constant extent keeps the triangles the stream "
                     "holds instead of being refused. Off by default: those draws are dynamic effects (5ED5A9A08B23A676/9567C79307ACC6F5, its vertex "
-                    "count changes every frame) whose live vertices are not in the declared range, and any part of them drew as streaks (pad-roam2).");
+                    "count changes every frame) whose live vertices are not in the declared range, and any part of them drew as streaks.");
 REXCVAR_DEFINE_STRING(native_scene_skip_pairs, "", "Native",
                       "Measurement only: drop the scene draws whose vertex hash (16 hex digits, SDK identity) is listed, comma-separated.");
 REXCVAR_DEFINE_BOOL(native_scene_memo, false, "Native",
@@ -1214,8 +1180,8 @@ thread_local TailIdentity t_tail_identity;
 struct SlowTrace {
   bool on = false;
   std::uint64_t pair_lock = 0, pair = 0, pair_io = 0, textures = 0, admit = 0, intern = 0, deferred = 0, pairs_loaded = 0, indices = 0, prepare = 0, scene = 0;
-  // 2026-11-02 entry round: the parts of a record outside ConvertSceneRecord's timed phases (the burst round's ~100 ms entry records had
-  // every phase ~0): the record's start (template set prefetch, front prefetch), the template store (draw_templates::Finish, with the
+  // The parts of a record outside ConvertSceneRecord's timed phases (long entry records can show every phase ~0): the record's start
+  // (template set prefetch, front prefetch), the template store (draw_templates::Finish, with the
   // templates it evicts), the block heap placement and the hot tail's return.
   std::uint64_t pre = 0, finish = 0, place = 0, hot = 0;
   std::uint64_t vs = 0, ps = 0;
@@ -1224,8 +1190,8 @@ thread_local SlowTrace t_slow;
 inline std::uint64_t SlowNow() {
   return std::uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 }
-// native_convert_slow_trace_us: the record watch (2026-11-02 entry round; it replaces the burst round's cold watch, which saw only one
-// thread in a cold pair lookup). Each converting thread publishes its record (tid, start, order) and the phase it is in; a watchdog reads
+// native_convert_slow_trace_us: the record watch (it replaces a cold watch that saw only one thread in a cold pair lookup). Each
+// converting thread publishes its record (tid, start, order) and the phase it is in; a watchdog reads
 // the kernel's view (state, wchan, syscall) of any record 8 / 16 / 32 / 64 / 128 ms old, so a sleep the on-CPU profile cannot see is named
 // (state S/D + wchan + the syscall's arguments), and a long on-CPU record says which phase it burns in.
 enum : std::uint8_t { kWatchOther, kWatchDeferred, kWatchPairLock, kWatchPairIo, kWatchTextures, kWatchIndices, kWatchFinish, kWatchPlace,
@@ -1438,7 +1404,7 @@ std::shared_ptr<const std::vector<std::uint8_t>> TakePreStream(std::uint32_t add
 }
 
 // Pages a draw's capture has already found mapped. The hook reads dozens of words from the same few pages (the device block, the shader
-// objects), and each read was a heap lookup and a locked range query: 6% of the guest thread on a heavy view (perf-look15). Scoped to one
+// objects), and each read was a heap lookup and a locked range query: a measurable share of the guest thread on a heavy view. Scoped to one
 // draw (BeginDrawPageCache), during which the guest thread is in this hook and cannot release them.
 struct DrawPageCache {
   std::array<std::uint32_t, 16> pages{};
@@ -1455,7 +1421,7 @@ struct DrawPageCache {
 };
 thread_local DrawPageCache t_draw_pages;
 // Most of a draw's guest reads are words of the D3D device block (state, dirty masks, fetch and constant banks: device .. +12,544). Its host
-// address is resolved once per draw and those reads become a plain copy - ~25 lookups a draw were ~3 ms of a heavy frame (prof74-1).
+// address is resolved once per draw and those reads become a plain copy instead of ~25 lookups a draw.
 constexpr std::uint32_t kDeviceBlockBytes = 12544;
 struct DrawDeviceBlock {
   std::uint32_t device = 0;
@@ -1468,7 +1434,7 @@ struct DrawDeviceBlock {
 // (the constants stay on the guest's thread), so a deferred copy leaves them out; no read of the tail lands in them.
 constexpr std::uint32_t kBankFirst = 1792, kBankEnd = 9984;
 std::atomic<std::uint64_t> g_bank_reads_live{0};
-// The device block's ranges a deferred tail reads (native_deferred_block_census over the centre nodes, dk240-census: 1,280 of 12,544
+// The device block's ranges a deferred tail reads (native_deferred_block_census: 1,280 of 12,544
 // bytes - the first line, the fetch block, and four lines of render state). Only these are copied at the draw; a tail read anywhere
 // else is read live and counted with the bank reads (none expected).
 constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 6> kTailBlockRanges{
@@ -1546,7 +1512,7 @@ namespace {
 // texture is armed (its pages watched) and stamped before it is hashed; it stays good while none of its pages was written after the stamp.
 // The callback runs on the writing thread inside the fault: atomic stores only. A guest store's fault (exact=false) unwatches the whole
 // extent of the texture last armed on that page, stamped as written, so a texture the title rewrites (a Bink movie frame) faults once per
-// rewrite instead of once per 4 KB page (dk231-cpu: 1.43 M faults from 13 K arms, 5.8 cpu-s of the Bink thread in mprotect). Every page it
+// rewrite instead of once per 4 KB page (otherwise the Bink thread spends much of its time faulting and in mprotect). Every page it
 // returns is stamped: a page the runtime stops watching must already read as written. An exact notification returns the range it was told of.
 constexpr std::uint32_t kPhysicalPages = 0x20000000u >> 12;
 std::atomic<std::uint64_t>* PageWritten() {
@@ -1557,7 +1523,7 @@ std::atomic<std::uint64_t>* PageArmExtent() {   // first page << 32 | last page 
   static auto* pages = new std::atomic<std::uint64_t>[kPhysicalPages]();
   return pages;
 }
-// native_engine_mesh_census (gate 0 of native_engine_mesh_carry, scoping note section 31): which stores fault on the pages an engine object
+// native_engine_mesh_census (a diagnostic for native_engine_mesh_carry): which stores fault on the pages an engine object
 // armed (native_engine_mesh=2). An arm records what it watched (the object's VB / IB headers and data ranges) in a slot and names the slot on
 // each of its pages; the first write fault on such a page after the arm (the runtime unwatches it then) takes the page's slot and is counted
 // by the storing host pc and the faulting word's place against that object. The exact address and pc come from a SIGSEGV pre-handler chained
@@ -1571,7 +1537,7 @@ struct Totals;
 Totals& T();
 // First evaluated by ArmTextureWatch before it registers the write callback, so no static is first made inside a fault.
 bool On();
-constexpr std::uint32_t kArms = 1u << 17;   // em553d-fp armed 28,044 objects in a run (x up to 3 ranges each): no wrap in practice
+constexpr std::uint32_t kArms = 1u << 17;   // a run arms a few tens of thousands of objects (x up to 3 ranges each): no wrap in practice
 std::atomic<std::uint32_t>* PageArm() {      // per physical page: the slot + 1 of the last engine arm over it, 0 after a fault took it
   static auto* pages = new std::atomic<std::uint32_t>[0x20000000u >> 12]();
   return pages;
@@ -1740,15 +1706,15 @@ std::string Summary() {
   return out;
 }
 }  // namespace mesh_census
-// Each on its own line (walk-investigation-3 #4): the guest's chain ordinal, the converters' frame epoch and the texture watch's clock shared
+// Each on its own line: the guest's chain ordinal, the converters' frame epoch and the texture watch's clock shared
 // one, so every draw's ordinal bump invalidated the line the converters read on every texture.
 alignas(64) std::atomic<std::uint64_t> g_watch_clock{1}, g_texture_watch_writes{0}, g_texture_watch_arms{0};
 thps::engine_mesh_carry::ProvedWords* Proved();
 std::pair<std::uint32_t, std::uint32_t> TextureWatchWrite(void*, std::uint32_t start, std::uint32_t length, bool exact) {
   // The page clock (native_engine_mesh_carry & 16): an exact notification (a heap free / decommit / protect, a file read, the XMA output) means
   // the pages' memory was freed or reloaded, so the proved-word marks of the old contents go - before the clock advances, so a proof armed
-  // before the clear is older than the write stamped below (sc583: without it the marks of a zone's freed scene memory stayed under the next
-  // zone's resource headers, and half of cretepark's fence stamps counted as writes).
+  // before the clear is older than the write stamped below (without it the marks of a zone's freed scene memory stay under the next
+  // zone's resource headers, and many fence stamps count as writes).
   if (exact && length != 0u && start < 0x20000000u)
     if (auto* proved = Proved()) {
       const std::uint32_t last = std::min<std::uint32_t>((std::uint64_t(start) + length - 1) >> 12, kPhysicalPages - 1);
@@ -1772,10 +1738,10 @@ std::pair<std::uint32_t, std::uint32_t> TextureWatchWrite(void*, std::uint32_t s
   for (std::uint32_t page = first; page <= last; ++page) PageWritten()[page].store(now, std::memory_order_release);
   return {first << 12, (last - first + 1) << 12};
 }
-// native_engine_mesh_carry & 16 (scoping note section 34; section 30.3's "bit 1", given the value 16 because the shipped launch.args carry=7
-// already sets 1, which builds before this one ignored): the stamp-aware page clock. The title's D3D stores the device fence into the header
+// native_engine_mesh_carry & 16 (the value 16 because the shipped launch.args carry=7
+// already sets 1, which is ignored): the stamp-aware page clock. The title's D3D stores the device fence into the header
 // (+8) of every buffer it unbinds (SetIndices 823B9000 / SetStreamSource 823B8E50, every draw); those headers share pages with the data the
-// texture watch and native_engine_mesh=2 prove (gate 0: 99.9% of the first write faults on engine-armed pages). With the clock on the two D3D
+// texture watch and native_engine_mesh=2 prove (nearly all of the first write faults on engine-armed pages). With the clock on the two D3D
 // functions run as native bodies (guest_d3d_census_hooks.h) whose stamp lands through the unwatched physical mapping - no fault, the page
 // stays watched - unless its word lies inside a range some ArmTextureWatch marked, in which case it counts as a write (PageWritten). Every
 // proof's bytes are marked before its pages are watched (ProvedWords), so a stamp outside the marks changes no proved byte.
@@ -1866,7 +1832,7 @@ bool EngineMeshStampWord(std::uint32_t address, std::uint32_t value) noexcept {
   const std::uint32_t physical = thps::engine_mesh_carry::GpuPhysical(address);
   auto* host = memory->TranslatePhysical<std::uint32_t*>(physical);
   std::atomic_ref<std::uint32_t>(*host).store(__builtin_bswap32(value), std::memory_order_relaxed);
-  // native_corun_idle bit 32 (DIAGNOSTIC, scoping note section 51): the stamp's walk cost without the store-load fence and with per-thread
+  // native_corun_idle bit 32 (DIAGNOSTIC): the stamp's walk cost without the store-load fence and with per-thread
   // counts - the walk side an asymmetric barrier (membarrier on the rare arming side) would leave. Not exact against a racing Mark.
   static const bool free_stamp = (REXCVAR_GET(native_corun_idle) & 32u) != 0u;
   if (free_stamp) {
@@ -1906,8 +1872,8 @@ namespace {
 
 // The guest's own memory at a virtual address, or false if the range is not mapped. Mirrors the diagnostics bridge's reader.
 // The device block the guest thread's state observers read (ObserveDirty/Defaults/Raster/Window: the dirty constant groups and register runs,
-// all inside the block), resolved once a frame instead of a heap lookup and a locked range query at every read outside a draw (~1.2 cpu-s of
-// the render thread on the Deck, dk293-cpu). The block is the device's own and stays mapped while it exists; the frame epoch re-resolves it.
+// all inside the block), resolved once a frame instead of a heap lookup and a locked range query at every read outside a draw (a measurable
+// share of the render thread on the Deck). The block is the device's own and stays mapped while it exists; the frame epoch re-resolves it.
 extern std::atomic<std::uint64_t> g_stream_frame_epoch;
 struct ObservedDeviceBlock {
   std::uint32_t device = 0;
@@ -1938,8 +1904,8 @@ bool ReadVirtual(void*, std::uint32_t address, void* out, std::size_t size) {
   if (t_draw_pages.active && t_draw_device.device != 0 && address >= t_draw_device.device && size != 0 &&
       std::uint64_t(address) + size <= std::uint64_t(t_draw_device.device) + kDeviceBlockBytes) {
     if (!t_draw_device.resolved) {
-      // The block resolved once a frame (UseDeviceBlock), not a heap lookup and a locked range query at every draw (~1.7 cpu-s of the render
-      // thread on the Deck, dk304-cpu --frame-lines ReadVirtual).
+      // The block resolved once a frame (UseDeviceBlock), not a heap lookup and a locked range query at every draw (a measurable share of
+      // the render thread on the Deck).
       t_draw_device.resolved = true;
       UseDeviceBlock(t_draw_device.device);
       t_draw_device.host = t_observed_device.host;
@@ -2025,11 +1991,11 @@ const std::uint8_t* ViewPhysical(void*, std::uint32_t address, std::size_t size)
 }
 
 // native_scene_stream_snapshots: a draw's vertex stream is shared with the last draw that copied the same range when its bytes still hash the
-// same (XXH3-64 of the guest bytes in place; a miss copies them and hashes the copy). A heavy view copied ~23 MB of streams a frame, 79% of
-// it ranges already copied (census-heavy): the copy, its allocation and zero fill were most of the draw hook on the guest's thread. Hashing
+// same (XXH3-64 of the guest bytes in place; a miss copies them and hashes the copy). A heavy view copies many MB of streams a frame, most of
+// it ranges already copied: the copy, its allocation and zero fill were most of the draw hook on the guest's thread. Hashing
 // reads the bytes once; copying allocated, zeroed, read and wrote them.
-// Why a hash and not a page write watch (tried first, snap-dv64/65): the title rewrites its stream pages every frame, 98.3% of the time with
-// identical bytes (6.70 M of 6.82 M rewrites), so a watch invalidated nearly everything (18% hits) and its faults cost the writers too.
+// Why a hash and not a page write watch (tried first): the title rewrites its stream pages every frame, nearly always with
+// identical bytes, so a watch invalidated nearly everything and its faults cost the writers too.
 struct StreamSnapshots {
   struct Entry {
     std::shared_ptr<const std::vector<std::uint8_t>> bytes;
@@ -2055,8 +2021,8 @@ thread_local std::array<FrameMemoEntry, 2048> t_frame_memo;
 std::shared_ptr<const std::vector<std::uint8_t>> SnapshotStreamHashed(const std::uint8_t* guest, std::uint64_t key, std::size_t bytes,
                                                                      std::uint64_t now, std::uint64_t* held = nullptr);
 // The snapshots this thread took recently, direct-mapped by range with the hash they were taken at: a range whose bytes still hash the same is
-// handed its snapshot without the shared map and its lock (95% of the lookups that pass the frame memo; the map was 7.4% of the draw hook on
-// the Deck, dk212-cpu). A slot holds its snapshot alive past the map's eviction, so a few thousand snapshots more may stay resident.
+// handed its snapshot without the shared map and its lock (most of the lookups that pass the frame memo; the map was a measurable share of
+// the draw hook on the Deck). A slot holds its snapshot alive past the map's eviction, so a few thousand snapshots more may stay resident.
 // native_stream_watch: `stamp` is the watch stamp the range was armed under before the hash that found it unchanged (0: not watched); while
 // its pages are unwritten since, the snapshot is the range's bytes without hashing them.
 struct RecentSnapshot {
@@ -2241,7 +2207,7 @@ std::shared_ptr<const std::vector<std::uint8_t>> SnapshotStreamHashed(const std:
     std::nth_element(ages.begin(), ages.begin() + ages.size() / 2, ages.end());
     const std::uint64_t cutoff = ages[ages.size() / 2];
     for (auto entry = s.entries.begin(); entry != s.entries.end();) {
-      if (entry->second.last_use < cutoff) {   // erased, not emptied: ranges come and go, and empty entries piled up (517k, snap-dv66)
+      if (entry->second.last_use < cutoff) {   // erased, not emptied: ranges come and go, and empty entries piled up
         if (entry->second.bytes) s.resident_bytes -= entry->second.bytes->size();
         entry = s.entries.erase(entry);
       } else {
@@ -2253,8 +2219,8 @@ std::shared_ptr<const std::vector<std::uint8_t>> SnapshotStreamHashed(const std:
 }
 
 // Byte buffers recycled across draws (native_scene_byte_pool). A draw's index and stream copies were each a fresh vector of kilobytes,
-// allocated on the guest's thread and freed on the recycle thread: on the Deck those allocations were half the draw hook (dk174-cpu:
-// 7.1 of 14.7 cpu-s of libc under the hook in vector<uint8_t> allocate, 3.2 more in the shared control blocks). A buffer is taken by
+// allocated on the guest's thread and freed on the recycle thread: on the Deck those allocations were about half the draw hook (libc's
+// vector<uint8_t> allocate and the shared control blocks). A buffer is taken by
 // power-of-two size class and handed back by the shared pointer's deleter, from whatever thread drops the last reference; the pool keeps at
 // most a bounded number of bytes and frees the rest.
 class ByteBufferPool {
@@ -2493,8 +2459,8 @@ class StreamCopyWorker {
       bool worked = false;
       for (auto& job : jobs_) {
         if (job.state.load(std::memory_order_acquire) != kQueued) continue;
-        // native_scene_helper_snapshots: hash the guest bytes in place and hand back the previous snapshot when they match (97% of streams,
-        // snap-dv66), so the helper reads instead of reading and writing, and later stages can recognise an unchanged stream by pointer.
+        // native_scene_helper_snapshots: hash the guest bytes in place and hand back the previous snapshot when they match (most streams),
+        // so the helper reads instead of reading and writing, and later stages can recognise an unchanged stream by pointer.
         job.result = REXCVAR_GET(native_scene_helper_snapshots) ? SnapshotStream(nullptr, job.address, job.bytes)
                                                                : CopyStream(nullptr, job.address, job.bytes);
         job.state.store(kDone, std::memory_order_release);
@@ -2598,7 +2564,7 @@ bool AsyncShaderCode(void*, std::uint32_t object, std::uint32_t variant, bool pi
 }
 // native_scene_code_memo: a frame draws a few hundred programs some 1,600 times, and every draw copied its two programs out of guest memory,
 // byte-swapped them into a fresh vector, then hashed and compared the words again to find their resources (copy_source and its callers were
-// 11.5% of the draw hook on the centre roam, ctr-prof3). The memo keeps each program's guest bytes by location and size and compares them in
+// a measurable share of the draw hook). The memo keeps each program's guest bytes by location and size and compares them in
 // place; an unchanged program hands out the same shared words, which CachedShaderResources then finds by their block. The metadata reads that
 // lead to the program are made on every draw, as before, so a rebound or relocated program is a different key.
 // native_walk_memo_slots: log2 of the slot count (0 = off; any value is rounded up to a power of two in [512, 65536]).
@@ -2662,8 +2628,8 @@ bool MemoShaderCodeChecked(std::uint32_t object, std::uint32_t variant, bool pix
     thread_local std::unordered_map<std::uint64_t, Entry> memo;
     thread_local std::uint64_t memo_generation = 1;   // moves when `memo` is cleared: an Entry pointer of an older generation is gone
     // native_bind_metadata_memo: this frame's metadata resolution of (object, variant, stage, expected words) - the source's physical
-    // address, its word count and the map entry - in front of the guest metadata reads and the map probe (~0.75 ms of a heavy walk,
-    // walk-investigation-2-2026-10-27.md candidate 5). The microcode compare below still runs: it is what sees an in-place patch.
+    // address, its word count and the map entry - in front of the guest metadata reads and the map probe (a measurable share of a heavy
+    // walk). The microcode compare below still runs: it is what sees an in-place patch.
     static const std::uint32_t meta_mode = REXCVAR_GET(native_bind_metadata_memo);
     struct Meta {
       std::uint32_t object = 0, variant = 0, requested = 0, pixel = 0, physical = 0, words = 0;
@@ -2750,7 +2716,7 @@ std::uint32_t ReadWord(std::uint64_t address) {
 // order, so restoring the guest bytes gives the SDK's identity.
 std::uint64_t GuestHash(const std::vector<std::uint32_t>& words) {
   // The words big-endian, as the guest holds them, into this thread's buffer: a fresh vector a call (twice a draw on the stream workers) was
-  // most of its ~1.5 ms a heavy frame (walk-investigation-2-2026-10-27.md).
+  // most of its time on a heavy frame.
   thread_local std::vector<std::uint32_t> swapped;
   swapped.resize(words.size());
   for (std::size_t i = 0; i < words.size(); ++i) swapped[i] = __builtin_bswap32(words[i]);
@@ -2783,8 +2749,8 @@ std::uint64_t GuestHash(const SharedWords& words) {
   return slot.hash;
 }
 
-// analyze_title_shader_resources is a pure function of the microcode, and a frame draws a few hundred programs some 1,600 times: it was 7% of
-// the draw hook on the guest's thread (perf-look10). Memoized by the words' hash, confirmed by comparing the words themselves; a program that
+// analyze_title_shader_resources is a pure function of the microcode, and a frame draws a few hundred programs some 1,600 times: it was a
+// measurable share of the draw hook on the guest's thread. Memoized by the words' hash, confirmed by comparing the words themselves; a program that
 // fails analysis throws as before and caches nothing. The reference is valid until the next call.
 const SharedResources& CachedShaderResources(const std::vector<std::uint32_t>& words);
 // The same, for shared words: a program the code memo handed out is found by its block, with no hash or comparison of the words. The entry
@@ -2796,7 +2762,7 @@ const SharedResources& CachedShaderResources(const SharedWords& words) {
   };
   thread_local std::unordered_map<const std::uint32_t*, Entry> by_block;
   // native_resources_fast: a direct-mapped table of blocks found in by_block, so a repeat is one compare, not the map's hash, division and
-  // bucket walk (0.25 ms of a heavy walk, walk-investigation-4 #3). by_block's nodes stay put until it is cleared, which bumps the generation.
+  // bucket walk. by_block's nodes stay put until it is cleared, which bumps the generation.
   struct Fast {
     const std::uint32_t* block = nullptr;
     std::uint64_t generation = 0;
@@ -3004,7 +2970,7 @@ const TitleShaderConstants& ObservedConstants(std::uint32_t device, DeviceState&
 }
 
 // The device state's lock. Its users are the guest's draw hooks and observers (one thread in practice), about eight a draw: a std::mutex's
-// locked exchange to take and locked decrement to release were ~0.4 ms of a heavy frame's walk on the Deck (dk296-cpu). This takes with one
+// locked exchange to take and locked decrement to release were measurable in a heavy frame's walk on the Deck. This takes with one
 // exchange and releases with a plain store, and stays correct (it spins, then yields) if another thread ever contends.
 class SpinMutex {
  public:
@@ -3503,7 +3469,7 @@ bool TakeMissReady(std::uint64_t vertex_hash, std::uint64_t pixel_hash) {
 }
 
 // The (vertex, pixel) hash pairs' tables below are looked up at every draw under ConvertMutex: hashed, not ordered (the tree's compares were
-// ~3 cpu-s of the stream workers on the Deck, dk293-cpu).
+// a measurable share of the stream workers on the Deck).
 struct HashPairHash {
   std::size_t operator()(const std::pair<std::uint64_t, std::uint64_t>& key) const {
     return static_cast<std::size_t>(key.first * 0x9E3779B97F4A7C15ull ^ (key.second + 0x632BE59BD9B4E019ull + (key.first << 6) + (key.first >> 2)));
@@ -3542,7 +3508,7 @@ std::shared_ptr<const TitleSceneShaderPair> PairFor(const TitleSceneInputs& in, 
   // native_convert_slow_trace_us: the cold lookup (artifact reads, digests, the ABI parse) is this record's pair_io.
   struct ColdClock {
     std::uint64_t started = t_slow.on ? SlowNow() : 0;
-    WatchPhaseScope watch{kWatchPairIo, t_slow.on};   // the record watch names the phase (the burst round's cold watch)
+    WatchPhaseScope watch{kWatchPairIo, t_slow.on};   // the record watch names the phase (the former cold watch)
     ~ColdClock() {
       if (t_slow.on) {
         t_slow.pair_io += SlowNow() - started;
@@ -3584,7 +3550,7 @@ std::shared_ptr<const TitleSceneShaderPair> PairFor(const TitleSceneInputs& in, 
       access.load_text = ReadSceneArtifactText;
       // A translated pair the packet cannot carry (it reads bool/loop constants, or its sidecar is refused) keeps its bridge: the upgrade checks
       // everything before it touches the pair, so on a throw the pair is still the bridge's. Refusing the draw instead dropped surfaces the bridge
-      // drew - the sky among them (run pad-xlate8).
+      // drew - the sky among them.
       try {
         // A depth-only recipe (a shadow caster, ps 0) runs its translation (translated_<vs>_0000000000000000, `--pixel none`) only with
         // native_translated_casters; otherwise the recipe's CPU positions draw it as before.
@@ -3598,7 +3564,7 @@ std::shared_ptr<const TitleSceneShaderPair> PairFor(const TitleSceneInputs& in, 
     pairs.emplace(key, shared);
     return shared;
   }
-  // No recipe: the table never had a bridge for this pair (264 of the 431 pairs the zone tour drew, run tour2). If the stage ships the offline
+  // No recipe: the table never had a bridge for this pair (most of the pairs a tour of every zone draws). If the stage ships the offline
   // translation of its own microcode, that needs no recipe - the pair is the translation alone, with no bridge to fall back to and none needed.
   if (REXCVAR_GET(native_scene_translated_pairs) && (pixel_hash != 0u || REXCVAR_GET(native_translated_casters))) {
     auto pair = std::make_shared<TitleSceneShaderPair>();
@@ -3623,7 +3589,7 @@ std::shared_ptr<const TitleSceneShaderPair> PairFor(const TitleSceneInputs& in, 
   }
   {
     // Measurement: a pair resolved to nothing, and what was looked for. The bank facade's 117ED964325D72C4/BCE66786F2B9A57A has its translation
-    // staged yet came out unpaired (pad-measure3); this says whether the lookup ran, with which name, and what it found.
+    // staged yet came out unpaired; this says whether the lookup ran, with which name, and what it found.
     static std::atomic<std::uint32_t> logged{0};
     if (logged.fetch_add(1, std::memory_order_relaxed) < 32u) {
       char name[96];
@@ -3743,7 +3709,7 @@ const ShaderArtifact& CheckerPixelArtifactFor(const ShaderArtifact& vertex_shade
 std::shared_ptr<const TitleSceneShaderPair> CheckerPairFor(std::uint64_t vertex_hash,
                                                            const std::vector<std::uint32_t>& vertex_words) {
   // The stream converters call this concurrently: unlocked, two inserts corrupted the tree and both threads spun inside find() forever, so the
-  // frame's capture waited on them and the guest on its retirement (run pad-xlate7, the hang after the level load).
+  // frame's capture waited on them and the guest on its retirement (a hang after the level load).
   static std::mutex mutex;
   static std::map<std::uint64_t, std::shared_ptr<const TitleSceneShaderPair>> pairs;
   std::lock_guard lock(mutex);
@@ -3811,7 +3777,7 @@ std::string AdmissionReason(const std::string& why) {
   return reason;
 }
 // A refused pair's guest microcode, once per hash, in the SDK's dump_shaders form (shader_<hash>.ucode.bin.vert|frag: host-order little-endian words -
-// measured byte for byte against the SDK's own dump of 59529EEA22EB82BE - named by GuestHash), so recomp/tools/native_pair_translate.py can
+// measured byte for byte against the SDK's own dump of 59529EEA22EB82BE - named by GuestHash), so an offline translation can
 // translate exactly the families a playtest found refused without an emulated run.
 void DumpRefusedUcode(const TitleSceneInputs& inputs, std::uint64_t vertex, std::uint64_t pixel) {
   const std::string directory = REXCVAR_GET(native_ucode_dump_dir);
@@ -3863,7 +3829,7 @@ std::map<PairKey, PairCount>& Census() {
   return census;
 }
 // native_convert_census_local: each converting thread counts into its own census under its own (uncontended) lock, and the readers merge
-// them; the shared census under ConvertMutex was two holds a draw from four threads (converter-investigation-2026-10-28.md #2).
+// them; the shared census under ConvertMutex was two holds a draw from four threads.
 struct LocalCensus {
   SpinMutex mutex;
   std::map<PairKey, PairCount> rows;
@@ -3941,7 +3907,7 @@ std::atomic<std::uint64_t> g_phase_ns[kPhases] = {};
 std::atomic<std::uint64_t> g_bytes_index{0}, g_bytes_stream{0}, g_bytes_shader{0}, g_bytes_texture{0}, g_texture_prepares{0};
 std::atomic<std::uint64_t> g_texture_nonzero{0}, g_texture_checked{0};
 // native_draw_phase_timing: the per-draw clock reads that only feed the census's timing line and the conversion timings (four
-// clock_gettime a draw on the guest's thread, ~0.45 ms of a heavy walk on the Deck, walk-investigation-2026-10-27.md); off reads none.
+// clock_gettime a draw on the guest's thread, measurable in a heavy walk on the Deck); off reads none.
 bool DrawPhaseTiming() {
   static const bool on = REXCVAR_GET(native_draw_phase_timing);
   return on;
@@ -4166,7 +4132,7 @@ void CensusCloseFrame() {
 
 // One cache for the whole scene path, so its hit and miss counts are the path's.
 TitleTextureCache& TextureCache() {
-  // native_texture_cache_mb: the conversion pool's CPU texture cache budget (ab426: still full at 128 MB, 8.5k evictions a run).
+  // native_texture_cache_mb: the conversion pool's CPU texture cache budget (128 MB is still full in play).
   static TitleTextureCache cache(size_t(std::clamp<std::uint32_t>(REXCVAR_GET(native_texture_cache_mb), 16u, 1024u)) << 20);
   static const bool configured = [] {   // native_texture_source_free: before the first prepare
     cache.set_source_free(std::min<std::uint32_t>(REXCVAR_GET(native_texture_source_free), 2u));
@@ -4176,8 +4142,8 @@ TitleTextureCache& TextureCache() {
   return cache;
 }
 
-// native_texture_preconvert (first-sight round, 2026-11-03). The level entry's first presents meet ~1,700 textures the session has not
-// converted (abdv504: 464 / 605 / 519 new on the 538 / 1,154 / 1,912-draw presents, tail waits 63 / 40 / 29 ms of texture conversion),
+// native_texture_preconvert. The level entry's first presents meet ~1,700 textures the session has not
+// converted (hundreds new on each of the first presents, with long tail waits for texture conversion),
 // while the conversion pool sat idle through the ~1.5 s of near-empty presents before them, with the zone's textures already loaded. A
 // session that finds no list records one: the fetch constants of every texture the cache converted from 0.5 s before the first frame of
 // 500+ records to 1 s after it, with the source hashes the conversion took. A session that finds one waits until the guest bytes of the
@@ -4192,7 +4158,7 @@ struct PreconvertMiss {
   bool hashed = false;
   bool pre = false;   // converted before the entry (its guest bytes were loaded in the gap, so it can identify the coming level)
 };
-// Per-level lists (2026-11-04, zl528: every not-yet-seen level's entry lost 5-10 vblanks; v1 recorded only the session's first entry).
+// Per-level lists (with v1, which recorded only the session's first entry, every not-yet-seen level's entry lost several vblanks).
 // A list is a file in native_texture_preconvert_dir named by its first sentinel's source hash. Its sentinels (first eight hashed textures)
 // identify the level by guest bytes, so no zone id is needed and a list can never replay on another level. The thread watches every
 // entry (the first frame of 500+ records after >= 1 s without one); between entries it polls each list's first sentinel (one hash a list
@@ -4524,7 +4490,7 @@ void StartTexturePreconvertImpl() {
       }
       // Between entries (no 500+ frame in the last 300 ms) and before any replay for the coming entry: look for the coming level's list.
       // native_texture_preconvert_own_samples: every list that qualifies in a gap is replayed once (a list of shared or load-screen textures
-      // that qualifies first no longer takes the gap's only replay; dp568c / dp568d), up to kGapReplayItems listed textures a gap.
+      // that qualifies first no longer takes the gap's only replay), up to kGapReplayItems listed textures a gap.
       if ((own_mode == 0u && replay_for_entry >= 0) || now - p.last_big_ns.load(std::memory_order_relaxed) < 300'000'000) continue;
       if (own_mode != 0u && gap_replayed_items >= kGapReplayItems) continue;
       if (!title_texture_source_hash().load(std::memory_order_relaxed) || !title_texture_source_watch().load(std::memory_order_relaxed))
@@ -4534,7 +4500,7 @@ void StartTexturePreconvertImpl() {
       std::int64_t best = -1;
       double best_score = 0.0;
       // The gap's first poll (300 ms after the last 500+ frame, before the level's data is loaded): what is resident now and was not at the
-      // entry is the load screen's own (dp568c-1: a 331-item list of load-screen textures qualified in every gap); it is left out too.
+      // entry is the load screen's own (a list of load-screen textures would otherwise qualify in every gap); it is left out too.
       if ((own_mode != 0u || own_log) && !gap_noted && !here.empty()) {note_here(false);gap_noted = true;}
       if ((own_mode != 0u || own_log) && own_dirty) rebuild_own();
       if (own_log && polls % 10u == 0u)
@@ -4731,7 +4697,7 @@ std::uint32_t WindowMode(std::uint32_t device) noexcept {
 
 // native_scene_adopt_constants: the draw hook has already computed the constants this draw leaves behind (prepare_title_indexed_constants:
 // the previous state, this draw's dirty banks, the shaders' defaults), and the title's own bank and default loads inside the draw then read
-// the same guest memory again into the observed state (ObserveDirty/ObserveDefaults: ~6% of the guest thread on a heavy view, perf-look20).
+// the same guest memory again into the observed state (ObserveDirty/ObserveDefaults: a measurable share of the guest thread on a heavy view).
 // Adopted, the observed state takes the captured one and those loads skip their reads. `verify` keeps the reads and compares at FinishDraw.
 // The captured constants are the held record's (t_held, which the draw keeps across the title's call): no copy of its own.
 struct AdoptedConstants {
@@ -5100,7 +5066,7 @@ struct SceneRecord {
   struct DeferredTail;
   std::unique_ptr<DeferredTail> deferred;
   // The tail of an earlier capture of this (recycled) record, kept for the next one: allocated on the guest's thread and freed on a stream
-  // worker for every draw, it was ~1.5 cpu-s of the render thread on the Deck (dk293-cpu). Unused with native_hot_tail.
+  // worker for every draw, it was a measurable share of the render thread on the Deck. Unused with native_hot_tail.
   std::unique_ptr<DeferredTail> spare_tail;
   // native_hot_tail: the finished tail, whose lean registers the conversion still reads; released to the freelist when ConvertRecord is done.
   std::unique_ptr<DeferredTail> finished_tail;
@@ -5256,7 +5222,7 @@ void PushHotTail(std::unique_ptr<DeferredTail> owned) {
   if (++batch.n >= 16u || !batch.batch) FlushHotTails();
 }
 // Draw records are reused (native_scene_recycle_records): every draw allocated and value-initialised a record - its inputs, texture
-// references and packet slot - on the guest's thread, ~5% of it on a heavy view (prof74-1). A finished frame's records are cleaned where
+// references and packet slot - on the guest's thread, a measurable share of it on a heavy view. A finished frame's records are cleaned where
 // the frame is released (the presenter, which freed them before) and handed back; the draw hook takes a clean one.
 // native_tail_line_cow: the capturing thread's lines, in 64 KB chunks reused from the first. A line is written once and read by every tail that
 // points to it; they are all finished (DeferredCapturesOutstanding() == 0: the counter drops after the tail's reads) before a reset, which
@@ -5318,7 +5284,7 @@ bool FillTailLines(SceneRecord::DeferredTail& tail, const std::uint8_t* host) {
   }
   return true;
 }
-// native_coherence_census: what of a heavy frame's converted draws is the same as the previous frame's (abstract-pipeline-coherence-2026-10-29.md).
+// native_coherence_census: what of a heavy frame's converted draws is the same as the previous frame's.
 // A draw's identity is its pair, index range and call (k-th draw of an identity matches the previous frame's k-th); for a matched translated
 // pair, each packet component is compared by hash and the constants vec4 by vec4. Runs where a batch is released, before its records are
 // cleaned, so the packets are intact; the conversion, the walk and the presenter are untouched.
@@ -5326,10 +5292,10 @@ namespace coherence {
 struct Entry {
   std::uint64_t identity = 0, pair = 0;
   std::uint64_t pipeline = 0, binding = 0, fetch = 0, system = 0, controls = 0, geometry = 0, view = 0, streams = 0;
-  // Content-keyed (round 2): the packet's vertex bytes and their placement, the decoded indices' source bytes and decode parameters, the
+  // Content-keyed: the packet's vertex bytes and their placement, the decoded indices' source bytes and decode parameters, the
   // fetch block with each vertex fetch constant's address bits cleared, and the pointer identities on their own.
   std::uint64_t vertices_content = 0, indices_content = 0, fetch_no_vertex_address = 0, vertices_pointer = 0, indices_pointer = 0;
-  // Round 3: the packet's fetch block itself, for the per-word diff of the relocation frames.
+  // The packet's fetch block itself, for the per-word diff of the relocation frames.
   std::array<std::uint32_t, 192> fetch_words{};
   // The fetch words the conversion reads for this pair (native_draw_templates' key): texture and sampler slots, vertex fetch type bits and
   // word 1, word 191's endian bits. Everything else in the block passes through.
@@ -5535,14 +5501,14 @@ struct Totals {
   std::uint64_t bytes = 0, changed_bytes = 0, vertex_const_equal = 0, pixel_const_equal = 0;
   std::array<std::uint64_t, 7> vertex_hist{};   // changed vertex vec4s a template hit: 0, 1-2, 3-4, 5-8, 9-16, 17-32, 33+
   std::uint64_t spans = 0, span_draws = 0, span8_draws = 0, span32_draws = 0, longest = 0;
-  // Round 2, content keys.
+  // Content keys.
   std::uint64_t tmpl_content = 0, tmpl_strict = 0, exact_content = 0;
   std::uint64_t miss_vertices = 0, miss_indices = 0, miss_fetch_nva = 0;
   std::uint64_t vertices_pointer_churn = 0, indices_pointer_churn = 0, fetch_only_vertex_address = 0;
   std::array<std::uint64_t, 4> streams{};   // address same / moved x bytes same / new
   std::array<std::uint64_t, 7> content_hist{};
   std::uint64_t c_spans = 0, c_span8_draws = 0, c_span32_draws = 0, c_longest = 0;
-  // Round 3: matched translated draws whose fetch block differs beyond the vertex fetch address bits: per word, how many draws and the
+  // Matched translated draws whose fetch block differs beyond the vertex fetch address bits: per word, how many draws and the
   // union of the changed bits.
   std::uint64_t fetch_diff_draws = 0, a1 = 0, fetch_read_miss = 0;
   std::array<std::uint32_t, 192> word_draws{}, word_bits{};
@@ -5800,7 +5766,7 @@ void RecycleRecords(std::vector<std::unique_ptr<SceneRecord>>& records) {
   static const bool recycle_inputs_inplace = REXCVAR_GET(native_recycle_inputs_inplace);
   if (thps::native_renderer::packet_vector_recycle_setting()) {
     // native_packet_vector_recycle: the converted packets' buffers go back to the converters' pool instead of to the allocator (the records
-    // hold the packets since native_convert_by_reference, so the discard path's harvest never saw them; walk-investigation-7 #1).
+    // hold the packets since native_convert_by_reference, so the discard path's harvest never saw them).
     thread_local std::vector<thps::native_renderer::DrawPacket*> packets;
     packets.clear();
     for (auto& record : records)
@@ -5815,7 +5781,7 @@ void RecycleRecords(std::vector<std::unique_ptr<SceneRecord>>& records) {
     record->refusal.clear();
     if (recycle_inputs_inplace) {
       // native_recycle_inputs_inplace: destroy and default-construct in place, instead of building a temporary and move-assigning it member
-      // by member (walk-investigation-7 #6). The same default-constructed inputs either way.
+      // by member. The same default-constructed inputs either way.
       static_assert(std::is_nothrow_default_constructible_v<TitleSceneInputs>);
       std::destroy_at(&record->inputs);
       std::construct_at(&record->inputs);
@@ -6055,10 +6021,10 @@ void StartReplay();
 }  // namespace
 void StartTexturePreconvert() {
   StartTexturePreconvertImpl();
-  static std::once_flag probe;   // native_first_view_seed_probe (gate 0, section 45): rides the presenter's start-up call
+  static std::once_flag probe;   // native_first_view_seed_probe: rides the presenter's start-up call
   std::call_once(probe, [] {
     first_view_seed::StartProbe();
-    first_view_seed::StartReplay();   // native_first_view_seed (section 46)
+    first_view_seed::StartReplay();   // native_first_view_seed
   });
 }
 std::string SeedDirectory() {
@@ -6168,8 +6134,8 @@ void PrewarmRecordPool() {
 }
 
 // decode_title_texture is a pure function of the six fetch words, and a frame binds a few hundred distinct ones some thousands of times
-// (2.7% of the guest thread on a heavy view, prof74-1). Memoized per thread, bounded. Only the source range is kept: the whole layout was
-// returned by value, its mip vector allocated and copied on every texture of every draw (9.5% of the draw hook on the centre roam, ctr-prof2).
+// (a measurable share of the guest thread on a heavy view). Memoized per thread, bounded. Only the source range is kept: the whole layout was
+// returned by value, its mip vector allocated and copied on every texture of every draw.
 struct TextureSourceRange {
   std::uint32_t address = 0;
   std::uint64_t bytes = 0;   // the base level's source and the mip tail's
@@ -6182,8 +6148,8 @@ TextureSourceRange CachedTextureLayout(const std::array<std::uint32_t, 6>& fetch
       return std::size_t(hash ^ (hash >> 32));
     }
   };
-  // Direct-mapped, one probe a lookup: the node map it replaces chased a pointer out of cache on every texture of every draw (7% of the
-  // draw hook on the Deck, dk176-cpu). A collision costs one decode, which is what a miss always cost.
+  // Direct-mapped, one probe a lookup: the node map it replaces chased a pointer out of cache on every texture of every draw (a measurable
+  // share of the draw hook on the Deck). A collision costs one decode, which is what a miss always cost.
   struct Slot {
     std::array<std::uint32_t, 6> fetch{};
     TextureSourceRange range{};
@@ -6269,7 +6235,7 @@ std::unordered_map<LeanPlanKey, const LeanPlan*, LeanPlanKeyHash>& LeanPlans() {
   return *plans;
 }
 std::atomic<std::uint64_t> g_lean_hits{0}, g_lean_snapshots{0}, g_lean_published{0}, g_lean_replaced{0};
-// native_walk_counters_local (walk-investigation-7 #3): a log-only per-draw counter is kept per thread and added to the shared one every 64
+// native_walk_counters_local: a log-only per-draw counter is kept per thread and added to the shared one every 64
 // counts, instead of a locked add every draw (each one waits for the walk's store buffer to drain). Returns the count after the add when it
 // flushed, else 0. Off: a locked add every time, returning the new count.
 std::uint64_t BumpCounter(std::atomic<std::uint64_t>& counter, std::uint32_t& pending) {
@@ -6555,7 +6521,7 @@ void FenceTailStream() {
   _mm_sfence();
   t_tail_streamed = false;
 }
-// native_engine_mesh_compact (scoping note section 39): the walk's compact capture of a covered mesh draw.
+// native_engine_mesh_compact: the walk's compact capture of a covered mesh draw.
 std::uint32_t EngineMeshCompactMode() {
   static const std::uint32_t mode = std::min<std::uint32_t>(REXCVAR_GET(native_engine_mesh_compact), 2u);
   return mode;
@@ -6568,7 +6534,7 @@ CompactCounts& CompactTotals() {
   static auto* counts = new CompactCounts();
   return *counts;
 }
-// Per walk thread, added to the totals every 4,096 compact draws (a shared add a draw was the walk-counter lesson, walk-investigation-7 #3).
+// Per walk thread, added to the totals every 4,096 compact draws (a shared add a draw is measurable, as native_walk_counters_local found).
 struct CompactLocal {
   std::uint64_t draws = 0, heads = 0, head_generic = 0, checked = 0, differ = 0, pre_nonempty = 0;
   void Flush() {
@@ -6773,7 +6739,7 @@ std::unique_ptr<SceneRecord> CaptureIndexedDraw(std::uint32_t device, std::uint3
       }
       // The per-thread copy of the observed constants is moved in (it is copied afresh from the device's state at the next draw).
       // Filled in place: a record's inputs are fresh here (RecycleRecords resets them), and building them aside and moving the large struct in
-      // was 7.6% of the draw hook on the Deck (dk207-cpu). A capture that throws leaves them fresh again, as the assignment did.
+      // was a measurable share of the draw hook on the Deck. A capture that throws leaves them fresh again, as the assignment did.
       if (replay) {replay->fallback = fallback;replay->defer_indices = defer_indices;}
       const bool deferred = may_defer && synthetic_indices == nullptr && !replay && REXCVAR_GET(native_deferred_capture);
       if (deferred && ceiling) {
@@ -6818,11 +6784,11 @@ std::unique_ptr<SceneRecord> CaptureIndexedDraw(std::uint32_t device, std::uint3
         if (pre_skip != 1u && compact_mode != 1u) tail->pre.clear();
         tail->base_vertex = base_vertex;tail->first_index = first_index;tail->raster = raster;
         tail->defer_indices = defer_indices;tail->snapshots = snapshots;
-        // Only the ranges the tail reads (kTailBlockRanges, 1.3 of the block's 12.5 KB): copying all but the banks was ~5% of the
-        // render thread on the Deck (dk234-pcpu).
+        // Only the ranges the tail reads (kTailBlockRanges, 1.3 of the block's 12.5 KB): copying all but the banks was a measurable share
+        // of the render thread on the Deck.
         if (std::uint64_t(device) + kDeviceBlockBytes > 0x100000000ull) throw std::runtime_error("Scene device block unreadable");
-        // From the block resolved once a frame: ReadVirtual took each range through its own checks (~4 cpu-s of the render thread on the
-        // Deck, dk304-cpu --frame-lines CaptureIndexedDraw).
+        // From the block resolved once a frame: ReadVirtual took each range through its own checks (a measurable share of the render
+        // thread on the Deck).
         UseDeviceBlock(device);
         const std::uint8_t* const host = t_observed_device.host;
         static const std::uint32_t line_cow = REXCVAR_GET(native_tail_line_cow);
@@ -7010,8 +6976,8 @@ std::unique_ptr<SceneRecord> CaptureIndexedDraw(std::uint32_t device, std::uint3
           draws = bytes = repeated = index_bytes = code_bytes = 0;
         }
       }
-      // Measurement: the index state of a draw into a depth target (the shadow casters). Their cascades hold fans converging on one point (pad-dv11
-      // cascade0/1.png): the restart enable (PA_SU_SC_MODE_CNTL bit 21), the restart value, the min/max clamp and what the decoder made of them.
+      // Measurement: the index state of a draw into a depth target (the shadow casters). Their cascades can hold fans converging on one
+      // point: the restart enable (PA_SU_SC_MODE_CNTL bit 21), the restart value, the min/max clamp and what the decoder made of them.
       if (render_target == 0u && record->inputs.index_sequence) {
         static std::atomic<std::uint32_t> logged{0};
         if (logged.fetch_add(1, std::memory_order_relaxed) < 24u) {
@@ -7088,7 +7054,7 @@ std::unique_ptr<SceneRecord> CaptureIndexedDraw(std::uint32_t device, std::uint3
     }
     // An indexed draw whose guest indices reach past its stream's fetch-constant extent: the console's vfetch reads guest memory at index x stride
     // with no bounds check. The span is read here, at the draw, while the title's buffer holds this draw's vertices. Reading it later, at
-    // conversion (b0dd009c), found the next draws' data in a per-frame buffer and drew flickering black wedges (pad-roam4); the slums wall
+    // conversion (b0dd009c), found the next draws' data in a per-frame buffer and drew flickering black wedges; the slums wall
     // (24A752FF1236C93E/54B895ACC5673694, indices to 1151 over a 620-vertex extent) and 0C9C861F0B07F49B/B6CE960981B58CC2 (145 over 73) are such
     // draws. A synthesised sequence (a non-indexed draw) is never extended: its count is ours.
     if (synthetic_indices == nullptr && REXCVAR_GET(native_scene_read_past_extent) && record->inputs.index_sequence &&
@@ -7230,7 +7196,7 @@ void PacketReuseCensus(const thps::native_renderer::TitleSceneInputs& in) {
                  100.0 * double(hits[5].load()) / e, 100.0 * double(hits[6].load()) / e);
   }
 }
-// native_draw_templates (abstract-pipeline-coherence-2026-10-29.md, design A1): persistent draw templates on the converter. A translated lean
+// native_draw_templates: persistent draw templates on the converter. A translated lean
 // draw whose every conversion input except its float constants, its bool/loop words, the vertex fetch addresses and the fetch words its pair
 // does not read equals a template's (compared, not hashed) takes the template's finished packet with those parts written from this draw: the
 // packet build, validation, admission and interning are skipped. Anything that differs, or any draw outside the eligible shape, converts as
@@ -7241,10 +7207,10 @@ std::uint32_t PersistentBlocksMode() {
   return mode;
 }
 namespace draw_templates {
-// The templates hold no strong reference to a texture snapshot, a stream snapshot or an index decode (dv413). dv412 held all three: the scene
+// The templates hold no strong reference to a texture snapshot, a stream snapshot or an index decode. Holding all three fails: the scene
 // texture cache evicts only entries nobody else holds (title_texture.cpp, use_count() == 1), so the templates pinned every texture they had
-// seen, the cache ran out of evictable entries ("Scene texture live ownership exceeds cache budget": draws refused - the frieze at node_06,
-// a pedestrian's legs at node_02, mk412t) and each texture miss walked the whole pinned cache under its mutex (the stream wait's p90, ab412).
+// seen, the cache ran out of evictable entries ("Scene texture live ownership exceeds cache budget": draws refused) and each texture miss
+// walked the whole pinned cache under its mutex.
 // The key compares those objects by control block (weak_ptr owner equivalence: a block is never reused while a weak reference names it), and
 // the packet's payload references are written from the draw on every hit.
 enum Reason : std::uint8_t {
@@ -7309,7 +7275,7 @@ struct Template {
   mutable std::atomic<bool> used{false};   // a hit took it since it was stored (the store's churn damping reads it)
   // The fetch words the conversion reads: the pair's texture and sampler slots (6 words each, each slot once), its vertex fetch constants
   // (word 0's type bits, word 1 whole) and word 191's endian bits. Every other word passes through to the packet and is taken from the draw.
-  // Last and interleaved (dv416): a compare touches read_count x 8 bytes, and the lines past them are never brought into the cache.
+  // Last and interleaved: a compare touches read_count x 8 bytes, and the lines past them are never brought into the cache.
   std::uint32_t read_count = 0;
   std::uint32_t touched_bytes = 0;   // the bytes up to the last used Read: what the probe prefetches
   struct Read {
@@ -7335,7 +7301,7 @@ struct Template {
 };
 using TemplatePtr = std::shared_ptr<const Template>;
 constexpr std::size_t kWays = 4;
-// Where the newest template's bytes are, so the probe can prefetch them without loading the template first (dv414: the hit path's cost was
+// Where the newest template's bytes are, so the probe can prefetch them without loading the template first (the hit path's cost is
 // cold misses - the template's first line, its read set, the packet's vectors - not instructions).
 struct Spans {
   std::array<const void*, 6> at{};
@@ -7422,8 +7388,8 @@ std::uint32_t StateFlags(const TitleIndexedConstants& s) {
 }
 void ReadMasks(const TranslatedPairAbi& abi, std::vector<std::pair<std::uint16_t, std::uint32_t>>& out) {
   out.clear();
-  // Each slot once: a pair's samplers name the fetch slots its textures do, so listing both doubled the set (dv414's 96-word cap then
-  // refused every pair with eight or more textures: store_refused 16k -> 1.35M, hits 75 -> 60%, vt414).
+  // Each slot once: a pair's samplers name the fetch slots its textures do, so listing both doubled the set (and a 96-word cap then
+  // refused every pair with eight or more textures).
   std::uint32_t slots = 0;
   for (const auto& t : abi.textures)
     if (t.fetch < 32u) slots |= 1u << t.fetch;
@@ -7711,7 +7677,7 @@ bool InstantiateRefs(const Template& t, const SceneRecord& record, const TitleSc
 // what Instantiate writes, after putting back every field the frame's composition and the convert stretch change in a packet (Restore). The
 // downstream writers are the converter's ApplyConvertStretch and ComposeSceneFrame's main and shadow passes (UndoConvertStretch,
 // StretchRt0ToFrame, the size, ids, target, initial attachment, depth bias and cull rewrites); mode 2 compares the result with a full
-// conversion, which covers any writer this list misses. An unclaimed slot holds no reference to a snapshot or a decode (dv413's rule).
+// conversion, which covers any writer this list misses. An unclaimed slot holds no reference to a snapshot or a decode (the templates' rule).
 struct alignas(64) BodySlot {
   std::atomic<std::uint8_t> busy{1};   // claimed by a hit until the recycler releases it; made claimed
   // native_engine_mesh_carry & 2: the releases of the slot's claims held so far (counted under busy), what the deferred-drop ring checks
@@ -7830,12 +7796,11 @@ constexpr std::size_t kHoldDrainLimit = 64;   // entries a release drains at mos
 // the slot is freed for the next claim and pushed with its template.
 void HoldRelease(BodySlot* s, std::shared_ptr<const void> owner) noexcept;
 std::atomic<std::int64_t> g_body_slots{0};
-constexpr std::int64_t kBodySlotLimit = 16384;   // ~3.5 KB each: ~56 MB at most; past it a hit copies (A1)
-// native_template_body_pool. The limit binds on the route: dk421-cpu / ab437 have 16,384 slots live from ~2.5 min on, and at the cliff
-// (dk421 198-202 s, 2,200-2,320 draws) 47-56% of template hits copy the template's packet at the limit ("copied: limit", 46-51% against
-// 47-56% body hits). That copy is 1.9 ms a present of the pool (Probe's emplace, its tcmalloc) and its destruction 2.6 ms of the recycler
-// (~DrawPacket / ~TexturePacket under RecycleRecords), against 0.34 for a slot's Drop. The slots are held by ~21k live templates, most of
-// them of views the route left (2,200 draws a frame need ~7k slots at three frames in flight). So the slots become one pool: never freed
+constexpr std::int64_t kBodySlotLimit = 16384;   // ~3.5 KB each: ~56 MB at most; past it a hit copies
+// native_template_body_pool. The limit binds in play: all 16,384 slots are live after a few minutes, and on heavy views about half of the
+// template hits copy the template's packet at the limit ("copied: limit"). That copy (Probe's emplace, its tcmalloc) and its destruction
+// (~DrawPacket / ~TexturePacket under RecycleRecords) cost far more than a slot's Drop. The slots are held by tens of thousands of live
+// templates, most of them of views the player left (2,200 draws a frame need ~7k slots at three frames in flight). So the slots become one pool: never freed
 // (a stale claimer can never touch freed memory), a dead template's slots go to a free list, and past the limit a hit takes a slot idle
 // for kPoolIdleFrames from its template. Ownership moves only while the mover holds the slot's busy flag, and a claim re-reads the
 // template's slot pointer after its busy exchange, so a claim of a slot that changed hands is undone.
@@ -8062,7 +8027,7 @@ void Flush(bool force = false) {
   }
 }
 // Every refused conversion while templates are on, and the texture cache's backpressure among them: a template must never change what
-// converts (dv412's pinning did, and a packet compare cannot see it). The verify gate reads these against a control run.
+// converts (pinning snapshots would, and a packet compare cannot see it). The verify mode reads these against a control run.
 void NoteRefusal(const std::string& reason) {
   if (Mode() == 0u) return;
   ++t_counts.refused;
@@ -9045,7 +9010,7 @@ std::optional<DrawPacket> ConvertSceneRecord(SceneRecord& record, const TextureP
     const bool translated_row = owned.shaders && owned.shaders->kind == thps::native_renderer::TitleSceneShaderKind::translated;
     // A translated draw whose indices reach past its stream's fetch-constant extent (5ED5A9A08B23A676/9567C79307ACC6F5, 9D52725F62846FF4/ED832229FD5D9B28,
     // 0C9C861F0B07F49B/B6CE960981B58CC2: the constant covers 52 of the 192 vertices the indices name). Reading the stream on to the index span
-    // (ceec1c87) drew exploding geometry - the bytes past the extent are not those draws' vertices (owner, run pad-roam1) - so the console does not
+    // (ceec1c87) drew exploding geometry - the bytes past the extent are not those draws' vertices - so the console does not
     // fetch them as vertices. The draw keeps every triangle its stream holds and drops the ones that name a vertex past it; before, the whole draw
     // was refused.
     if (translated_row && owned.shaders->translated && owned.index_sequence && !owned.index_sequence->triangles.empty() &&
@@ -9079,7 +9044,7 @@ std::optional<DrawPacket> ConvertSceneRecord(SceneRecord& record, const TextureP
       WidenPositionStride(layout, owned.vertices[1].bytes, owned.index_sequence.get(), owned.fetch_words[95 * 2 + 1] & 3);
       owned.positions = prepare_title_scene_positions(layout, owned.vertices[1].bytes, owned.fetch_words[95 * 2 + 1] & 3);
       // The sequence must address the positions it was decoded with. A draw whose indices reach past the stream is not geometry the guest could have drawn,
-      // and handing that to the GPU is a driver hang rather than a visible error (2026-10-21: Xid 109 CTX SWITCH TIMEOUT while driving, the presenter stuck
+      // and handing that to the GPU is a driver hang rather than a visible error (Xid 109 CTX SWITCH TIMEOUT, the presenter stuck
       // in vkQueueSubmit), so it is refused here and counted by reason - the same guard for a synthesised DrawPrimitive sequence and for a guest index
       // buffer whose header claims more vertices than the stream holds.
       if (owned.index_sequence && owned.positions && !owned.index_sequence->triangles.empty()) {
@@ -9114,7 +9079,7 @@ std::optional<DrawPacket> ConvertSceneRecord(SceneRecord& record, const TextureP
           owned.textures[slot]->source_size() != record.textures[slot].size)
         throw Error(ErrorCode::invalid_input, "scene texture differs from its reference");
       // native_convert_quiet: two shared adds a texture and a read of the snapshot's texture bytes (a line of a snapshot the other threads
-      // share) only to count them (dk404-cpu: TexturePacket::bytes 0.18 ms of pool CPU a heavy present under this line).
+      // share) only to count them (TexturePacket::bytes, measurable pool CPU on a heavy present).
       if (!ConvertQuiet()) {
         g_texture_prepares.fetch_add(1, std::memory_order_relaxed);
         if (owned.textures[slot]) g_bytes_texture.fetch_add(owned.textures[slot]->texture.bytes().size(), std::memory_order_relaxed);
@@ -9148,7 +9113,7 @@ std::optional<DrawPacket> ConvertSceneRecord(SceneRecord& record, const TextureP
                       owned.textures[slot]->texture.bytes().size(), owned.fetch_words[1]);
         }
       }
-      // (The V1696 contract diff's dump moved to DumpDrawInputs at the guest draw hook: it is keyed to the draw, decodes the blocks before writing
+      // (The contract diff's dump is DumpDrawInputs at the guest draw hook: it is keyed to the draw, decodes the blocks before writing
       // pixels, and works in both builds. The first version here wrote the compressed stream as RGBA and fired on the family's first draw.)
       if (owned.textures[slot] && REXCVAR_GET(native_scene_probe)) {
         // Diagnostic: how much of what the draw samples is non-zero. A resolve target nothing has written reads as zero.
@@ -9506,12 +9471,12 @@ void UndoConvertStretch(thps::native_renderer::DrawPacket& packet) {
   kept.frame = 0u;
 }
 
-// native_block_heap (presenter serial-work round 3): a translated packet's five guest blocks, in lean_block_layout's places (the bool/loop
+// native_block_heap: a translated packet's five guest blocks, in lean_block_layout's places (the bool/loop
 // block zero when the packet has none, as the presenter's copy writes it), into a new block of the ring buffer's heap. The presenter binds
 // them in place while the sizes are the ones written and (for the system block) no writer has changed the block since. A chain op is left
 // out (it is never a lean draw), and so is a packet with a block over the presenter's fixed binding range (a lean decline).
 // The heap's own counts (placed, refused) are the presenter's log line: no shared counter here.
-// Round 4 (2026-11-01): the parts are written with streaming stores, whole 64-byte lines (each part's place is 256-aligned and its space
+// The parts are written with streaming stores, whole 64-byte lines (each part's place is 256-aligned and its space
 // rounded up to 256, so a part's last line stays in its own space; the bytes past a part's end are not the packet's in either path, and
 // nothing reads them as such). The ring is write-combined memory, where a plain store is weakly ordered too, so this is the same traffic as
 // memcpy's; what it removes is libc's choice of copy per size (rep movsb from 4 KB) and any read for ownership. One sfence at the end
@@ -9753,7 +9718,7 @@ void ConvertRecord(SceneRecord& record, const TextureProvider& textures) {
           const std::uint32_t physical = (packet->fetch_data()[fetch * 6u + 1u] & 0x1FFFFFFFu) & ~0xFFFu;
           ResolvedTarget resolved;
           // The registry keeps a destination as its object's E-range address with the top bits masked (E77FE000 -> 077FE000), while a texture fetch
-          // holds the true physical address, which the 0xE0000000 window offsets by one 4 KB page (077FF000; measured, run pad-fog2). Both are tried.
+          // holds the true physical address, which the 0xE0000000 window offsets by one 4 KB page (077FF000; measured). Both are tried.
           if (!ResolvedTargetForPhysical(physical, &resolved) && !(physical >= 0x1000u && ResolvedTargetForPhysical(physical - 0x1000u, &resolved))) {
             static std::atomic<std::uint32_t> missed{0};
             if (missed.fetch_add(1, std::memory_order_relaxed) < 6u) {
@@ -9812,9 +9777,9 @@ void ConvertRecord(SceneRecord& record, const TextureProvider& textures) {
           packet->textures[index].guest_address = ((packet->fetch_data()[fetch * 6u + 1u] & 0x1FFFFFFFu) & ~0xFFFu) | 0xA0000000u;
           // The native resolve holds R, G, B, A where the guest's memory held B, G, R, A for the fetch's selectors (the chain's fetches name
           // (Z, Y, X, W)): X and Z swap in the program's swizzle for this fetch. Without it the chain's output had red and blue exchanged
-          // (run chainon122: an orange sky).
+          // (an orange sky).
           // Only a k_8_8_8_8 fetch: the depth resolve (k_32_FLOAT, selectors X, Y, 1, 1) has no Z, and swapping it made the brightpass and the
-          // DoF composite read a constant for depth - no DoF, and the bloom unmasked (run nttm137-1).
+          // DoF composite read a constant for depth - no DoF, and the bloom unmasked.
           const std::int32_t at = packet->texture_swizzles_offset;
           const bool rgba8 = (packet->fetch_data()[fetch * 6u + 1u] & 0x3Fu) == 6u;
           if (rgba8 && fetch < 32u && at >= 0 && std::size_t(at) + 64u <= packet->system_constants.size() * 4u) {
@@ -9973,7 +9938,7 @@ void ConvertRecord(SceneRecord& record, const TextureProvider& textures) {
         if (on && packet->abi == DrawPacket::Abi::scene_translated_v1) LogPacketConstants(*packet, record.render_target);
       }
       std::string why;
-      // A draw that writes no colour (colour mask 0: the depth-only 117ED964325D72C4 draws with no pixel program, measured in pad-measure2) has
+      // A draw that writes no colour (colour mask 0: the depth-only 117ED964325D72C4 draws with no pixel program) has
       // nothing for a checker to stand in for; painting one put magenta where the console draws nothing.
       // Admitted once: the test below and the refusal after it asked twice for every packet (the second always a repeat of a pass).
       const std::uint64_t slow_admit0 = t_slow.on ? SlowNow() : 0;
@@ -10175,9 +10140,9 @@ class StreamTextures {
     if (persist) return PersistGet(fetch);
     return FrameGet(fetch);
   }
-  // native_texture_front_persist (converter round, 2026-11-08): the texture provider was ~3.1 ms of converter CPU a heavy present on pb570st
-  // (pr570is-1, 13.7%): each frame every thread's front starts empty, so each key goes once a frame through the frame table, the kept map's
-  // lock and find (0.60 ms a present) and its proof. Here a thread keeps its places across frames: a place is this frame's answer when the
+  // native_texture_front_persist: the texture provider was a large share of converter CPU on a heavy present: each frame every
+  // thread's front starts empty, so each key goes once a frame through the frame table, the kept map's
+  // lock and find and its proof. Here a thread keeps its places across frames: a place is this frame's answer when the
   // kept map's rule holds for it - the snapshot was verified through the texture cache fewer than kKeptFrames frames ago (the epoch the kept
   // entry carried) and its source pages (and mips') are unwritten since its watch stamp - proved once a frame per place (later hits in the
   // frame are the same proof); otherwise the key takes the frame path, whose answer refills the place.
@@ -10186,7 +10151,7 @@ class StreamTextures {
     std::shared_ptr<const TitleTextureSnapshot> snapshot;
     std::uint64_t prepared = 0, checked = 0;
   };
-  // Two ways a set (pr571: a direct-mapped 2,048 places missed 55% of lookups - keys of one frame evicting each other), the older way refilled.
+  // Two ways a set (a direct-mapped 2,048 places missed half the lookups - keys of one frame evicting each other), the older way refilled.
   static constexpr std::size_t kPersistSets = 4096;
   std::shared_ptr<const TitleTextureSnapshot> PersistGet(const std::array<std::uint32_t, 6>& fetch) {
     thread_local std::unique_ptr<std::array<std::array<PersistPlace, 2>, kPersistSets>> places;
@@ -10243,11 +10208,11 @@ class StreamTextures {
   static inline thread_local std::uint64_t t_shared_prepared = 0;
   std::shared_ptr<const TitleTextureSnapshot> FrameGet(const std::array<std::uint32_t, 6>& fetch) {
     // The calling thread's own slot first: a texture this thread has already taken this frame, with no lock. The shared map's mutex and
-    // call_once at every sampled texture of every draw were ~8 cpu-s of the stream workers on the Deck (dk293-cpu), contended by four threads.
+    // call_once at every sampled texture of every draw were a large share of the stream workers on the Deck, contended by four threads.
     Slot* slot = OwnSlot();
     if (slot == nullptr) return Shared(fetch);
     // Direct-mapped, one probe: the node map it replaces allocated a node for each texture a thread took and hashed into cold buckets
-    // (~2 cpu-s of the stream workers on a heavy view, dk349-cpu). A key whose place another holds goes to the shared map, as a miss did.
+    // (a measurable share of the stream workers on a heavy view). A key whose place another holds goes to the shared map, as a miss did.
     const FetchKey key{fetch};
     auto& front = (*slot->front)[FetchKeyHash{}(key) % kFront];
     if (front.snapshot && front.key == key) {
@@ -10264,7 +10229,7 @@ class StreamTextures {
     }
     return snapshot;
   }
-  // native_engine_mesh_carry & 4: a persistent object's texture slot, carried across frames (a weak reference: dv413's template rule).
+  // native_engine_mesh_carry & 4: a persistent object's texture slot, carried across frames (a weak reference: the draw templates' rule).
   struct Carried {
     std::weak_ptr<const TitleTextureSnapshot> snapshot;
     std::array<std::uint32_t, 6> fetch{};
@@ -10277,8 +10242,8 @@ class StreamTextures {
     static auto* totals = new CarryTotals();
     return *totals;
   }
-  // The converting thread's counts, added to Carries() every 4,096 lookups (section 32: one shared counter bumped at every lookup by four
-  // threads was part of the 1.26 ms/f of section 31's cold lookups).
+  // The converting thread's counts, added to Carries() every 4,096 lookups (one shared counter bumped at every lookup by four
+  // threads is a cold line at every lookup).
   struct CarryCounts {
     std::uint64_t lookups = 0, carried = 0, proved = 0, frame = 0, refills = 0, unproved = 0, rehit = 0;
     std::uint64_t checked = 0, same = 0, equal = 0, proof_checked = 0, proof_differ = 0;   // differ: counted at once (Carries)
@@ -10310,7 +10275,7 @@ class StreamTextures {
     return stamp && TextureUnwritten(layout.address, std::uint32_t(layout.source_bytes), stamp) &&
            (!layout.mip_source_bytes || TextureUnwritten(layout.mip_address, std::uint32_t(layout.mip_source_bytes), stamp));
   }
-  // The once-a-frame proof of a carried snapshot (section 32). The kept map's rule, read from the snapshot's mirror without the shard's
+  // The once-a-frame proof of a carried snapshot. The kept map's rule, read from the snapshot's mirror without the shard's
   // lock: a kept entry names it (kept_prepared != 0), verified through the texture cache fewer than kKeptFrames frames ago, its source and
   // mip pages unwritten since its stamp; the use is recorded on the snapshot (kept_used, which Take reads with the entry's own `used`).
   // When the rule does not hold, Prepare's outcome is taken without the frame table: unless the kept entry names another snapshot that its
@@ -10361,7 +10326,7 @@ class StreamTextures {
       }
     }
     if (ok) {
-      TextureCache().mark_used(*carried);   // the recency a cache hit gives it, as a stamp the eviction reads (section 32)
+      TextureCache().mark_used(*carried);   // the recency a cache hit gives it, as a stamp the eviction reads
       carried->carry_checked.store(epoch, std::memory_order_release);
     }
     return ok;
@@ -10411,8 +10376,8 @@ class StreamTextures {
     __builtin_prefetch(&(*slot->front)[FetchKeyHash{}(FetchKey{fetch}) % kFront]);
   }
   // The frame's map is sharded by key under spin locks, and the thread that inserts an entry prepares it while the others that want it spin:
-  // one std::mutex and a call_once a first use per thread were about half of the 51 cpu-s under StreamTextures on the Deck (dk304-cpu:
-  // the lock's futex, the once's TLS and pthread_once, the hash nodes), contended by four threads.
+  // one std::mutex and a call_once a first use per thread were about half of the time under StreamTextures on the Deck (the lock's
+  // futex, the once's TLS and pthread_once, the hash nodes), contended by four threads.
   std::shared_ptr<const TitleTextureSnapshot> Shared(const std::array<std::uint32_t, 6>& fetch) {
     const FetchKey key{fetch};
     const std::size_t hash = FetchKeyHash{}(key);
@@ -10530,7 +10495,7 @@ class StreamTextures {
           auto& kept = KeptFor(fetch);
           std::lock_guard lock(kept.mutex);
           Kept& value = kept.map[FetchKey{fetch}];
-          SetKept(value, entry->value.snapshot, epoch);   // and the snapshots' kept mirrors (native_engine_mesh_carry & 4, section 32)
+          SetKept(value, entry->value.snapshot, epoch);   // and the snapshots' kept mirrors (native_engine_mesh_carry & 4)
           NoteKept(hint, kept, &value);
         }
       } catch (...) {
@@ -10541,7 +10506,7 @@ class StreamTextures {
 
  public:
   // The frame's entries, taken out for whoever releases them later (a batch, on the recycler's thread): clearing them here was ~2% of the
-  // guest's render thread on the Deck (hundreds of entries and their snapshots, dk234-pcpu).
+  // guest's render thread on the Deck (hundreds of entries and their snapshots).
   std::shared_ptr<void> Take() {
     struct Taken {
       std::array<std::unordered_map<FetchKey, std::shared_ptr<Entry>, FetchKeyHash>, kShards> entries;
@@ -10722,7 +10687,7 @@ class StreamTextures {
   }
   // native_texture_frame_table=1: the map's lookup and insert (Shared) on the table. The entry is held by its place until Take or Clear,
   // which run only when no thread is inside Get, so this lookup keeps a plain pointer: no shared_ptr copy (two refcount adds on a line
-  // the four converting threads share, shared_ptr_base 1087/1068 0.38 ms a heavy present in dk404-cpu) and no node or bucket array.
+  // the four converting threads share) and no node or bucket array.
   std::shared_ptr<const TitleTextureSnapshot> TableShared(Shard& shard, const FetchKey& key, std::size_t hash, const std::array<std::uint32_t, 6>& fetch) {
     Entry* entry = nullptr;
     KeptHint* hint = nullptr;
@@ -10809,8 +10774,8 @@ class StreamTextures {
     std::shared_ptr<const TitleTextureSnapshot> snapshot;
     std::uint64_t prepared = 0, used = 0;
   };
-  // native_kept_textures_sharded: by key over kKeptShards locks (one std::mutex for every unique texture of four threads was ~0.4 ms a heavy
-  // frame, converter-investigation-2026-10-28.md #8); off, every key is in the first.
+  // native_kept_textures_sharded: by key over kKeptShards locks (one std::mutex for every unique texture of four threads was measurable on a
+  // heavy frame); off, every key is in the first.
   static constexpr std::size_t kKeptShards = 16;
   struct KeptShard {
     std::mutex mutex;
@@ -10869,7 +10834,7 @@ class StreamConverter {
     }
     if (wake) Notify();
   }
-  // native_trim_converter_wake (scoping note section 50): read once.
+  // native_trim_converter_wake: read once.
   static bool TrimWake() {
     static const bool on = REXCVAR_GET(native_trim_converter_wake);
     return on;
@@ -11218,7 +11183,7 @@ class StreamConverter {
     static const bool lockfree = REXCVAR_GET(native_stream_done_lockfree);
     if (lockfree) {
       // native_stream_done_lockfree: the done lock and the wake only when WaitFor is waiting (a lock and notify every record of four threads,
-      // converter-investigation-2026-10-28.md #11). Store then load, both seq_cst, against WaitFor's increment then predicate: one of the two
+      // in the converters). Store then load, both seq_cst, against WaitFor's increment then predicate: one of the two
       // sees the other, so a waiter is never left asleep.
       record.converted.store(true, std::memory_order_seq_cst);   // the last touch of the record
       if (waiters_.load(std::memory_order_seq_cst) != 0) {
@@ -11319,9 +11284,9 @@ std::vector<ResolveMarker>& Resolves() {
   static std::vector<ResolveMarker> markers;
   return markers;
 }
-// native_convert_slab (presenter-investigation-5 P3): the packets of one frame's records, in queue order, in 2 MB huge-page regions, so a
-// frame converted by reference (native_convert_by_reference) is read from contiguous memory and not from records ~12 KB apart (ab369ref's
-// compose regression). Filled under QueueMutex, taken by BeginFrame into the frame's batch, destroyed with it after its records.
+// native_convert_slab: the packets of one frame's records, in queue order, in 2 MB huge-page regions, so a
+// frame converted by reference (native_convert_by_reference) is read from contiguous memory and not from records ~12 KB apart (which
+// slows composing). Filled under QueueMutex, taken by BeginFrame into the frame's batch, destroyed with it after its records.
 class FrameSlab {
  public:
   using Slot = std::optional<DrawPacket>;
@@ -11344,7 +11309,7 @@ class FrameSlab {
     }
   }
   // The next slot (index == the queue position the record takes), not touched here: the walk queues it and the converter constructs it
-  // (SceneRecord::packet); constructing it on the walk was a cold line a draw, +0.5 ms of walk at 1,500+ draws (ab378).
+  // (SceneRecord::packet); constructing it on the walk was a cold line a draw.
   Slot* Next(std::uint8_t** live) {
     const std::size_t i = used_;
     if (i / kPerRegion >= regions_.size()) regions_.push_back(TakeRegion());
@@ -11393,7 +11358,7 @@ std::uint8_t g_stream_set = 0;
 // not complete. A guest file read waits for it as for a deferred capture (DeferredCapturesOutstanding); the next BeginFrame waits for it.
 std::atomic<std::uint32_t> g_tail_frames_pending{0};
 // Three texture sets: the set a released frame used comes round again two frames later. With two, the next release waited for the frame
-// before it, whose tail the presenter completes only when it reaches that frame's conversion (dv462: 1 wait of ~20-25 ms a 600 frames).
+// before it, whose tail the presenter completes only when it reaches that frame's conversion (an occasional long wait).
 // With three it waits for the frame before that, which the presenter has finished converting before it took the last frame (Post).
 std::atomic<std::uint32_t> g_set_pending[kStreamSets] = {0, 0, 0};   // the same, by the frame's texture set
 std::mutex g_tail_done_mutex;
@@ -11780,7 +11745,7 @@ std::vector<DrawPacket> TakeChain() {
 // have never been through the conversion, and a wrong index sequence would feed garbage geometry into a pass rather than merely leaving a hole.
 REXCVAR_DEFINE_BOOL(native_scene_nonindexed, true, "Native",
                     "Record DrawPrimitive (non-indexed) draws into the scene by synthesising their index sequence, instead of counting them as drawn where "
-                    "the native path cannot see them. On by default since 2026-10-22: every owner pad run and tour since 2026-10-21 ran with it.");
+                    "the native path cannot see them. On by default.");
 
 // The index sequence of a non-indexed draw: (primitive type, vertex count) -> the vertices in the order the topology names them. The hooked call
 // (sub_823B4308) is the 360 D3D's DrawVertices, and its last argument is a *vertex* count: the title's own callers pass `quads << 2` with
@@ -11852,7 +11817,7 @@ void LogPairConstants(const SceneRecord& record) {
   }
   if (std::find(wanted.begin(), wanted.end(), pixel) == wanted.end()) return;
   const auto& c = record.inputs.shader_state.constants;
-  // A register the title never wrote is unowned: TitleShaderConstants throws on it (rcpass fx640-off crashed on the first such read), so each
+  // A register the title never wrote is unowned: TitleShaderConstants throws on it (an unguarded read crashes), so each
   // read is guarded and an unowned one is printed as '?'.
   const auto read = [&](bool pixel_bank, std::uint32_t r, std::array<std::uint32_t, 4>* out) {
     try {
@@ -11944,7 +11909,7 @@ void LogPacketConstants(const DrawPacket& packet, std::uint32_t render_target) {
 REXCVAR_DEFINE_BOOL(native_scene_vertex_after_bind, true, "Native",
                     "Read a draw's vertex microcode again after the guest draw call returns: its shader binder (823C28D8 -> 823C1C98) patches the "
                     "program in place for the draw's vertex declaration after the native hook ran, so the hook alone saw the previous declaration's "
-                    "patch (pad-absurd: a stride-6 caster over a 32-byte mesh read colours and UVs as positions - the tutorial's shadow planes). "
+                    "patch (a stride-6 caster over a 32-byte mesh read colours and UVs as positions - the tutorial's shadow planes). "
                     "Off queues the hook's copy as before.");
 
 namespace {
@@ -11998,7 +11963,7 @@ bool ReleaseSnapOn() {
   static const bool on = TailAsyncMode() == 1u && REXCVAR_GET(native_stream_tail_release_snap);
   return on;
 }
-// native_corun_idle bit 1 (diagnostic, scoping note section 51): a covered deferred record is not converted. Its tail is taken and released
+// native_corun_idle bit 1 (diagnostic): a covered deferred record is not converted. Its tail is taken and released
 // exactly as FinishDeferredCapture would (the release-snapshot state machine, the spare / hot tail, the outstanding count), and the record
 // is refused, so the presenter leaves it out and the GPU never draws it. The walk captured it in full. Returns whether it idled the record.
 bool CorunIdleConverter(SceneRecord& record) {
@@ -12177,8 +12142,8 @@ void FinishDeferredCapture(SceneRecord& record) {
   else record.spare_tail = std::move(record.deferred);   // kept with the record for its next capture
   CountDeferredFinished();
 }
-// native_engine_mesh: phase 2b of the engine-level render hook (recomp/notes/native-renderer/engine-render-hook-scoping-2026-11-05.md,
-// section 12). A covered world-mesh draw (engine_mesh_verify.h's tag: sub_82359E88 from the walk's type-1 dispatch, no stream override,
+// native_engine_mesh: phase 2b of the engine-level render hook. A covered world-mesh draw (engine_mesh_verify.h's tag: sub_82359E88 from
+// the walk's type-1 dispatch, no stream override,
 // identity world, plain branch) whose persistent object exists converts from it: the capture tail and the conversion are skipped.
 // The object is built from the draw's last template body hit (the template that proved the draw's packet, the stream snapshots and the index
 // decode that hit used, the draw's raster, programs, lean plan and texture slots). Its key is the verify's model 5: the tag (mesh pointer +
@@ -12198,7 +12163,7 @@ void FinishDeferredCapture(SceneRecord& record) {
 // template (MakeTemplate), so those draws keep today's path. Any check that fails converts the draw the usual way.
 // native_engine_mesh_check=N: every Nth draw that would take the path is converted the usual way (that packet draws) and compared with the
 // persistent packet the path would have drawn.
-// Gate 0 of the first-view conversion seed (scoping note section 45): the recorder (which objects a zone's first view builds, with the guest
+// The first-view conversion seed's measurement: the recorder (which objects a zone's first view builds, with the guest
 // ranges they prove) and the residency probe (when those ranges hold the recorded bytes during a load). Measurement only; neither changes a
 // conversion.
 namespace first_view_seed {
@@ -12378,7 +12343,7 @@ void StartProbe() {
     }
   }).detach();
 }
-// The seed itself (section 46): the records of a level's first view as the conversion read them, replayed in the load screen.
+// The seed itself: the records of a level's first view as the conversion read them, replayed in the load screen.
 // One record, as written; a seed is read only by the binary that wrote it (the header carries sizeof(SeedHeader) and the file's magic).
 struct SeedHeader {
   std::int64_t wall_ms = 0;
@@ -12632,7 +12597,7 @@ struct SeedTotals {
   std::atomic<std::uint64_t> hits{0}, adopted{0}, checks{0}, check_equal{0}, check_differ{0};
   std::atomic<std::uint64_t> polls{0}, polls_skipped{0}, adopt_carried{0};
   // Hits on objects of seed origin (built by the replay, or their adopted copies) by [kind * 2 + copied]: a hit that found its template's
-  // body slots all busy copies the template's packet (section 48: the replayed level's instance hits copied more).
+  // body slots all busy copies the template's packet (the replayed level's instance hits copy more).
   std::array<std::atomic<std::uint64_t>, 4> origin{};
   std::array<std::atomic<std::uint64_t>, 32> fail{};   // a seeded object's failed hits, by engine_mesh::Reason
   std::atomic<std::int64_t> replay_cpu_us{0}, replay_wall_us{0};
@@ -12649,7 +12614,7 @@ bool CheckSeeded() { return (ReplayMode() & 4u) != 0u; }
 thread_local bool t_fast_seeded = false;   // the hit Fast is proving is a seeded object's
 void StartReplay();   // defined after engine_mesh
 
-// ---- native_first_view_seed_selfrecord: the seed recorded on the player's device (owner decision P3; the plan's "Owner decisions" note).
+// ---- native_first_view_seed_selfrecord: the seed recorded on the player's device (the seed is not shipped).
 // The writer thread (every 500 ms) feeds the raw chunks the engine-mesh builds produced to seed_selfrecord::Trimmer, which keeps what
 // first_view_seed.py trim --keep-first keeps (byte-identical: tests/native_seed_selfrecord_test.cpp + tools/seed_selfrecord_equiv.sh), and, once
 // no entry window is open, writes the session's file atomically. Nothing here runs on the presenter or a converter beyond WriteBuild's own
@@ -12791,8 +12756,8 @@ std::uint32_t Lean() {
   static const std::uint32_t bits = REXCVAR_GET(native_engine_mesh_lean);
   return bits;
 }
-// native_engine_mesh_carry: 2 held references, 4 object-held texture snapshots, 8 verify, 16 the stamp-aware page clock (scoping note
-// sections 30.3 / 31 / 32 / 34). 1 is ignored: section 30.3 named the page clock "bit 1", but the shipped launch.args (carry=7) set 1 while
+// native_engine_mesh_carry: 2 held references, 4 object-held texture snapshots, 8 verify, 16 the stamp-aware page clock. 1 is ignored:
+// the page clock was once "bit 1", but the shipped launch.args (carry=7) set 1 while
 // it did nothing, so the clock took the value 16.
 std::uint32_t Carry() {
   static const std::uint32_t bits = [] {
@@ -12813,7 +12778,7 @@ std::uint32_t Carry() {
   }();
   return bits;
 }
-// Bit 2's record part: a hit's record takes no stream / index / texture / shader references. Their readers after ConvertRecord (section 31):
+// Bit 2's record part: a hit's record takes no stream / index / texture / shader references. Their readers after ConvertRecord:
 // the packet (which holds them through the slot), engine_mesh_verify::Compare (raster only), ConvertRecord's tail (the packet, lean_constants),
 // RecycleRecords (resets them) and native_coherence_census (reads in.shaders and the stream / index identities: this part is off with it).
 bool CarryLight() {
@@ -12897,7 +12862,7 @@ struct Shard {
   std::deque<std::pair<std::uint64_t, std::uint32_t>> order;   // keys in insertion order with their epoch: an older epoch's go a few an insert
   std::uint32_t epoch = 0;
 };
-constexpr std::uint32_t kSweep = 8;   // older-epoch objects destroyed per insert (em553b: dropping a whole shard at a zone event stalled)
+constexpr std::uint32_t kSweep = 8;   // older-epoch objects destroyed per insert (dropping a whole shard at a zone event stalls)
 std::array<Shard, kShards>& Shards() {
   static auto* shards = new std::array<Shard, kShards>();   // never destroyed: converters may run during teardown
   return *shards;
@@ -13145,7 +13110,7 @@ void AdoptSeeded(const Object& o, const TitleSceneInputs& in) {
     const int n = std::popcount(c->texture_used);
     c->carried = std::make_unique<StreamTextures::Carried[]>(n);
     // The texture slots this hit just refilled go with the copy (a carried slot is a weak reference proved again each frame, so it is the
-    // same answer either way; without it the copy's first hit asks the frame table again for every slot: ab596's +28k refills a run).
+    // same answer either way; without it the copy's first hit asks the frame table again for every slot).
     if (o.carried) {
       std::unique_lock<SpinMutex> lock(const_cast<Object&>(o).carry_mutex, std::try_to_lock);
       if (lock.owns_lock()) {
@@ -13241,7 +13206,7 @@ bool BytesHold(Object& o, bool& written, const PreStreams* pre = nullptr) {
   }
   return BytesCompare(o, pre);
 }
-// native_corun_idle bits 8 / 16 (diagnostic, scoping note section 51): the proof's bytes counted per converter thread (logged every 2^20
+// native_corun_idle bits 8 / 16 (diagnostic): the proof's bytes counted per converter thread (logged every 2^20
 // proofs: compares, bytes of vertex streams and of indices read, each read twice - the guest's and the held copy), and with bit 8 the proof
 // skipped (taken as holding: the picture may be wrong where the title rewrote a buffer).
 bool CorunProofCount(const Object& o) {
@@ -13782,7 +13747,7 @@ void AfterConvert(SceneRecord& record) {
       if (t->stream_used[k] && ArmTextureWatch(o->stream_address[k], std::uint32_t(o->streams[k]->size())) == 0u) stamp = 0u;
     g.arms.fetch_add(1, std::memory_order_relaxed);
     if (stamp != 0u && mesh_census::On()) {
-      // Gate 0: what this arm watches, and where the mesh's resource headers are (mesh+64 VB, mesh+92 IB; the IB's +24 base).
+      // The census: what this arm watches, and where the mesh's resource headers are (mesh+64 VB, mesh+92 IB; the IB's +24 base).
       thps::engine_mesh_carry::ArmInfo info;
       info.mesh = record.engine_tag.mesh;
       std::uint32_t vb = 0, ib = 0, base = 0;
@@ -13834,7 +13799,7 @@ void AfterConvert(SceneRecord& record) {
   Insert(std::move(o));
 }
 }  // namespace engine_mesh
-// native_first_view_seed's replay (section 46): the seed files' groups, polled for residency; a group whose level turned resident (in its
+// native_first_view_seed's replay: the seed files' groups, polled for residency; a group whose level turned resident (in its
 // recorded order) is rebuilt record by record on nice-19 threads and converted twice through ConvertRecord (store, then the body hit that
 // builds the object), outside any frame.
 namespace first_view_seed {
@@ -13848,7 +13813,7 @@ struct SeedGroup {
   std::int64_t prev = -1;               // the group before it in its file (the previous level of the recorded order)
   std::vector<std::uint32_t> records;   // in build order
   std::vector<std::array<Range, 3>> sentinels;
-  std::vector<std::array<Range, 3>> spread;   // native_first_view_seed_sentinels: records spread over the build order (section 52)
+  std::vector<std::array<Range, 3>> spread;   // native_first_view_seed_sentinels: records spread over the build order
   bool same_level = false;   // the recording found the group before it still resident at its entry (an entry inside one level)
   bool accepted = false;     // its level order held this session (an in-level group follows its level's first group)
   std::int64_t take_us = -1;   // the recording's largest heavy-present take in the entry's first 2 s (-1: not recorded)
@@ -13871,7 +13836,7 @@ Seed& TheSeed() {
   return *seed;
 }
 // Shutdown (Quiesce): the replay workers and the residency poll read guest memory, and they are detached. Upstream's teardown unmaps guest
-// memory while they still run (q625/q627: every cp run of the ported build faulted at exit on a replay worker); the fork's exit never
+// memory while they still run (the ported build faulted at exit on a replay worker); the fork's exit never
 // unmapped it. Quiesce stops new work and waits for the pieces in flight; a thread that sees g_stop returns.
 std::atomic<bool> g_stop{false};
 std::uint32_t g_in_flight = 0;   // under TheSeed().mutex
@@ -13992,7 +13957,7 @@ bool LoadSeedBytes(const std::string& path, const std::vector<char>& bytes, std:
       indexed.push_back(r);
       if (group.sentinels.size() < 8u) group.sentinels.push_back({x[0], x[1], x[2]});
     }
-    // Spread sentinels (section 52): N records at evenly spaced places in the build order. A group of <= 8 records (a trimmed level) has
+    // Spread sentinels: N records at evenly spaced places in the build order. A group of <= 8 records (a trimmed level) has
     // only its first eight, so nothing changes for it.
     static const std::uint32_t spread_n = std::min<std::uint32_t>(REXCVAR_GET(native_first_view_seed_sentinels), 64u);
     if (spread_n != 0u && indexed.size() > 8u) {
@@ -14138,9 +14103,8 @@ bool OrderHolds(const Seed& seed, std::size_t i, const std::set<std::size_t>& be
 }
 void StartReplayNow();
 std::size_t LoadSelfFiles(std::size_t first_index, Seed& seed);
-// The seed files are read and parsed on a thread of their own, not on the presenter's start-up call that starts the replay (section 48:
-// pb596fs parsed its 68 MB there, ~200 ms before the presenter's first frame; that moved the guest vblank grid against the display's flip
-// grid, and the seed arm drew the vphase class < 5 ms - +1.9 lost vblanks a run on its own - 13 of 28 runs against 5 of 28 off).
+// The seed files are read and parsed on a thread of their own, not on the presenter's start-up call that starts the replay (parsing tens
+// of MB there delays the presenter's first frame, which moves the guest vblank grid against the display's flip grid and costs lost vblanks).
 void StartReplay() {
   if ((ReplayMode() & 3u) == 0u || engine_mesh::Mode() == 0u) return;
   std::thread([] {
@@ -14200,7 +14164,7 @@ std::size_t LoadSelfFiles(std::size_t first_index, Seed& seed) {
 void StartReplayNow() {
   Seed& seed = TheSeed();
   std::string files_cvar = REXCVAR_GET(native_first_view_seed_file);
-  std::replace(files_cvar.begin(), files_cvar.end(), '+', ',');   // '+' too: the A/B scripts split their cvar lists on ','
+  std::replace(files_cvar.begin(), files_cvar.end(), '+', ',');   // '+' too: some launch scripts split their cvar lists on ','
   std::stringstream list(files_cvar);
   std::size_t files = 0;
   for (std::string path; std::getline(list, path, ',');)
@@ -14236,9 +14200,9 @@ void StartReplayNow() {
         const std::int64_t cpu0 = ThreadCpuUs();
         try {
           // The level began drawing (a frame of 500+ records since the group was accepted): the rest is left to the frame path - a replay
-          // beside the entry's first views competes with them (ab595: the session's first level, found resident after its entry).
-          // (b) The texture preconvert's replay first: while it runs, the seed waits (the two share the load screen's idle cores; ab595fpd
-          // pushed the preconvert into the entry). The seed's texture lookups then find what it converted.
+          // beside the entry's first views competes with them (e.g. the session's first level, found resident after its entry).
+          // (b) The texture preconvert's replay first: while it runs, the seed waits (the two share the load screen's idle cores; otherwise
+          // the preconvert can be pushed into the entry). The seed's texture lookups then find what it converted.
           static const std::uint32_t yield_mode = REXCVAR_GET(native_first_view_seed_yield);
           while (yield_mode == 2u && Preconvert().replaying.load(std::memory_order_acquire) &&
                  g_last_heavy_ns.load(std::memory_order_relaxed) <= group.started_ns.load(std::memory_order_relaxed)) {
@@ -14282,11 +14246,10 @@ void StartReplayNow() {
     std::int64_t cluster_ms = 0;
     // native_first_view_seed_poll_grace_ms: no hashing in steady play. The poll runs in a load (no 500+ record frame in the last 300 ms -
     // the only time a group is replayed) and for the grace after a level began drawing (the session's first level turns resident ~30 ms
-    // after its entry, and its groups must be seen for the next level's order rule). ab596 (section 48): every group's sentinels were
-    // hashed every 50 ms from the first level load to exit (~4 cpu-ms/s, ~2 MB of guest ranges a poll).
-    // The grace is the session's first drawing only (ab597: a grace after every light stretch polled the first 3 s of every heavy hold -
-    // inschool_00's 230-record view before its 2,500-record turn - and 70% of the session); later levels turn resident ~400 ms before their
-    // entry, inside the load.
+    // after its entry, and its groups must be seen for the next level's order rule). Polling always would hash every group's sentinels
+    // every 50 ms from the first level load to exit (megabytes of guest ranges a poll).
+    // The grace is the session's first drawing only (a grace after every light stretch would poll the first seconds of every heavy hold,
+    // most of the session); later levels turn resident ~400 ms before their entry, inside the load.
     const std::int64_t grace_ns = std::int64_t(REXCVAR_GET(native_first_view_seed_poll_grace_ms)) * 1'000'000;
     std::int64_t first_draw_ns = 0;   // the first poll that found a level drawing
     for (;;) {
@@ -14362,9 +14325,9 @@ void StartReplayNow() {
         g.accepted = true;
         if (g.outstanding.load(std::memory_order_acquire) != 0u) continue;
         // (a) Only where the recording saw the presenter wait on the conversion at the entry's heavy presents: elsewhere the frame path keeps
-        // up and a replay only takes the load screen's cores from the texture preconvert (ab595fpd: funpark centre).
-        // Judged by the level's first group (its load): the level's in-level groups hold first sights of its first views too (ab595cpf,
-        // the first group alone: inschool's take stayed 11 ms).
+        // up and a replay only takes the load screen's cores from the texture preconvert.
+        // Judged by the level's first group (its load): the level's in-level groups hold first sights of its first views too (the first
+        // group alone leaves the entry's conversion wait in place).
         static const std::int64_t min_take_us = std::int64_t(REXCVAR_GET(native_first_view_seed_min_take_ms)) * 1000;
         const SeedGroup* root = &g;
         while (root->same_level && root->prev >= 0) root = &seed.groups[std::size_t(root->prev)];
@@ -14547,7 +14510,7 @@ std::uint64_t DeferredCapturesOutstanding() noexcept {
   return DeferredCount() + (S3Idle() ? 0u : 1u) + g_tail_frames_pending.load(std::memory_order_acquire);
 }
 namespace {
-// native_issue_batch (walk-investigation-5 design C): the thread that takes the frames (BeginFrame's) holds its records and queues them N at a
+// native_issue_batch: the thread that takes the frames (BeginFrame's) holds its records and queues them N at a
 // time under one QueueMutex hold and one Enqueue, in order; every reader of the queue on that thread flushes first. A record's deferred
 // capture is still counted when it is issued, so a file read that waits for the outstanding captures (WaitForWalkBeforeRead) waits for it.
 thread_local bool t_issue_batching = false;
@@ -14630,19 +14593,19 @@ const TitleShaderConstants* HeldConstants(std::uint32_t device) {
   return &t_held->inputs.shader_state.constants;
 }
 // The program each vertex object (and variant) last loaded, as patched: the binder patches only when the declaration changes, and the draws after that
-// run the program the GPU already holds - the last patch, not the object's own copy (pad-bindlog: one patch, then four 4A38 draws without one).
+// run the program the GPU already holds - the last patch, not the object's own copy (e.g. one patch, then four 4A38 draws without one).
 // What each device's GPU runs now: the binder loads a program only when the shader or the declaration changed, either the object's own microcode
 // (in place, patched for its declaration and kept so while the declaration repeats) or a patched command-buffer copy; the draws between run
 // what was loaded last. Keyed by device, not by object: an object-keyed "last patch" handed a draw on the in-place path the command-buffer copy
-// another declaration had needed (dv33: exploding geometry, flickering clothes).
+// another declaration had needed (exploding geometry, flickering clothes).
 struct LoadedVertexProgram {
   std::uint32_t object = 0, variant = 0;
   SharedWords words;   // shared with the in-place cache below: a bind that patched nothing hands out the words it copied before
 };
 // The programs the binder ran in place (823C2790 returned nonzero), by object and variant, as copied after the bind that last patched them.
 // The in-place bind patches the object's microcode only when its record does not match the declaration (it calls the patcher 823C1C98,
-// whose hook drops the object here); otherwise the microcode is what the earlier copy read. A copy and byte swap at every bind was ~3.5% of
-// the guest's render thread on the Deck (dk234-pcpu). The guest's thread only (the binder runs inside the draw).
+// whose hook drops the object here); otherwise the microcode is what the earlier copy read. A copy and byte swap at every bind was a measurable
+// share of the guest's render thread on the Deck. The guest's thread only (the binder runs inside the draw).
 // Entries hold for the frame they were copied in (g_stream_frame_epoch): a zone load can free an object and allocate another at its address.
 struct InPlaceProgram {
   std::uint64_t epoch = 0;
@@ -14783,7 +14746,7 @@ class Sequencer {
       const std::uint64_t published = published_.load(std::memory_order_acquire);
       if (at >= published) {
         // native_s3_wake_every set: caught up, it sleeps at once. The 100 us poll kept it runnable through every walk (an event every
-        // 2-5 us), ~80% of its CPU, taken from the title's main thread on the Deck's cores (s3-handover-investigation-2026-10-28.md).
+        // few us), most of its CPU, taken from the title's main thread on the Deck's cores.
         if (wake_every_ == 0u && std::chrono::steady_clock::now() - last_work < std::chrono::microseconds(100)) {
           __builtin_ia32_pause();
           continue;
@@ -15057,7 +15020,7 @@ void NoteInPlaceVertexBind(std::uint32_t device, std::uint32_t object, std::uint
     SharedWords words;
     const std::uint64_t epoch = g_stream_frame_epoch.load(std::memory_order_relaxed);
     // The frame's programs by object (native_in_place_program_cache): only kept, and only looked up, when that cache is on - two hash
-    // lookups a bind for nothing were ~0.7 cpu-s of the Deck's render thread with it off (dk304-cpu).
+    // lookups a bind for nothing were measurable on the Deck's render thread with it off.
     const bool cache = REXCVAR_GET(native_in_place_program_cache);
     InPlaceProgram* entry = nullptr;
     if (cache) {
@@ -15083,7 +15046,7 @@ void NoteInPlaceVertexBind(std::uint32_t device, std::uint32_t object, std::uint
 
 // Measurement (native_stream_change_log): whether a draw's vertex bytes are still being written after the draw - the skater is skinned on the
 // CPU into stream 0, and a copy taken at the draw that misses a later write would give the shadow pass and the main pass different poses (the
-// clothing flicker, pad-dv34-funpark). Two checks: the same buffer with different contents at two draws a few milliseconds apart, and a recent
+// clothing flicker). Two checks: the same buffer with different contents at two draws a few milliseconds apart, and a recent
 // draw's buffer re-read later that no longer matches what the draw copied.
 void NoteStreamContents(const SceneRecord& record) {
   struct Seen {
@@ -15204,8 +15167,8 @@ void FinishDraw() {
         const auto found = DeviceLoadedPrograms().find(record->device);
         if (found != DeviceLoadedPrograms().end() && found->second.object == std::uint32_t(record->inputs.shader_state.vertex_shader) &&
             found->second.variant == record->inputs.vertex_variant && found->second.words.size() == record->inputs.vertex_code.size()) {
-          // Compared where it is: the common case is the hook's own copy, and a copy of the words a draw only to compare them was ~1.5%
-          // of the guest thread (perf-look20).
+          // Compared where it is: the common case is the hook's own copy, and a copy of the words a draw only to compare them was
+          // measurable on the guest thread.
           unchanged = found->second.words == record->inputs.vertex_code;
           if (!unchanged) bound = found->second.words;
           cached = true;
@@ -15254,7 +15217,7 @@ void FinishDraw() {
     }
   }
   // The vertex fetch constants: the call's state flush writes the draw's streams into the device's fetch block (device + 1024). Read before the
-  // call, fetch 95 can still be the previous mesh's buffer - a stride-6 caster over a 32-byte mesh stayed in pad-bind after the program re-read.
+  // call, fetch 95 can still be the previous mesh's buffer - a stride-6 caster over a 32-byte mesh stayed after the program re-read.
   // A user-pointer draw's stream is its own argument, set at capture (SubmitDrawPrimitive): the block never names it.
   if (record->deferred) {
     // The helper compares and rebinds (FinishDeferredCapture): the fetch block the record holds is only computed there.
@@ -15434,8 +15397,8 @@ std::array<MoviePageEntry, 8> g_movie_pages{};
 std::atomic<std::uint32_t> g_movie_page_count{0};
 // native_offscreen_movie_own_target: the targets indexed scene draws have gone to this run (RT0, the shadow cascades, the chain's targets); a Bink
 // strip's target of its own is never one of them. Written only when a thread's draw target changes (a few times a frame).
-// native_offscreen_movie_recent_scene_target: the title frees render targets and reuses their addresses (owner rc8 pass, log 018: Skater
-// Selection's Bink target 40060F50 had been a 1040x584 target earlier in the session), and a session past 32 targets filled the record, which then
+// native_offscreen_movie_recent_scene_target: the title frees render targets and reuses their addresses (Skater
+// Selection's Bink target 40060F50 can have been a 1040x584 target earlier in the session), and a session past 32 targets filled the record, which then
 // counted every target as the scene's. Either way no movie page was noted again, the strip stayed on the UI layer and covered the lineup. With
 // the cvar each entry keeps the frame it was last drawn into (or resolved with a clear: RT0's end-of-frame resolve, also on a frame that is only a
 // full-screen movie), a target counts as the scene's only for kRecentSceneFrames after that, and a full record replaces its oldest entry.
@@ -15793,7 +15756,7 @@ bool SubmitDrawPrimitive(std::uint32_t device, std::uint32_t primitive, std::uin
       record->refusal = "native_movie_skip_open_draw: the first draw of a newly opened movie (planes not decoded yet)";
   }
   // DrawPrimitiveUP: the vertices are the call's argument (r6, stride r7). The title's D3D copies them into the command buffer and points the
-  // hardware's fetch 95 there, so the device's fetch block still names whatever it held (address 0 for the Bink quad, run fmv108-1). The stream
+  // hardware's fetch 95 there, so the device's fetch block still names whatever it held (address 0 for the Bink quad). The stream
   // is the argument's bytes, placed at their own physical address, and fetch 95 names it (vertex type 3, 8-in-32 endian, the size in dwords).
   record->chain = chain;
   if (user_vertices != 0u && record->refusal.empty()) {
@@ -16047,7 +16010,7 @@ void NoteResolvedTarget(std::uint32_t physical_base, std::uint32_t width, std::u
       // The latest resolve wins. A guest address is not a resource identity: the title frees a surface when a zone or level section changes and reuses the
       // same block for a different texture object, at the same or another size. Keeping the first object seen meant the new object was never recognised
       // as a resolve destination, so the inset's quad fell through to the ordinary sheet path and sampled guest memory this path never wrote - the inset
-      // that went black after a zone change and stayed black (2026-10-21).
+      // that went black after a zone change and stayed black.
       if (target.object != object || target.width != width || target.height != height) {
         static std::atomic<std::uint32_t> updates{0};
         if (updates.fetch_add(1, std::memory_order_relaxed) < 8u)
@@ -16898,7 +16861,7 @@ SceneBatchPtr BeginFrame() {
     const auto take_started = wait_census ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     {
       // Released now, as the clear did, but on the recycler's thread: carried with the frame's batch they stayed live until it was
-      // presented, and a zone load then held two frames of textures - 3 'live ownership exceeds cache budget' refusals in the dv241 sweep.
+      // presented, and a zone load then held two frames of textures - 'live ownership exceeds cache budget' refusals.
       if (!REXCVAR_GET(native_stream_texture_release_async)) StreamConverter::Get().textures(batch->stream_set).Clear();
       auto taken = StreamConverter::Get().textures(batch->stream_set).Take();
       if (REXCVAR_GET(native_stream_texture_release_async) && REXCVAR_GET(native_scene_recycle_async)) {
@@ -16986,7 +16949,7 @@ SceneFrame ConvertFrame(SceneBatchPtr batch_owner, std::vector<ResolveMarker>* r
   // The presenter converts the frame's draws in order. A draw that converts to nothing leaves no packet, so a resolve's position is the
   // number of packets queued before it, not the number of draws.
   const auto started = std::chrono::steady_clock::now();
-  // By reference the packets stay in their records (a 1,240 B move per draw was 0.64 ms of the heavy present's take, presenter-investigation-4 N1).
+  // By reference the packets stay in their records (a 1,240 B move per draw was a measurable share of the heavy present's take).
   const bool by_reference = REXCVAR_GET(native_convert_by_reference);
   SceneFrame scene;
   scene.packets_.reserve(records.size());
@@ -17010,7 +16973,7 @@ SceneFrame ConvertFrame(SceneBatchPtr batch_owner, std::vector<ResolveMarker>* r
   std::map<std::tuple<std::string, std::uint64_t, std::uint64_t>, std::uint64_t> frame_refusals;
   // Only the checker cvar sets a packet's checker flag, so without it the loop leaves the packets untouched (their first touch was 0.45 ms here).
   const bool checkers = REXCVAR_GET(native_missing_material_checker);
-  static const bool corun_idle_present = (REXCVAR_GET(native_corun_idle) & 2u) != 0u;   // diagnostic (section 51)
+  static const bool corun_idle_present = (REXCVAR_GET(native_corun_idle) & 2u) != 0u;   // diagnostic
   for (std::size_t i = 0; i < records.size(); ++i) {
     before[i] = scene.packets_.size();
     auto& done = *records[i];
@@ -17375,7 +17338,7 @@ void DumpStage0Texture(std::uint32_t device, const std::string& path) {
   }
 }
 
-// ---- The V1696 contract diff dump, keyed to one draw ----------------------------------------------------------------
+// ---- The contract diff dump, keyed to one draw ----------------------------------------------------------------------
 namespace {
 struct DumpState {
   std::mutex mutex;
@@ -17431,7 +17394,7 @@ std::string HashBytes(const std::vector<std::uint8_t>& bytes) { return Hex64(Fnv
 // are the same draw measured at the same boundary and can be diffed field by field.
 void DumpDrawInputs(std::uint32_t device, std::uint32_t primitive, std::uint32_t base_vertex, std::uint32_t first_index,
                     std::uint32_t index_count) noexcept {
-  // Read once: copying three string cvars at every draw was ~0.04 ms of a heavy walk with the dump off (walk-investigation-2026-10-27.md).
+  // Read once: copying three string cvars at every draw was measurable in a heavy walk with the dump off.
   static const std::string family = REXCVAR_GET(native_texture_dump_family);
   static const std::string wanted_vertex = REXCVAR_GET(native_texture_dump_vs);
   static const std::string wanted_pixel = REXCVAR_GET(native_texture_dump_ps);
@@ -17942,10 +17905,10 @@ void TraceIndexed(std::uint32_t device, std::uint32_t primitive, std::uint32_t b
 }
 
 // native_chain_ordered (default off while it is built): the title's postfx chain - its rect draws into the chain's targets and the resolves between
-// them - captured as scene draws and composed in order after the scene (facts/notes: postfx-color-target-1-plan.md, "The ordered chain").
+// them - captured as scene draws and composed in order after the scene.
 REXCVAR_DEFINE_BOOL(native_chain_ordered, true, "Native",
                     "Capture the title's postfx chain (bloom, blur, exposure, the final grading draw) as ordered passes after the scene. On by "
-                    "default (owner, 2026-10-25: tests run with postfx on; off, the native frame lacks the grade and the horizon haze).");
+                    "default (off, the native frame lacks the grade and the horizon haze).");
 bool ChainOrdered() { return REXCVAR_GET(native_chain_ordered); }
 
 bool ChainRectProgramBound() {
@@ -18516,7 +18479,7 @@ void Compare(const Tag& tag, const DrawPacket* packet, const TitleRasterState& r
         Extract(Class(c), *packet, primitive, base_vertex, first_index, index_count, render_target, now[c]);
       {
         // The slot (mesh, epoch, view, sub) last held another mesh's validation words: the address was reused or the mesh changed in place
-        // (dv412 / dv413's hazard). The new key starts its own object; the old one is never matched again.
+        // (the reused-address hazard). The new key starts its own object; the old one is never matched again.
         Model& model = s.model[0];
         const std::uint32_t shard = std::uint32_t(tag.mesh_key >> 60) & (kShards - 1u);
         std::lock_guard lock(model.slot_mutex[shard]);

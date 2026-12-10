@@ -1,5 +1,5 @@
-// thps_p8_pipeline_cook: the pipeline half of "Prepare graphics" (owner decision 2026-11-20, shader cooking before Play;
-// recomp/gui/src/native_pipeline_cook.h has the store layout, key and receipt).
+// thps_p8_pipeline_cook: the pipeline half of "Prepare graphics" (shader cooking before Play;
+// gui/src/native_pipeline_cook.h has the store layout, key and receipt).
 //
 //   thps_p8_pipeline_cook --recipe <native-pipeline-recipe-v1.tsv> --set <translated set dir> [--shaders <dir>]...
 //                         (--output <dir> | --publish <store>) [--nice N]

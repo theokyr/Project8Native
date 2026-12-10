@@ -44,7 +44,7 @@ REXCVAR_DEFINE_BOOL(guest_native_d3d_submit, false, "Guest",
 // to compare against a body that runs entirely as written.
 REXCVAR_DEFINE_BOOL(guest_native_d3d_submit_force_async_clear, false, "Guest",
                     "Force the D3D submission async flag clear while a native replacement runs the "
-                    "guest body (A/B for the callee-saved register question).");
+                    "guest body (to compare for the callee-saved register question).");
 
 // Whether the submission hooks take their own native path, or run the guest body as written. The
 // distinction matters because the two kinds of hook in this file are not equally risky: some only

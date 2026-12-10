@@ -284,7 +284,7 @@ void TestDisplayCurrentRunRequestDistinguishesUnknownAndSparseDefaults() {
             model.performance_restart_required(),
         "malformed Display witness does not erase independent Performance truth");
 }
-// --- v1 Settings (plan M4): Choices / Step / Select / Reset / ResetAll --------
+// --- v1 Settings: Choices / Step / Select / Reset / ResetAll ------------------
 void TestV1StepResetAndChoices() {
   const std::vector<thps::DisplayOption> displays = {
       {-1, "Game default"}, {0, "DP-1"}, {1, "HDMI-A-1"}};

@@ -1,5 +1,5 @@
-// "What Play will use" - the three read-only lines on the Play section (plan
-// 2.5), built from the same LauncherSettingsModel the argv renderer reads, with
+// "What Play will use" - the three read-only lines on the Play section,
+// built from the same LauncherSettingsModel the argv renderer reads, with
 // "Game default" resolved into words wherever the launcher can know the answer.
 //
 // Pure: no RmlUi, no SDL, no clock. The model is the requested state the next

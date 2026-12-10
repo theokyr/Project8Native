@@ -1,6 +1,6 @@
-// The title's frame-rate lock interval, capped at one vblank (recomp/facts/cutscene-speed-2026-11-22.md).
+// The title's frame-rate lock interval, capped at one vblank.
 //
-// sub_82327EE0 (the render thread's frame end, decomp bulk/hand_misc_functions_s.cpp) takes the lock the scripts request each frame
+// sub_82327EE0 (the render thread's frame end) takes the lock the scripts request each frame
 // (data_826E4F68[0], script global 0x7C22B645: 0 off, 1 = 60 fps, 2 = 30 fps) into data_82779C00 and waits that many vblanks a frame.
 // The front end and the in-level cutscenes request 2. Until guest_vblank_consumer_once the vblank counter counted two a tick, so a
 // 2-vblank lock elapsed in one tick and every build since the port showed menus and cutscenes at 60 fps (and played the cutscenes
@@ -17,7 +17,7 @@
 REXCVAR_DEFINE_UINT32(guest_frame_lock_max_interval, 1, "Guest",
                       "Cap the frame-rate lock the title's scripts request (data_826E4F68: 1 = 60 fps, 2 = 30 fps in the front end and "
                       "in-level cutscenes) at this many vblanks. 0 leaves the title's request alone. 1 keeps menus and cutscenes at 60 fps "
-                      "once guest_vblank_consumer_once counts the vblank once (cutscene-speed-2026-11-22.md).");
+                      "once guest_vblank_consumer_once counts the vblank once.");
 
 #if !defined(__APPLE__) || defined(THPS_P8_SDK_UPSTREAM)   // upstream codegen: weak thunks on Mach-O, hooks override them
 REX_HOOK_RAW(sub_82327EE0) {

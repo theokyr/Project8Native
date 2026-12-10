@@ -5,8 +5,8 @@
 // frame began. On the console that loop spins on a core of its own; here the counter is advanced by the guest's
 // vblank consumer sub_82397570, which the interrupt DPC thread dispatches once a vertical blank
 // (interrupt_dpc.h), so the render thread burns a host core polling a value that changes 60 times a second.
-// Measured on the Deck (dk199-cpu1, centre route, 1280x800): the lock's two loops are 15-41% of the guest
-// render thread's 0.85 CPUs, on a 4-core machine whose presenter and conversion threads are competing for it.
+// On the Deck the lock's two loops are a large share of the guest render thread's time, on a 4-core machine
+// whose presenter and conversion threads are competing for it.
 //
 // The hook blocks at that one call site until the counter reaches the target or one vblank period has gone by,
 // whichever is first, and then returns the counter exactly as the generated accessor does - so the loop sees
@@ -33,34 +33,34 @@ REXCVAR_DEFINE_BOOL(guest_frame_lock_wait, true, "Guest",
                     "Block the render thread in the title's frame-rate lock (sub_82327EE0 at 0x823280D0) until the vblank "
                     "counter reaches the frame's target, instead of polling it");
 REXCVAR_DEFINE_UINT32(guest_frame_lock_catch_up, 1, "Guest",
-                      "A late frame starts the next one at once instead of waiting out a whole vblank (walk-investigation-8): at the lock's "
+                      "A late frame starts the next one at once instead of waiting out a whole vblank: at the lock's "
                       "re-align read (0x823280C8, reached only when the frame missed its target) the accessor returns one less, so the title "
                       "stores target = now and the wait falls through. One present a vblank (0x82327FCC) still holds. 0 off, 1 on, 2 count "
-                      "the late frames only. Default 1 since 2026-11-04 (owner: single-digit ms latency accepted; ab524cl / ab525cl / ab527cn).");
+                      "the late frames only. Default 1.");
 REXCVAR_DEFINE_UINT32(guest_walk_start_defer_us, 0, "Guest",
-                      "records-2100-2026-10-30.md section 3: with guest_frame_lock_catch_up=1, a late frame whose hand-over waited for the "
+                      "With guest_frame_lock_catch_up=1, a late frame whose hand-over waited for the "
                       "presenter starts the next walk at once, so the walk and the converters run beside the presenter's whole frame and slow it "
                       "(validate and classify double when the walk starts within its first ~1.9 ms). This sleeps at the catch-up fall-through for "
                       "min(that hand-over's wait - 0.3 ms, N us) first: time the worker would have spent waiting at the next hand-over anyway, "
                       "moved to the row's start. No added work, no queued frame (the walk samples input later for the same present); only timing "
                       "changes. 0 off.");
 REXCVAR_DEFINE_UINT32(guest_frame_lock_spin_us, 0, "Guest",
-                      "spike-walk-2026-10-31: in the frame-rate lock's wait (0x823280D0), sleep only until this many microseconds before the "
+                      "In the frame-rate lock's wait (0x823280D0), sleep only until this many microseconds before the "
                       "next vblank is due (the DPC's last tick + one period) and poll the counter from there, so the walk starts when the "
                       "counter advances instead of after the condvar wake. The loop sees the same counter values in the same order (the "
                       "console spun here); the target, the counter and the frame's inputs are unchanged. Only on a pinned walk core "
                       "(native_walk_core / auto), whose core is the render worker's alone. The poll gives up 1 ms past the due time and "
                       "blocks as before. 0 off.");
 
-// cutscene-cpu-2026-12-10.md (public #17, loud fans in cutscenes): the main thread's own pacing loop, in its ring wait sub_8235DF50 at
+// #17 (loud fans in cutscenes): the main thread's own pacing loop, in its ring wait sub_8235DF50 at
 // 0x8235DFD8, is `while (now < *(u64)0x827FB168) now = sub_82397698();` with the interval the scripts set in global 0xE8DE9454
 // (data_827FB170). Gameplay sets 0 and never enters it; in-level cutscenes set 2, and there the Main XThread spun on the counter for
-// 96% of its time (0.98 CPUs against 0.28-0.40 in gameplay, CPU power 6.3 W against 2.4 W on the Deck, beta binary). Same treatment
+// nearly all of its time, at several times gameplay's CPU power on the Deck. Same treatment
 // as the render thread's lock below: block until the counter reaches the target or a vblank period has gone by, and return the
 // counter as the generated accessor does, so the loop sees the same values in the same order.
 REXCVAR_DEFINE_BOOL(guest_main_pace_wait, true, "Guest",
                     "Block the main thread in its frame pacing loop (sub_8235DF50 at 0x8235DFD8: the scripts' interval, 2 in in-level "
-                    "cutscenes) until the vblank counter reaches the target, instead of polling it (cutscene-cpu-2026-12-10.md)");
+                    "cutscenes) until the vblank counter reaches the target, instead of polling it");
 
 namespace thps::native_runtime {
 bool WalkPinned();   // native_runtime_core.cpp

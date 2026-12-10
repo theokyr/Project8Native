@@ -18,7 +18,7 @@ void TitleRasterState::emit(uint32_t first,uint64_t dirty,uint32_t source,ReadUi
     // Bit b (MSB first) is register first+b; the highest set bit is the last register named.
     if(uint64_t(first)+uint64_t(63-std::countr_zero(dirty))>UINT32_MAX) throw Error(ErrorCode::invalid_input,"Raster destination overflow");
     // Each field has one destination, so the fields the mask names are found by testing each field's bit (39 tests), not by scanning every
-    // field for each of 64 bits (`emit` was ~0.44 ms of a heavy frame's walk, walk-investigation-3 #2). The words are read first and
+    // field for each of 64 bits (`emit` was a measurable share of a heavy frame's walk). The words are read first and
     // written after, so a failed read leaves the state as it was.
     std::array<uint32_t,count> values;
     std::bitset<count> hit;

@@ -38,8 +38,8 @@ constexpr bool dof_color_control(std::uint32_t value) {
 }
 constexpr std::uint32_t kDofDepthControl = 0x708574u;
 
-// Twenty-two guards share this refusal and it named none of them, so a sweep reporting 391
-// of them said only that something in here said no. Naming the calling line costs one line
+// Twenty-two guards share this refusal and it named none of them, so a run reporting
+// them said only that something in here said no. Naming the calling line costs one line
 // and no call-site changes, and it is the difference between a class and a place. The text
 // before the line is unchanged so the reason still keys the same way.
 [[noreturn]] void reject_line(int line) {
@@ -200,7 +200,7 @@ DrawPacket adapt_postfx_capture(PostfxCapture capture,ShaderArtifact vertex_shad
     // word proving the DoF state.
     // Two conditions in one refusal, and they are different problems. The colour mask is
     // about what the stage writes; the depth word is about whether it is the DoF pair this
-    // adapter knows. A sweep reporting 382 of these could not say which, so it now does.
+    // adapter knows. A refusal that could not say which now does.
     if(capture.raster.color_mask!=15)
         throw Error(ErrorCode::unsupported,("Unsupported native postfx color mask mask="+
             std::to_string(capture.raster.color_mask)+" stage_order="+
@@ -265,8 +265,8 @@ DrawPacket adapt_postfx_capture(PostfxCapture capture,ShaderArtifact vertex_shad
     else if(hash==kDepthBlend) {packet.pixel_constants={constant(capture,52),constant(capture,53),constant(capture,54)};}
     else if(hash==kDofComposite) {
         // Push layout {c53, c54}: inv-projection row (z/w lanes) then the DoF
-        // params (y=strength, z=range divisor, w=offset), per the ucode in
-        // decomp-transfer-plan.md T7. The blend/alpha-test handling is the
+        // params (y=strength, z=range divisor, w=offset), per the ucode.
+        // The blend/alpha-test handling is the
         // common CPU-geometry tail below.
         packet.pixel_constants={constant(capture,53),constant(capture,54)};
     }

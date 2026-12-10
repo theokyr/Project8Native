@@ -6,14 +6,13 @@
 #include <vector>
 namespace thps::native_renderer {
 // The depth-resolve pipeline, which no pass's textures shape: made once per session (its owner dies before the device) instead of once a
-// multisampled pass. Building it, the readback buffer and the read pipeline every pass was 82 us a multisampled pass, 80% of all passes
-// (run split147-1).
+// multisampled pass. Building it, the readback buffer and the read pipeline every pass was measurably slow, and most passes are multisampled.
 struct MsaaShared {
     std::unique_ptr<plume::RenderShader> depth_vertex, depth_fragment;
     std::unique_ptr<plume::RenderPipelineLayout> depth_layout;
     std::unique_ptr<plume::RenderPipeline> depth_pipeline;
     // The depth resolve's descriptor sets, from pools of their own and reused: a Plume set made per multisampled pass made its own pool
-    // too (5.9 cpu-s of the presenter with the postfx chain, dk253-cpu). A set comes back when its MsaaAttachments is destroyed, which is
+    // too (a measurable cost of the presenter with the postfx chain). A set comes back when its MsaaAttachments is destroyed, which is
     // after the passes that bound it completed (the session holds it with the newest pass in flight, or with the submission batch).
     VkDevice device_vk=VK_NULL_HANDLE;
     std::vector<VkDescriptorPool> depth_pools;

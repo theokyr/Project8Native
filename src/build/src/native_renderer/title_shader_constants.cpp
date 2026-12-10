@@ -41,7 +41,7 @@ bool TitleShaderConstants::copy_vector_runs(bool pixel_bank,std::span<const std:
 }
 std::array<uint32_t,4> TitleShaderConstants::vector(uint32_t index) const {
     // A vector's four words always sit in one chunk: one chunk load and one mask test, not four of each. Translated
-    // draws read a few hundred vectors each (5.6% of the conversion pool on the Deck, dk176-cpu).
+    // draws read a few hundred vectors each.
     const uint32_t first=index*4;
     const auto& chunk=chunks_[first/chunk_words];
     const uint32_t at=first%chunk_words;

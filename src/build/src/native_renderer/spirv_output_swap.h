@@ -44,7 +44,7 @@ inline std::vector<std::uint32_t> spirv_swap_output_locations01(const std::vecto
 
 
 // native_offscreen_single_output: the program as the only colour output of a single-attachment pass, without the warning the plain exchange
-// earns (Undefined-Value-ShaderOutputNotConsumed: a pipeline whose fragment program writes a location with no colour attachment; rc6 vv, 5 + 5
+// earns (Undefined-Value-ShaderOutputNotConsumed: a pipeline whose fragment program writes a location with no colour attachment, e.g. the
 // koi/fountain pre-pass pipelines). The Output variable decorated Location `keep` (0 or 1) becomes the pass's Location 0; every other Output
 // variable with a Location becomes a Private variable of the same type: its loads and stores, and with them the kept output's value, are
 // unchanged, but it is no longer part of the interface (no decorations, no OpEntryPoint entry before SPIR-V 1.4) - the program declares only

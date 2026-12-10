@@ -34,7 +34,7 @@
 // on its first dialog and then calls RequestUIPaintFromUIThread() every frame
 // for as long as one exists (imgui_drawer.cpp:65-75, :417-425). An
 // always-present dialog would therefore add a per-frame UI repaint to every
-// run - including the emulated baselines the M3 gate compares against. So:
+// run - including the emulated baselines that measurements compare against. So:
 //
 //   * attached at startup only when the residency cvar is already true, when
 //     --parity_toggle_schedule is set (a run that intends to toggle wants the

@@ -1,7 +1,6 @@
 #pragma once
 // A backtrace on SIGABRT, written to stderr before the process dies: glibc's heap checks ("free(): invalid pointer", "double free
-// detected in tcache 2") abort, and the Deck's stage wrapper disables core dumps (ulimit -c 0), so coredumpctl keeps no stack. Four
-// such aborts in the Deck menu on 2026-10-22 (runs smoke-20261022T003236Z, gate-d5-roam, gate-d6-nowarp-2/3) left nothing to read.
+// detected in tcache 2") abort, and the Deck's stage wrapper disables core dumps (ulimit -c 0), so coredumpctl keeps no stack.
 // Each frame is printed as module + offset; symbolise on the host with `addr2line -Cfie <stage>/thps_p8_real <offset>`.
 // Not async-signal-safe (dladdr, snprintf): acceptable for a process that is already aborting. SIGSEGV is left to the SDK.
 #include <csignal>

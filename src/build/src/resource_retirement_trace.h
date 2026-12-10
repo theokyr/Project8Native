@@ -1,6 +1,6 @@
 #pragma once
 
-// Build-only diagnosis of V990's disposal / CPU-consumer overlap and an opt-in
+// Build-only diagnosis of the disposal / CPU-consumer overlap and an opt-in
 // owner-retirement experiment. Journal slots contain copied values; retrieval
 // does not follow guest pointers. Slot writes never allocate, wait or wrap.
 #if defined(THPS_RESOURCE_RETIREMENT_DIAGNOSTICS)

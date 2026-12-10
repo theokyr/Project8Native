@@ -1,9 +1,9 @@
 #pragma once
 // Whether the render worker is walking a frame's jobs (sub_8235CBC0, the consumer), and a way for another thread to wait until it is not.
 //
-// The zone-load race (NEXT item 7, 2026-10-24): at a zone load the title's loader reads the new zone (6.4 MB) into guest memory whose old
-// objects the frame the worker is walking still references; the walk then reads file data as objects (dk189-watch1: the read at +1155.9 ms,
-// the worker reaching the overwritten state block at +1166.1, 17 ms into a walk of the frame it adopted at +1148.3). A read into guest memory
+// The zone-load race: at a zone load the title's loader reads the new zone (6.4 MB) into guest memory whose old
+// objects the frame the worker is walking still references; the walk then reads file data as objects (the worker reaches
+// the overwritten state block mid-walk, after the read landed). A read into guest memory
 // waits for the walk in progress to finish (native_file_read_waits_walk), so the frame that could still reference the old memory is done
 // before the read lands.
 #include <atomic>

@@ -37,8 +37,8 @@
 
 REXCVAR_DEFINE_BOOL(guest_vertex_unpack_native, true, "Guest",
                     "Replace sub_82354BE0's vertex-format record unpack with "
-                    "an exact host implementation. On by default since dv330: native stages do not get the launcher's performance "
-                    "flags (launcher/main.cpp), so it was off in every native run (ab325: heavy walk 16.4 / 16.2 ms against 16.7 / 16.8)");
+                    "an exact host implementation. On by default: native stages do not get the launcher's performance "
+                    "flags (launcher/main.cpp), and the native unpack is slightly faster on heavy walks");
 REXCVAR_DEFINE_BOOL(guest_vertex_unpack_verify, false, "Guest",
                     "Compare the native vertex-format unpack against the "
                     "generated guest function");
@@ -50,7 +50,7 @@ REXCVAR_DEFINE_BOOL(guest_vertex_unpack_simd, true, "Guest",
 REXCVAR_DEFINE_BOOL(guest_vertex_unpack_point_lanes, true, "Guest",
                     "The native unpack reads each point light's packed colour and intensity from the w words of the record's "
                     "position and range vectors (+12/+28, +44/+60), as the generated sub_82354BE0 does (vpermwi 255 -> 82354418). "
-                    "On by default since 2026-11-20 (facts point-light-unpack-2026-11-20). false keeps the pre-2026-11-20 reads of the x words (+0/+16, +32/+48): the colour came from position.x's bytes "
+                    "On by default. false keeps the earlier reads of the x words (+0/+16, +32/+48): the colour came from position.x's bytes "
                     "and the intensity was radius squared, so lit frontend/tutorial characters saturated white (host) / yellow (Deck)");
 
 namespace thps::vertex_unpack {
@@ -135,7 +135,7 @@ struct PointLanes {
 };
 inline PointLanes PointLaneOffsets(bool point_lanes) {
   if (point_lanes) return {{12, 44}, {28, 60}};
-  return {{0, 32}, {16, 48}};   // pre-2026-11-20: the x words
+  return {{0, 32}, {16, 48}};   // earlier reads: the x words
 }
 
 inline void TransformScalar(const uint8_t *source, uint8_t *destination, bool point_lanes) {

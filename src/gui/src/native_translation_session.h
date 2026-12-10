@@ -53,7 +53,7 @@ struct NativeTranslationConfig {
   // The launcher sets min(cores, 8): the Steam Deck measured 5.7 s at 4 and 4.4 s at 8.
   int workers = 0;
   int tool_nice = 10;  // keeps the launcher's frame loop responsive
-  // Shader cooking (owner decision 2026-11-20, native_pipeline_cook.h): after the
+  // Shader cooking (native_pipeline_cook.h): after the
   // set is ready the step also cooks this device's pipelines, and the set is
   // "Ready" only once they are. Empty paths (tests, a stage without the recipe)
   // leave the step translation-only.

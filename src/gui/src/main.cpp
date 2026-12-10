@@ -406,7 +406,7 @@ int main(int argc, char** argv) {
   // The printed argv is parsed byte for byte by thps-p8-run, but this process
   // loads a Vulkan loader (and with it any layer the player's environment
   // enables) to compute the pipeline cook key, and a layer may print to stdout
-  // (the validation layer's info line when it logs to a file, rc6 vv). So the
+  // (the validation layer's info line when it logs to a file). So the
   // argv goes out on a private copy of stdout and stdout itself becomes stderr
   // before anything else runs: nothing but the argv can reach the wrapper.
   int launch_argv_channel = -1;

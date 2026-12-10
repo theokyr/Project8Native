@@ -101,7 +101,7 @@ REXCVAR_DEFINE_BOOL(native_offscreen_single_output, true, "Native",
                     "native_offscreen_pass draws each colour output of an MRT pre-pass with a program that declares that output alone "
                     "(spirv_single_output: the other outputs become Private variables), instead of the translated program (RT0) and the "
                     "location-exchanged one (RT1), which write a location the single-attachment pass has no attachment for "
-                    "(Undefined-Value-ShaderOutputNotConsumed, rc6 vv: 5 + 5 koi/fountain pipelines). Same values written. On since so658 (Deck pond A/B off/on: 0 faults, packs alike; the recipe names these programs).");
+                    "(Undefined-Value-ShaderOutputNotConsumed on the koi/fountain pipelines). Same values written. On by default.");
 REXCVAR_DEFINE_BOOL(native_inset_pass, true, "Native",
                     "Render the frame's other colour passes natively - the pedestrian inset's 520x292 pass, which the title composites through its UI batch - and hand the "
                     "result to the quad that samples it. Off leaves that quad sampling the guest memory our path never wrote, which draws solid black.");
@@ -110,16 +110,15 @@ REXCVAR_DEFINE_BOOL(native_inset_fog_depth, true, "Native",
                     "The inset pass (native_inset_pass) is split at its depth fog (D29F793A/871053C7) as the frame's pass is: the draws before it "
                     "render with render_pass_for_fog, which snapshots the inset's own depth, and the fog and the rest continue the same attachments. "
                     "Without it the inset's fog has no depth of its size and is skipped (\"native fog skip ... 520x292\"), and the far terrain the "
-                    "small view leaves out for the fog to cover shows as sky bands and floating pieces (owner packs 2026-11-22..26, host and Deck). "
-                    "The snapshot is handed back after the inset, so the frame's own split and depth history are unchanged. On since the owner's "
-                    "host A/B 2026-11-26 (runs owner1/owner2 cut, owner4 fogged like Xenia Canary; 0 refusals, 0 fog skips, 0 faults).");
+                    "small view leaves out for the fog to cover shows as sky bands and floating pieces. "
+                    "The snapshot is handed back after the inset, so the frame's own split and depth history are unchanged. On by default "
+                    "(the inset is fogged as in Xenia Canary).");
 REXCVAR_DEFINE_BOOL(native_resolve_fetch_swizzle, true, "Native",
                     "A UI batch that composites a native resolve (the goal-camera / ped-cam inset) samples it with its sheet's fetch-constant alpha "
                     "swizzle: the inset's sheet is an X8R8G8B8-style texture (dword 3 swizzle x2 y1 z0 w5, alpha = one), so the console's composite "
                     "sees an opaque texel whatever alpha the inset pass wrote. Off samples the pass's own alpha, which is under 0.5 on ~1,570 texels of "
                     "the Suburbia photo goal's inset (hedge and foliage behind the fence): the composite's alpha test drops them and the main view shows "
-                    "through (owner beta3-rc1 packs 2026-12-10). Deck A/B gc-f1-off2/on2: 78% -> 6% of those pixels wrong "
-                    "(recomp/facts/goalcam-inset-holes-2026-12-10.md).");
+                    "through.");
 REXCVAR_DEFINE_UINT32(native_inset_alpha_census, 0, "Native",
                       "Measurement (goalcam inset holes): every Nth frame with an inset pass, read the resolved inset texture back and log how many "
                       "of its texels have alpha under 128 (the UI composite alpha-tests the texture at 0.5, so those texels show the main view through "
@@ -128,8 +127,8 @@ REXCVAR_DEFINE_BOOL(native_inset_pass_clear, false, "Native",
                     "The inset pass (native_inset_pass) starts from a cleared target (colour 0, depth 1, stencil 0) when its first draw carries no "
                     "clear of its own. The title never clears the inset's target itself: on the console its EDRAM tiles are cleared by the previous "
                     "frame's main-view resolve-with-clear, which our separate pass never sees, so the multisample pass began from a snapshot image "
-                    "nothing wrote - the depth a previous 520x292 pass left - and far terrain failed the depth test in bands (owner packs "
-                    "20261122T120505Z-04, 20261126T082734Z-02/-03, guest_max_occluders 80 and 16 alike). The koi pond's offscreen pass already "
+                    "nothing wrote - the depth a previous 520x292 pass left - and far terrain failed the depth test in bands "
+                    "(guest_max_occluders 80 and 16 alike). The koi pond's offscreen pass already "
                     "defaults its clear this way (RenderOffscreenPass).");
 REXCVAR_DEFINE_BOOL(native_skip_unchanged_presents, true, "Native",
                     "A present with no new scene and no new UI shows the last composed frame again instead of composing the retained scene and UI once more.");
@@ -146,7 +145,7 @@ REXCVAR_DEFINE_UINT32(native_output_width, 0, "Native",
 REXCVAR_DEFINE_UINT32(native_output_height, 0, "Native",
                       "Height the native presenter renders each frame at; 0 follows the presentation surface (the window's swapchain).");
 // How the title's 16:9 frame meets a presentation surface of another shape (the Deck's 1280x800, a 16:10 or 21:9 window):
-// recomp/facts/display-aspect-2026-11-21.md, guest_display_aspect.h. A 16:9 surface draws the same frame in every mode.
+// guest_display_aspect.h. A 16:9 surface draws the same frame in every mode.
 REXCVAR_DEFINE_STRING(native_aspect, "fill", "Native",
                       "stretch: the frame fills the surface and the 3D image is stretched with it; fill: the frame fills the surface and "
                       "the title's projection and culling follow the surface's aspect (more view above/below on 16:10, at the sides on "
@@ -157,10 +156,10 @@ REXCVAR_DEFINE_BOOL(native_fog_depth_probe, false, "Native",
 
 REXCVAR_DEFINE_BOOL(native_depth_unorm24, false, "Native",
                     "Depth attachments as D24 unorm + stencil, the title's kD24S8 (as the emulated renderer uses), instead of D32F + stencil. "
-                    "The A/B for the Capitol dome z-fighting, which the emulated renderer does not show.");
+                    "For comparing the Capitol dome z-fighting, which the emulated renderer does not show.");
 
 REXCVAR_DEFINE_BOOL(native_depth_bias, true, "Native",
-                    "Apply the title's depth bias (PA_SU_POLY_OFFSET) to the main view's draws. Off is the A/B: they draw unbiased (shadow "
+                    "Apply the title's depth bias (PA_SU_POLY_OFFSET) to the main view's draws. Off: they draw unbiased (shadow "
                     "passes keep theirs).");
 
 REXCVAR_DEFINE_UINT32(native_ui_retain_presents, 300, "Native",
@@ -172,38 +171,36 @@ REXCVAR_DEFINE_BOOL(native_late_ui_monotonic, true, "Native",
                     "draws keep their draw order (a draw recorded between the present's UI take and its scene take counted against the next "
                     "UI list and sorted under the draws before it: the loading tip under its backdrop for a frame).");
 
-// Exiting a career into the main menu (owner rc2): the loading thread's frames carry the loading screen's quads and no UI (and no postfx chain,
+// Exiting a career into the main menu: the loading thread's frames carry the loading screen's quads and no UI (and no postfx chain,
 // so the quads are plain scene draws), and they are composed under the retained list, the main loop's last one. That list's packets the title
 // drew under the loading backdrop (the main menu's opaque bar B1750000) came up over the loading screen for those presents.
 REXCVAR_DEFINE_BOOL(native_late_retained_ui_order, true, "Native",
                     "On a present with a new scene and no UI batch, the retained UI packets the title drew under the late scene draws (native_chain_late_scene_ui_order) "
                     "the last time they were placed over that same list are not composed (the main menu's black bar over the loading screen's frames when "
-                    "exiting a career). On since the Deck A/B on a loaded career save: 4/4/4/4 black-bar frames off vs 0/0 on, 0 faults "
-                    "(recomp/facts/stale-hud-loading-2026-12-10.md).");
+                    "exiting a career). On by default.");
 
-// Evidence for the loading tip flicker (owner rc9; host t02: 4 single frames with the tip missing, 1 with the lever off): every present's
+// Evidence for the loading tip flicker (single frames with the tip missing): every present's
 // late-scene layout, uncapped up to N lines, with the present number, so a per-present capture can be matched to the layout that lost the tip.
 REXCVAR_DEFINE_UINT32(native_late_ui_layout_log, 0, "Native",
                       "Diagnostic: log the late scene draws' UI positions and the frame's UI list on every present that places them (up to N "
                       "lines; 0 = off). native_chain_late_scene_ui_order's own line logs only layout changes, 24 at most.");
 
-// The retained UI is the title's last list until native_ui_retain_presents. A goal's intro video (Rodney's Pro Challenge, owner rc9 pack 5) and an
-// in-level cutscene draw the scene with no UI at all, and the HUD and the goal prompt stayed on top of the video for those 300 presents (the owner's
-// log 021: "list from present 15515 expired at present 15820", 2 s after the pack). A present that carries a new scene but no UI batch is a frame
+// The retained UI is the title's last list until native_ui_retain_presents. A goal's intro video (Rodney's Pro Challenge) and an
+// in-level cutscene draw the scene with no UI at all, and the HUD and the goal prompt stayed on top of the video for those 300 presents.
+// A present that carries a new scene but no UI batch is a frame
 // the title drew without UI: with this on, the retained list goes with it.
 // Only presents that carry a movie frame count: a loading screen's thread presents its backdrop without UI for up to 46 presents in a row
-// between its UI bursts while its tip text stays up (host u1/v2: the tip flickered 9-10 frames against 4 with the drop on any bare scene),
+// between its UI bursts while its tip text stays up (dropping the list on any bare scene made the tip flicker more),
 // and the menus' camera moves run up to 98. A movie drawn with no UI is the goal's video; the main menu's movie has UI on every present.
 // The main menu's UI list starts with an opaque full-frame black rect; the menu's Bink sky is a scene strip layered above it, so the menu shows.
 // Free Skate's storage check loads Skater Selection on the loading thread: ~0.5 s of presents carry that thread's scene (its loading-screen
-// quads) and no UI, and the retained menu list composed over them put the black rect over everything - black with the CHECKING box (owner
-// rc11 pass; the emulated GPU shows no black). Dropping the whole list on a bare scene flickered the loading tip (above), so only the packets
+// quads) and no UI, and the retained menu list composed over them put the black rect over everything - black with the CHECKING box
+// (the emulated GPU shows no black). Dropping the whole list on a bare scene flickered the loading tip (above), so only the packets
 // that hide the whole frame go: on a present with a new scene and no UI batch, a retained packet covering the frame with opaque vertices.
 REXCVAR_DEFINE_BOOL(native_ui_stale_cover_skip, true, "Native",
                     "On a present that carries a new scene and no UI batch, retained UI packets that cover the whole frame with opaque vertex "
-                    "colour are not composed (the main menu's black backdrop rect over the loading thread's frames after Free Skate). On since "
-                    "pb717mb: host Free Skate click 14/14/14 dark frames off vs 0/0/0 on, host RC pass 27/27 unchanged, Deck 8 skips a run on vs "
-                    "0 off, 0 faults (recomp/facts/menu-loading-black-2026-11-26.md).");
+                    "colour are not composed (the main menu's black backdrop rect over the loading thread's frames after Free Skate). On by "
+                    "default.");
 REXCVAR_DEFINE_UINT32(native_ui_drop_on_bare_scene, 3, "Native",
                       "Drop the retained UI list once the title has drawn this many movie frames in a row (Bink quads) with no UI batch (a "
                       "goal's video), instead of keeping it for native_ui_retain_presents presents. 0: off.");
@@ -229,7 +226,7 @@ REXCVAR_DEFINE_BOOL(native_resident_guest_memory, false, "Native",
                     "instead of being copied into the pass arena every draw (needs native_translated_set_cache).");
 REXCVAR_DEFINE_BOOL(native_translated_sets_persistent, true, "Native",
                     "Translated descriptor sets whose images, samplers and buffers all have session owners are kept across passes, keyed by the "
-                    "owners' serials, instead of allocated and written again every pass (~400 a scene on the Deck). Needs native_translated_set_cache.");
+                    "owners' serials, instead of allocated and written again every pass. Needs native_translated_set_cache.");
 REXCVAR_DEFINE_UINT32(native_parallel_lean, 2, "Native",
                       "Helper threads that plan the lean translated draws (memo and pipeline lookups) in parallel before the preparation loop "
                       "(0: each is planned in the loop, at most 8).");
@@ -238,78 +235,74 @@ REXCVAR_DEFINE_BOOL(native_lean_block_reuse, false, "Native",
                     "of writing another into the write-combined ring.");
 REXCVAR_DEFINE_BOOL(native_lean_resident_memory, true, "Native",
                     "A lean translated draw whose guest memory is built from unchanged stream snapshots (an identity) copies it once into a resident "
-                    "region of the translated ring and binds it there in later frames, instead of copying it into the ring every draw. On since dv296 "
-                    "(val295 clean, ab295, mk295).");
+                    "region of the translated ring and binds it there in later frames, instead of copying it into the ring every draw. On by "
+                    "default.");
 REXCVAR_DEFINE_UINT32(native_index_resident_slot, 0, "Native",
                       "With native_lean_resident_indices: a lean draw whose indices are a view of the shared decode (native_indices_by_reference) finds "
-                      "its resident copy through the decode, not a map (presenter-investigation-6 #1). 2: also compares the resident bytes on every hit.");
+                      "its resident copy through the decode, not a map. 2: also compares the resident bytes on every hit.");
 REXCVAR_DEFINE_UINT32(native_fetch_resident, 0, "Native",
                       "With native_lean_resident_memory (and native_shared_fetch_block, which it turns on): a lean draw's fetch block is copied once into a resident "
                       "region of the translated ring (two 4 MB halves; the slot is on the shared block, no map) and bound there in later frames, and "
                       "a draw without shader_controls binds one session zero block for bool/loop, instead of both being copied into the ring every "
-                      "draw (presenter-investigation-6 #2: ~36% of the lean ring bytes). 2: also compares the resident bytes on every hit.");
+                      "draw (about a third of the lean ring bytes). 2: also compares the resident bytes on every hit.");
 REXCVAR_DEFINE_UINT32(native_resident_table, 1, "Native",
                       "With native_lean_resident_memory: the resident regions' identity -> offset lookups (guest memory, and the indices of "
                       "native_lean_resident_indices) are one flat open-addressed table each, prefetched two draws ahead, instead of std::unordered_map "
-                      "(dk404-cpu: the map's find was ~0.8 ms of a heavy presenter frame, three dependent cold loads a draw). 2: keeps the maps too, "
+                      "(the map's find cost three dependent cold loads a draw). 2: keeps the maps too, "
                       "compares every lookup's answer and binds the map's.");
 REXCVAR_DEFINE_UINT32(native_block_prefetch, 2, "Native",
                       "The draw loop prefetches every line of what a translated draw copies (its system, vertex, pixel and fetch blocks, its indices "
                       "when not resident, its guest memory when it has no identity), this many packets ahead (0 off, 1-3; 2 is the loop's own "
-                      "look-ahead), instead of only each block's first line (dk404-cpu: the copies' memmove was ~2.7 ms of a heavy presenter "
-                      "frame, mostly cold source lines). Hints only.");
+                      "look-ahead), instead of only each block's first line (the copies' memmove was mostly cold source lines). Hints only.");
 REXCVAR_DEFINE_UINT32(native_lean_memo_summary, 1, "Native",
                       "A binding memo keeps its texture and cascade counts (set when it is made; its textures never change after), and a lean "
                       "translated draw whose memo binds no cascade takes those counts instead of walking the memo's textures: the plan's validity "
                       "loop, the commit's counter loop outside its resident refresh pass (native_lean_lazy_last_use), and the look-ahead's "
-                      "prefetch of every entry (dk404-cpu: ~0.4 ms of a heavy presenter frame, a cold line a texture). The same counters and "
+                      "prefetch of every entry (a cold line a texture). The same counters and "
                       "writes. 2: also walks every use and counts a memo whose walk disagrees with its counts (`native lean memo summary` lines).");
 REXCVAR_DEFINE_BOOL(native_lean_prefetch_fit, true, "Native",
                     "The draw loop's look-ahead fetches what a lean translated draw reads and not what it does not: every line of the plan's "
-                    "binding memo (only the first was fetched; dk404-cpu: the plan check's demand misses on the others ~0.18 ms a heavy frame) "
+                    "binding memo (only the first was fetched, and the plan check missed on the others) "
                     "and the memo's set-use cell, but not the texture-binding list of a memo-planned packet or the guest memory of one whose "
                     "identity the resident region will hit. Hints only.");
 REXCVAR_DEFINE_BOOL(native_lean_resident_indices, false, "Native",
                     "With native_lean_resident_memory, a lean draw's expanded indices are kept in the same resident region and bound from there. Off: "
-                    "ab298 put the heavy views' presenter at 21.5 / 22.1 ms against 18.9 / 18.7 (the region filled faster, twice the guest-memory "
-                    "refusals). ab320, with halves of their own: still worse (19.0 / 19.8 against 18.2 / 18.8 ms) at 90% index hits.");
+                    "slower on heavy views (the region filled faster, twice the guest-memory refusals), also with halves of their own.");
 REXCVAR_DEFINE_BOOL(native_lean_untextured, true, "Native",
                     "Translated draws that bind no texture (depth-only and shadow-caster pairs) are memoised and prepared by the lean path like "
-                    "textured ones: why300 counted them as a quarter of the lean path's declines. On by default with native_ui_shader_digests (ab392: +0.4 fps, "
-                    "heavy presenter -0.8 ms).");
+                    "textured ones: they were about a quarter of the lean path's declines. On by default with native_ui_shader_digests.");
 REXCVAR_DEFINE_BOOL(native_memo_precise_invalidation, true, "Native",
                     "An evicted resident texture invalidates only the binding memos that bind it, and a retired persistent set only the memos that "
                     "hold it. Both were one global epoch (a few evictions and a set retirement every few frames), each sending every translated draw "
-                    "of the next pass down the full preparation. On since dv304 (ab303: heavy presenter 17.5 / 18.7 ms against 19.3 / 19.9; "
-                    "val303 clean; mk303).");
+                    "of the next pass down the full preparation. On by default.");
 REXCVAR_DEFINE_UINT32(native_texture_dormant, 1, "Native",
-                      "transition-textures-2026-10-30.md: a resident texture image idle past the presenter's limit (360 passes, ~14 presents at ~25 "
+                      "A resident texture image idle past the presenter's limit (360 passes, ~14 presents at ~25 "
                       "passes a present) is kept unpinned under a weak reference to its snapshot payload instead of destroyed, and revived - no "
-                      "create, upload or copy - when the same payload is bound again while its snapshot lives (the warps back to Restart_00 "
-                      "re-created ~1,040 images in one 60-66 ms present with the CPU cache still holding them). The snapshot is not pinned, so "
+                      "create, upload or copy - when the same payload is bound again while its snapshot lives (a warp back to a restart point "
+                      "re-created ~1,000 images in one present with the CPU cache still holding them). The snapshot is not pinned, so "
                       "the CPU texture cache's live budget is unchanged. Byte-exact: the same immutable payload, the same image. 0 off, 1 on, "
                       "2 on and each revival compares the payload's hash with the one taken when it went dormant (a difference creates afresh "
                       "and is counted in the 'native texture dormant' line).");
 REXCVAR_DEFINE_BOOL(native_payload_array_cache, true, "Native",
                     "Snapshot-less textures a translated program samples as 2D arrays (the 1x1 null images bound to unwritten or mismatched slots) are kept in the "
-                    "content-keyed payload cache (same bytes, same image) instead of created, uploaded and destroyed every pass - ~52 a present in inschool's spawn view.");
+                    "content-keyed payload cache (same bytes, same image) instead of created, uploaded and destroyed every pass.");
 REXCVAR_DEFINE_UINT32(native_memo_preclear, 2048, "Native",
-                      "Entry-loss round (2026-11-05): the presenter's translated binding memo table is cleared during a load screen (a pass under "
+                      "The presenter's translated binding memo table is cleared during a load screen (a pass under "
                       "64 packets after >= 1 s without a pass of 64+) once it holds at least this many memos, instead of at its 16,384 cap "
-                      "inside a level entry's first present (cretepark's on the inschool route every run: ~16 ms of destructors, pe548-1); every "
+                      "inside a level entry's first present (a destructor stall there); every "
                       "clear's old table is destroyed on a nice-19 thread. The clear is the cap's own (same generation bump), so the binds after "
-                      "it are the cap's. 0 off. Default 2048 since dv549pv (ab549: cretepark's level-to-level entry 6.50 -> 4.00 lost in its first 1.5 s).");
+                      "it are the cap's. 0 off. Default 2048.");
 REXCVAR_DEFINE_UINT32(native_texture_block_pool, 2, "Native",
-                      "Entry-loss round (2026-11-05): scene texture images come from a VMA pool that keeps this many device-local blocks from "
-                      "the session's start (up to 8), so a level entry's ~800 new images do not make a new block (pe548-1: VmaBlockVector::"
-                      "CreateBlock ~15 ms in the kernel inside cretepark's first present) and a level change does not free them. The same "
-                      "images, other memory; one the pool cannot place comes from the default heap. 0 off. Default 2 since dv549pv.");
+                      "Scene texture images come from a VMA pool that keeps this many device-local blocks from "
+                      "the session's start (up to 8), so a level entry's ~800 new images do not make a new block (VmaBlockVector::"
+                      "CreateBlock stalls in the kernel inside a level's first present) and a level change does not free them. The same "
+                      "images, other memory; one the pool cannot place comes from the default heap. 0 off. Default 2.");
 REXCVAR_DEFINE_UINT32(native_texture_preupload, 0, "Native",
-                      "Entry first-sight round (2026-11-06): the textures native_texture_preconvert's replay prepares in a load screen are offered "
+                      "The textures native_texture_preconvert's replay prepares in a load screen are offered "
                       "to the presenter, which makes and uploads up to this many of their images a load-screen pass (under 64 packets, no pass "
                       "of 64+ for 250 ms; through native_texture_upload_helper, as a bind's new image) and holds each under its payload until a "
                       "draw binds that payload, which then takes it as its resident image instead of creating and uploading one at the level "
-                      "entry (inschool's first presents create 653 / 779 images, cretepark's 800). 0 off.");
+                      "entry (a level's first presents create several hundred images). 0 off.");
 REXCVAR_DEFINE_UINT32(native_texture_preupload_mb, 128, "Native",
                       "native_texture_preupload: the held (not yet bound) images' payload budget in MB.");
 REXCVAR_DEFINE_UINT32(native_texture_preupload_keep_ms, 5000, "Native",
@@ -319,88 +312,85 @@ REXCVAR_DEFINE_UINT32(native_texture_dormant_mb, 256, "Native",
                       "native_texture_dormant: the dormant images' payload byte budget in MB; past it the longest-dormant are destroyed. Entries "
                       "whose snapshot the CPU cache dropped go at the next sweep whatever the budget.");
 REXCVAR_DEFINE_BOOL(native_texture_upload_batch, false, "Native",
-                    "transition-textures-2026-10-30.md: a pass's new texture images go to COPY_DEST in one barrier, each image's levels and faces "
+                    "A pass's new texture images go to COPY_DEST in one barrier, each image's levels and faces "
                     "are one vkCmdCopyBufferToImage with a region apiece, and the images go to SHADER_READ in one barrier - instead of two barriers "
-                    "and a copy call per level for every image (present.csv copy_ms: ~22 us an image, 23 ms of the 1,039-image warp present). "
+                    "and a copy call per level for every image. "
                     "Byte-exact: the same copies into the same images before the same draws.");
 REXCVAR_DEFINE_UINT32(native_texture_upload_helper, 1, "Native",
-                      "last-mile-2026-10-30.md: a pass's new texture images are created at the bind as before, but their staging copy (~7 us an "
-                      "image) and their barrier / copy recording (~26 us an image: RADV's buffer-to-image meta copy) run on a helper thread "
+                      "A pass's new texture images are created at the bind as before, but their staging copy "
+                      "and their barrier / copy recording (RADV's buffer-to-image meta copy) run on a helper thread "
                       "(thps-upload) into its own command buffer while the presenter binds the pass's other draws. At the copy point the presenter "
                       "submits that buffer on its own with a helper fence, before any of the pass's commands are submitted (alone or in the batch), "
-                      "so every copy executes before the draws that sample it; the helper re-begins a buffer only after its fence (dv422 handed it "
-                      "to the batch and hit a terminal GPU timeout at the first batched scene). Byte-exact: the same copies into the same images before the same draws; no frame is delayed. Used for passes that read "
+                      "so every copy executes before the draws that sample it; the helper re-begins a buffer only after its fence (handing it "
+                      "to the batch hit a terminal GPU timeout at the first batched scene). Byte-exact: the same copies into the same images before the same draws; no frame is delayed. Used for passes that read "
                       "nothing back (native_pass_overlap) and are not GPU-profiled; others upload inline. 0 off, 1 on, 2 on and each copy compares "
-                      "the payload's hash with the one taken at the bind (the 'native texture upload helper' line counts mismatches). Default 1 since 2026-11-04 (the catch-up 1 candidate).");
+                      "the payload's hash with the one taken at the bind (the 'native texture upload helper' line counts mismatches). Default 1.");
 REXCVAR_DEFINE_UINT32(native_sweep_candidates, 1, "Native",
-                      "losing-frames-2026-10-30.md: the presenter's per-pass session sweeps - the resident / payload texture idle scans (every 32 "
-                      "passes) and persistent descriptor-set retirement (every 64) - walk every entry of their tables (dk421-cpu: 0.48 ms a present "
-                      "at the 2,200+ record stretch, 0.18 elsewhere, all cold node chases). With this on, a full scan every 8th idle sweep (5th set "
+                      "The presenter's per-pass session sweeps - the resident / payload texture idle scans (every 32 "
+                      "passes) and persistent descriptor-set retirement (every 64) - walk every entry of their tables (all cold node "
+                      "chases). With this on, a full scan every 8th idle sweep (5th set "
                       "sweep) also lists the entries old enough to go before the next full scan; the sweeps between walk only that list. An entry's "
                       "last use only grows and a new entry starts at the current pass, so the same entries are evicted at the same sweeps. The "
                       "dormant expiry scan (weak references whose snapshot died) runs every 4th sweep, and always when the dormant budget is "
                       "exceeded, so budget decisions see the same entries; expired dormant images are destroyed up to 96 passes later (never in "
-                      "use). 0 off, 1 on, 2 on and each sweep also runs today's full scan and counts (and removes) whatever the list missed "
-                      "(the 'native sweep candidates' line, missed= must stay 0). Default 1 since dv471 (vs471 mode 2: missed=0; ab471 cu0 "
-                      "58.50 -> 58.63 fps, losses 76.7 -> 71.3, 2.42 GHz presenter 15.50 -> 14.95 ms; ab471cu 59.23 -> 59.43, losses 37.0 -> 28.3; "
-                      "mk471 clean).");
+                      "use). 0 off, 1 on, 2 on and each sweep also runs the full scan and counts (and removes) whatever the list missed "
+                      "(the 'native sweep candidates' line, missed= must stay 0). Default 1.");
 REXCVAR_DEFINE_UINT32(native_pipeline_prewarm, 0, "Native",
-                      "losing-frames-2026-10-30.md section 9 (ps3-project-8-plus-study item 2): every pipeline the presenter creates is appended "
+                      "Every pipeline the presenter creates is appended "
                       "to a file (its cache key, which spells out every creation input with the shaders by digest, its layout kind, and each "
                       "shader's SPIR-V once). A later session reads the file at session start and re-creates those pipelines on a nice-19 thread "
                       "with the same calls on the same inputs (a key is kept only if its decoded descriptors encode back to the same bytes and the "
                       "stored words have the key's digest). A miss of the presenter's own cache takes a ready one with an equal key; one still "
-                      "being made, or a key never seen, is created on the spot as today, so nothing waits (entry / first-warp presents created "
-                      "16-72 pipelines, 7-26 ms). Byte-exact: the same pipeline from the same inputs. 0 off, 1 on, 2 record and replay but create "
-                      "every miss as today and compare the prewarmed shaders' words with the draw's (the 'native pipeline prewarm' line: differ= "
-                      "must stay 0). 3 (entry round 4, 2026-11-07) = like 1, but only the prewarmed VkPipeline and its shader modules are taken: the "
+                      "being made, or a key never seen, is created on the spot as without it, so nothing waits (entry / first-warp presents create "
+                      "dozens of pipelines). Byte-exact: the same pipeline from the same inputs. 0 off, 1 on, 2 record and replay but create "
+                      "every miss as without it and compare the prewarmed shaders' words with the draw's (the 'native pipeline prewarm' line: differ= "
+                      "must stay 0). 3 = like 1, but only the prewarmed VkPipeline and its shader modules are taken: the "
                       "pipeline layout is the presenter's own, made as a creation makes it (mode 1 adopted the prewarm thread's layout objects "
-                      "and showed +0.6 to +1.7 ms display latency over 36 + 10 runs, mode 2 none: the adoption).");
+                      "and added display latency, mode 2 did not: the adoption).");
 REXCVAR_DEFINE_UINT32(native_first_sight_lean, 0, "Native",
-                      "entry-cost round (2026-11-06): the converters' first-sight costs at a level entry that are not the conversion itself (inschool's "
-                      "first present, 63 new pairs: the record tail the presenter waits for was 16-22 ms; of the converters' CPU there ~22% was "
-                      "SPIR-V binding scans and ~10% the pairs' stderr dumps, pr563is-ctl). Bits: 1 = the sampled-image scan runs once per program "
+                      "The converters' first-sight costs at a level entry that are not the conversion itself (SPIR-V binding scans and the "
+                      "pairs' stderr dumps, in the record tail the presenter waits for). Bits: 1 = the sampled-image scan runs once per program "
                       "for every binding and its answers are shared by all threads (each thread scanned the whole program once per binding); "
                       "the answers, errors included, are the per-binding scan's. 2 = the once-per-pair stderr dumps of a pair's first draw are not "
                       "written (the 'translated system constants' block, ~50 lines a pair under one global mutex, the 'scene translated pair' and "
                       "'translated draw' lines). 4 = native_texture_preupload also makes each held image's view (2D array / cube) in the load-screen pass, "
-                      "taken by the bind that would make that view (the same description on the same image; ~600 views were made inside inschool's "
-                      "first present). None changes a packet or a descriptor. 0 off.");
+                      "taken by the bind that would make that view (the same description on the same image; hundreds of views are made inside a "
+                      "level's first present). None changes a packet or a descriptor. 0 off.");
 REXCVAR_DEFINE_UINT32(native_descriptor_pool_reset, 0, "Native",
-                      "entry-cost round 2 (2026-11-06): persistent translated sets come from descriptor pools without FREE_DESCRIPTOR_SET (RADV "
+                      "Persistent translated sets come from descriptor pools without FREE_DESCRIPTOR_SET (RADV "
                       "bump-allocates from them) instead of FREE pools, whose allocations search and insert into the pool's sorted set list once "
                       "the pool's end is reached (and whose frees search and remove): O(sets in the pool) a call, ~600 new sets at a level "
                       "entry's first present after the last level's sets were retired into holes. A retired set is counted off its pool at the "
-                      "point today's free runs (every pass that could bind it completed); a full pool is sealed and reset as a whole once its "
-                      "count is 0, then reused. Past 24 pools with none spare, new sets take today's FREE pools. The descriptors written are "
-                      "today's. 0 off, 1 on.");
+                      "point the free would run (every pass that could bind it completed); a full pool is sealed and reset as a whole once its "
+                      "count is 0, then reused. Past 24 pools with none spare, new sets take the FREE pools. The descriptors written are "
+                      "the same. 0 off, 1 on.");
 REXCVAR_DEFINE_UINT32(native_present_mode, 0, "Native",
-                      "The window swapchain's present mode (window-stall evidence round, 2026-11-08; owner decision, never in a candidate): 0 FIFO "
+                      "The window swapchain's present mode: 0 FIFO "
                       "(default, unchanged), 1 MAILBOX on the same images when the surface supports it (a present replaced before its latch is never "
                       "shown; the acquire no longer waits for a flip). The presenter's swapchain log line names the mode made.");
 REXCVAR_DEFINE_BOOL(native_descriptor_trace, false, "Native",
-                    "Measurement (descriptor-path diagnostic, 2026-11-08): the presenter's descriptor pool creation, set allocation, descriptor "
+                    "Measurement (descriptor path): the presenter's descriptor pool creation, set allocation, descriptor "
                     "writes, image view creation and scene image creation, each timed with its minor faults (getrusage around each call); "
                     "present.csv gains ds_{pool,alloc,update,view,image}_{ms,flt,n} columns.");
 REXCVAR_DEFINE_UINT32(native_descriptor_pool_reserve, 0, "Native",
-                      "descriptor-path round (2026-11-08): N persistent descriptor pools (the FREE pools of 2,048 sets the translated sets come "
+                      "N persistent descriptor pools (the FREE pools of 2,048 sets the translated sets come "
                       "from) are made ahead in load-screen passes (under 64 packets) and taken when the current pool is full, instead of being "
-                      "made inside the present that fills it (dt573b-1: 5.1 ms and 1,428 minor faults in one vkCreateDescriptorPool at "
-                      "inschool's entry). The same pool, created by the same call. 0 off; up to 8.");
+                      "made inside the present that fills it (one vkCreateDescriptorPool there takes milliseconds of minor faults at "
+                      "a level entry). The same pool, created by the same call. 0 off; up to 8.");
 REXCVAR_DEFINE_UINT32(native_translated_pool_reserve, 0, "Native",
-                      "descriptor-path round (2026-11-08): N per-pass translated descriptor pools kept spare at the size of the session's largest "
+                      "N per-pass translated descriptor pools kept spare at the size of the session's largest "
                       "pass (or native_translated_pool_reserve_sets, whichever is larger), made by the same call in load-screen passes (under 64 "
-                      "packets, none of 64+ for 250 ms, one a pass), so an entry's passes take them instead of creating them inside the present (dt573 / dt574: "
-                      "7-20 pools, 1.6-5.1 ms of faults in one entry present). A pass takes the first spare that fits. 0 off; up to 48.");
+                      "packets, none of 64+ for 250 ms, one a pass), so an entry's passes take them instead of creating them inside the present "
+                      "(several pools and milliseconds of faults in one entry present). A pass takes the first spare that fits. 0 off; up to 48.");
 REXCVAR_DEFINE_UINT32(native_translated_pool_reserve_sets, 256, "Native",
-                      "native_translated_pool_reserve: the reserved pools' size floor in sets (the miss path's own 256; only passes of <=5 packets take one, dt575b-1).");
+                      "native_translated_pool_reserve: the reserved pools' size floor in sets (the miss path's own 256; only passes of <=5 packets take one).");
 REXCVAR_DEFINE_UINT32(native_vk_pipeline_cache, 1, "Native",
-                      "pipeline-stall round (2026-11-03): a VkPipelineCache every pipeline goes through, loaded from native_vk_pipeline_cache_file "
+                      "A VkPipelineCache every pipeline goes through, loaded from native_vk_pipeline_cache_file "
                       "once at session start and saved back by a nice-19 thread every 10 s when it grew, and at session end (written to a temp "
                       "file and renamed). Without it a pipeline new to the session that RADV's in-memory cache misses is looked up in Mesa's "
                       "on-disk shader cache, and with the page cache evicted under the running game that read sits ~35 ms in D state: one new "
                       "pipeline mid-route, two vblanks. The driver checks the file's header (vendor, device, cache UUID) and ignores data it "
-                      "cannot use; a pipeline is the one the driver makes from the same inputs. 0 off, 1 on. Default 1 since 2026-11-04 (the catch-up 1 candidate); a player's file lives in the persistent user data root.");
+                      "cannot use; a pipeline is the one the driver makes from the same inputs. 0 off, 1 on. Default 1; a player's file lives in the persistent user data root.");
 REXCVAR_DEFINE_STRING(native_vk_pipeline_cache_file, "", "Native",
                       "native_vk_pipeline_cache's file. Empty: native-vk-pipeline-cache-v1.bin in the user data root (a bench run with a fresh "
                       "user data root needs an absolute path that outlives it).");
@@ -408,30 +398,29 @@ REXCVAR_DEFINE_UINT32(native_pipeline_slow_log_us, 0, "Native",
                       "Measurement: a presenter pipeline creation taking at least this many microseconds logs 'native pipeline slow:' with its "
                       "wall and thread CPU time, major faults, block reads, context switches and its shaders' digests. 0 off.");
 REXCVAR_DEFINE_BOOL(native_log_flush_warn, false, "Native",
-                    "walk-drops-2026-10-30.md section 2: the logger flushes on every info line (rex's LogConfig::flush_level = info), so each "
+                    "The logger flushes on every info line (rex's LogConfig::flush_level = info), so each "
                     "line is a write() on the thread that logs it, under the sink's mutex - the walk's 'render head' line on about one frame in "
-                    "three among them - and a write that blocks on writeback stalls every thread that logs behind it (the walk's 20-47 ms "
-                    "off-CPU blocks: run delay 0, the presenter idle, the process silent). On: flush only at warn and above, and every second "
+                    "three among them - and a write that blocks on writeback stalls every thread that logs behind it (tens of ms "
+                    "off-CPU, the presenter idle, the process silent). On: flush only at warn and above, and every second "
                     "from spdlog's flusher thread, so info lines are buffered writes. The same lines, in the same order; at most the last second "
                     "of info lines is missing after a hard kill (asserts and warnings still flush). Applied when the presenter starts.");
 REXCVAR_DEFINE_UINT32(native_ledger_prefetch, 8, "Native",
                       "ExecutionLedger::prepare's per-draw loop prefetches the lines it reads (identities, texture mask, texture list header, "
-                      "ticket) of the packet this many draws ahead: its first read of each packet was a cold line, 0.27-0.31 ms of a 2,000+ "
-                      "present (dk452pcpu, execution_ledger.cpp:102). Hints only. 0 = off; default 8 (ab453/ab453cu, mk453).");
+                      "ticket) of the packet this many draws ahead: its first read of each packet was a cold line "
+                      "(execution_ledger.cpp). Hints only. 0 = off; default 8.");
 REXCVAR_DEFINE_UINT32(native_index_heap, 64, "Native",
-                      "Presenter serial-work round 2 (native-d3d-layer-plan.md, 2026-10-31): MB of the translated ring buffer given to a heap of the "
+                      "MB of the translated ring buffer given to a heap of the "
                       "index decodes' GPU copies. The thread that decodes a draw's indices (the triangles hot there) copies them once into a block "
                       "of the heap, and the converter puts the block's offset in the packet; a lean draw whose indices are a view of that decode "
-                      "(native_indices_by_reference) binds the copy as its index buffer instead of copying the view into the pass arena (dk452pcpu: "
-                      "that copy was 0.79 ms of a 2,200+ present). A block is the decode's for its whole life; a freed block is reused only after "
-                      "the newest submission at the next pass start has completed. Byte-exact: the same index values. 0 = off; default 64 (ab454/ab454cu, vf453, vl454, mk454).");
+                      "(native_indices_by_reference) binds the copy as its index buffer instead of copying the view into the pass arena. A block is the decode's for its whole life; a freed block is reused only after "
+                      "the newest submission at the next pass start has completed. Byte-exact: the same index values. 0 = off; default 64.");
 REXCVAR_DEFINE_UINT32(native_index_heap_verify, 0, "Native",
                       "With native_index_heap: every Nth bound heap copy is compared with its view's bytes and differences are logged (0 = off).");
 REXCVAR_DEFINE_UINT32(native_block_heap, 0, "Native",
-                      "Presenter serial-work round 3 (native-d3d-layer-plan.md, 2026-11-01): MB of the translated ring buffer given to a heap of the "
+                      "MB of the translated ring buffer given to a heap of the "
                       "packets' guest blocks. The converting thread writes a translated packet's five blocks (system, vertex, pixel, bool/loop, fetch) "
                       "into a block of the heap as it finishes the packet (the vectors are hot there), and a lean draw binds them where they are "
-                      "instead of copying them into the ring (dk452pcpu: those copies were 0.92 ms of a 2,200+ present). The system block is bound "
+                      "instead of copying them into the ring. The system block is bound "
                       "in place only while no writer has changed it since (the presenter's stretch or its undo; else it is copied as before). A "
                       "block is the packet's; a freed one is reused only after the newest submission at the next pass start has completed. "
                       "Byte-exact: the same bytes at other offsets. 0 = off.");
@@ -440,37 +429,34 @@ REXCVAR_DEFINE_UINT32(native_block_heap_verify, 0, "Native",
                       "presenter would make, and differences are logged; while this is on the copies are what is bound (the GPU never reads the "
                       "heap). 0 = off.");
 REXCVAR_DEFINE_BOOL(native_block_heap_cache, true, "Native",
-                    "With native_block_heap (round 4, native-d3d-layer-plan.md 2026-11-01): each converting thread takes heap blocks from a cache of "
+                    "With native_block_heap: each converting thread takes heap blocks from a cache of "
                     "its own, refilled 32 at a time and giving freed blocks back 64 at a time under the heap lock, so a draw takes no lock and writes "
-                    "no shared line (dv456 locked the heap twice a conversion and every thread wrote one writers count). The reuse rule is the same. "
-                    "false = dv456's locked path.");
+                    "no shared line (the locked path locks the heap twice a conversion and every thread writes one writers count). The reuse rule is "
+                    "the same. false = the locked path.");
 REXCVAR_DEFINE_BOOL(native_block_heap_walk, true, "Native",
                     "With native_block_heap: the render worker places the blocks of the records it converts while it helps the stream at the "
                     "frame's end (BeginFrame's stream wait). false = it leaves them to the presenter's copy, taking the heap's write off the "
                     "stream wait.");
 REXCVAR_DEFINE_BOOL(native_record_defer_join, false, "Native",
-                    "Presenter serial-work round 2 (records-2100-2026-10-30.md section 5): a parallel-recorded pass (native_parallel_record) in the "
+                    "A parallel-recorded pass (native_parallel_record) in the "
                     "chain's shared batch recording does not wait for its chunks. Its recording is split at the render pass: what came before is "
                     "closed into the batch, the render pass (begin, the chunks executed in order, end) is a primary of its own placed next in the "
                     "batch and recorded at the batch's flush, after the chunks are joined, and the rest of the pass continues in a fresh primary. "
                     "Same commands in the same queue order and the same submission; the chunks' inputs are held to the batch's fence. Nothing is "
                     "queued.");
 REXCVAR_DEFINE_UINT32(native_ring_copy_async, 1, "Native",
-                      "Presenter-parallelism round (2026-11-02): a lean draw's block copies (system, vertex, pixel, bool/loop-free fetch, "
+                      "A lean draw's block copies (system, vertex, pixel, bool/loop-free fetch, "
                       "packed blocks, placed guest memory) into its own ring reservation are recorded in the commit instead of done there, and "
                       "run on the pass helpers: each native_ring_copy_batch packets the recorded copies are handed over while the presenter goes "
                       "on with the loop, and the last batch is joined before the record chunks start (before the ring flush and the submit). "
                       "The destinations are the pass's own reservations, the sources the packets' bytes, alive and unchanged until the pass "
                       "returns, so the same bytes are in the same places before the GPU can read them. Passes of 256+ packets, with pass "
                       "helpers, without native_parallel_arena. 0 off, 1 on, 2 on and every 8th copy's destination is compared with its source "
-                      "after the join (counted and logged). Default 1 since 2026-11-02 (ab476: catch-up 0 58.50 -> 58.60 fps, losses 78 -> 71 a "
-                      "run, 2.42 GHz presenter 15.22 -> 14.71 ms, latency 40.3 / 46.4 -> 39.4 / 45.1; ab476cu+cv: catch-up 1 59.23 -> 59.35, "
-                      "losses 38 -> 31, latency 42.1 / 50.7 -> 41.1 / 49.7; vf475 4.19 M copies compared, 0 differ; vl475 0 validation messages; "
-                      "mk476 clean).");
+                      "after the join (counted and logged). Default 1.");
 REXCVAR_DEFINE_UINT32(native_ring_copy_batch, 128, "Native",
                       "native_ring_copy_async: packets per batch handed to the pass helpers (minimum 16).");
 REXCVAR_DEFINE_UINT32(native_lean_pre, 0, "Native",
-                      "Lean-commit round (2026-11-02): the parts of a lean draw's commit that depend only on its packet and its plan - block sizes and "
+                      "The parts of a lean draw's commit that depend only on its packet and its plan - block sizes and "
                       "sources, the index heap decision, the record's viewport / scissor / ids / ticket / pipeline, the memo's cascade reads and "
                       "plain-texture count - are made on the pass helpers while the draw loop runs (chunks of 32 packets claimed in order; the loop "
                       "runs unclaimed chunks itself and never waits on a helper: a draw whose chunk a helper still holds reads its packet as "
@@ -481,40 +467,36 @@ REXCVAR_DEFINE_UINT32(native_lean_pre, 0, "Native",
                       "ring copies' batches start once every chunk is done. 0 off, 1 on, 2 verify (each result is remade from the packet in the "
                       "commit and compared field by field, each pre-found hit against a fresh lookup, and the remade one is used).");
 REXCVAR_DEFINE_UINT32(native_parallel_record, 1, "Native",
-                      "losing-frames-2026-10-30.md section 10: a pass of 512+ packets (the main scene pass, ~2,200 draws on the bench's heavy "
+                      "A pass of 512+ packets (the main scene pass, ~2,200 draws on heavy "
                       "views) records its draws into Vulkan secondary command buffers in contiguous chunks on the pass helpers - two per recording "
                       "thread (helpers and presenter), started before the ledger setup and the upload / clear commands so they overlap them - "
-                      "and the primary executes them in draw order inside the same render pass, begun for secondary contents (dk421-cpu: the "
-                      "loop's driver calls are ~2.0 ms of the presenter's 2,200+ presents). Each chunk is the loop's own code over its range "
+                      "and the primary executes them in draw order inside the same render pass, begun for secondary contents (the "
+                      "loop's driver calls are a large share of a heavy present). Each chunk is the loop's own code over its range "
                       "from a cleared state, so its first draw sets viewport, scissor, pipeline and indices; chunks start at draws that bind "
                       "their own set and push nothing, and a pass whose draws read a set or push constants their chunk did not bind is recorded "
-                      "inline as today. Byte-exact: the same draws with the same bound state in the same order, in the same submission; nothing "
+                      "inline as without it. Byte-exact: the same draws with the same bound state in the same order, in the same submission; nothing "
                       "is queued. Not for GPU-profiled passes, native_lean_records=2, native_arena_overlap, or passes opened by the MSAA "
-                      "snapshot draws. Needs pass helpers (native_parallel_lean, default 2). 0 off, 1 on, 2 verify: the loop records as today "
+                      "snapshot draws. Needs pass helpers (native_parallel_lean, default 2). 0 off, 1 on, 2 verify: the loop records as without it "
                       "and the chunks are recorded too (never executed); every draw's bound state is compared with the loop's (the 'native "
-                      "parallel record' line: differ= must stay 0). Default 1 since ab431/ab432 (+0.17 fps on heavy views over six runs, 2100+ losses 76 against 101; mk431r marks match).");
+                      "parallel record' line: differ= must stay 0). Default 1.");
 REXCVAR_DEFINE_STRING(native_pipeline_prewarm_file, "", "Native",
                       "native_pipeline_prewarm's file. Empty: native-pipelines-v1.bin in the user data root (a bench run with a fresh user data "
                       "directory per run should name a shared file here).");
 REXCVAR_DEFINE_BOOL(native_target_pool, true, "Native",
                     "The presenter's render targets come from a VMA pool that keeps one block allocated when it empties. A 1280x800 render "
-                    "target created in the default heap took ~31 ms each time (dk334-create), a ~30 ms presenter stall on a few percent of "
-                    "presents; the pool's kept block takes them without asking the driver for memory. On since dv336 (ab335: setup stalls "
-                    "0 / 0 against 334 / 301, 52.1 / 52.1 scenes/s against 49.4 / 50.1, one-vblank 91.3 / 92.2% against 89.6 / 90.1%).");
+                    "target created in the default heap took tens of ms each time, a presenter stall on a few percent of "
+                    "presents; the pool's kept block takes them without asking the driver for memory. On by default.");
 REXCVAR_DEFINE_BOOL(native_arena_lean_reserve, true, "Native",
                     "A pass's upload arena reserves only the expanded indices of the translated packets the converter cleared for the lean path "
                     "(their blocks go to the translated ring, their guest memory to the resident region), plus the largest such packet's whole "
-                    "payload as margin. The worst-case reservation was ~20x what heavy passes use (dk324-arena: 1.4 of 27 MB), past the arena "
-                    "pool's 64 MB, so heavy arenas were allocated again and again. On since dv330 (ab328: 49.1 / 49.2 scenes/s against "
-                    "46.4 / 47.4, one-vblank 89.0 / 89.2% against 87.4 / 86.9%, no arena exhausted).");
+                    "payload as margin. The worst-case reservation was ~20x what heavy passes use, past the arena "
+                    "pool's 64 MB, so heavy arenas were allocated again and again. On by default.");
 REXCVAR_DEFINE_BOOL(native_lean_lazy_last_use, true, "Native",
-                    "S4: a lean draw refreshes its binding memo's resident textures' last use once every 16 passes (idle eviction is 360) instead "
-                    "of chasing each texture's resident entry at every draw. On since dv327 with native_lean_flags and native_lean_pipeline_ids "
-                    "(ab323: 48.9 / 48.0 scenes/s against 47.7 / 46.0, one-vblank 88.9 / 88.0% against 87.5 / 86.9%; pipeline ids 0 differ).");
+                    "A lean draw refreshes its binding memo's resident textures' last use once every 16 passes (idle eviction is 360) instead "
+                    "of chasing each texture's resident entry at every draw. On by default with native_lean_flags and native_lean_pipeline_ids.");
 REXCVAR_DEFINE_BOOL(native_persistent_cascades, true, "Native",
                     "The shadow cascades are session images kept across frames (with a serial), so the translated draws that sample them - the "
-                    "largest class of lean-path declines (why300, ab303) - keep persistent sets, binding memos and the lean path. On since dv305 "
-                    "(val304 clean, mk304, ab304).");
+                    "largest class of lean-path declines - keep persistent sets, binding memos and the lean path. On by default.");
 REXCVAR_DEFINE_BOOL(native_lean_packed_blocks, false, "Native",
                     "The converter packs a translated packet's five guest blocks into one buffer (DrawPacket::lean_blocks), so a lean draw copies one "
                     "contiguous buffer into the ring instead of five separately allocated vectors that are cold on the presenter's core.");
@@ -523,68 +505,66 @@ REXCVAR_DEFINE_UINT32(native_present_queue_depth, 1, "Native",
                       "2 (it waits only while one is already queued behind it; one more frame of latency while the presenter lags).");
 REXCVAR_DEFINE_BOOL(native_index_memo_shared, true, "Native",
                     "The converters' index decode memo is one process-wide table instead of one per thread (a draw on another worker than last "
-                    "frame decoded again: ~16% of draws, converter-investigation-2026-10-28.md #4).");
+                    "frame decoded again: ~16% of draws).");
 REXCVAR_DEFINE_UINT32(native_index_memo_front, 0, "Native",
                       "1: each converting thread keeps the decode it last took for an index range (address, bytes) in a direct-mapped front "
                       "before the shared index memo; a hit is the same parameter check and full byte compare, without the XXH3 of the range "
-                      "and the shared slot's lock (converter census 2026-11-05: the in-place lookup was 1.8 ms of a 2,480-draw present).");
+                      "and the shared slot's lock.");
 REXCVAR_DEFINE_BOOL(native_indices_by_reference, true, "Native",
                     "A translated scene packet with base vertex 0 points at its triangles in the shared decoded index sequence instead of copying "
-                    "them (converter-investigation #5b; ab391 +0.9 fps on the heavy views, mk390 marks as mk383).");
+                    "them.");
 REXCVAR_DEFINE_UINT32(native_intern_memo_slots, 1024, "Native",
-                      "The converters' per-thread memo of interned binding / pipeline keys, in slots (a power of two, 256-65536; walk-investigation-7 #2).");
+                      "The converters' per-thread memo of interned binding / pipeline keys, in slots (a power of two, 256-65536).");
 REXCVAR_DEFINE_BOOL(native_pass_scratch_reuse, false, "Native",
                     "A pass's per-draw tables (the lean draws' compact entries and plans, the entry and skip lists, the ledger's draw lists) are kept "
-                    "by the session and cleared between passes instead of allocated afresh (presenter-investigation-6 #3: their first-touch stores "
-                    "were ~0.2-0.5 ms of a co-run heavy frame). present.csv's minflt column is the gate.");
+                    "by the session and cleared between passes instead of allocated afresh (their first-touch stores "
+                    "cost page faults). present.csv's minflt column shows them.");
 REXCVAR_DEFINE_UINT32(native_convert_stretch, 1, "Native",
                       "The converters apply the presenter's RT0-to-frame stretch (viewport, scissor, the pixel-position scale in the system block, the "
                       "depth slope) to the view's scene packets as they build them, for the size the presenter last composed at, and ComposeSceneFrame "
-                      "skips its own stretch for those (presenter-investigation-6 #4: ~0.29 ms of a co-run heavy frame). A packet stretched for another "
+                      "skips its own stretch for those. A packet stretched for another "
                       "size or used outside the view is put back. 2: also compares each with the presenter's stretch of the kept fields.");
 REXCVAR_DEFINE_BOOL(native_shared_fetch_block, false, "Native",
                     "A translated scene packet holds its 192 fetch words as a shared block, deduplicated by content per converter thread, instead of "
-                    "its own 768-byte vector (converter-investigation #9).");
+                    "its own 768-byte vector.");
 REXCVAR_DEFINE_BOOL(native_arena_overlap, false, "Native",
                     "With native_parallel_arena: the pass's deferred arena and ring copies run on the helpers while the presenter records the "
-                    "pass, joined before the flush and the submit (presenter-investigation-5 P2), instead of before the record.");
+                    "pass, joined before the flush and the submit, instead of before the record.");
 REXCVAR_DEFINE_BOOL(native_helpers_claim_join, false, "Native",
                     "A pass's parallel_for waits only for the chunks being run, not for every helper thread to wake and run the job once (the "
-                    "pinned walk left the presenter 0.53 ms a heavy frame in sched_yield waiting for helpers queued for a CPU, "
-                    "presenter-investigation-5-2026-10-28.md P1).");
+                    "pinned walk left the presenter in sched_yield waiting for helpers queued for a CPU).");
 REXCVAR_DEFINE_BOOL(native_intern_fast_hash, true, "Native",
-                    "The lean binding and pipeline intern keys are hashed eight bytes a step instead of by std::hash (Hash_bytes over 150-400 bytes a key, "
-                    "converter-investigation-2026-10-28.md #3). Ids stay exact: a hit still compares the whole key.");
+                    "The lean binding and pipeline intern keys are hashed eight bytes a step instead of by std::hash (Hash_bytes over 150-400 bytes a key). "
+                    "Ids stay exact: a hit still compares the whole key.");
 REXCVAR_DEFINE_BOOL(native_lean_intern_placeholders, false, "Native",
                     "A translated packet's small inline texture payloads (the 1x1 / cube null stand-ins, no snapshot, <= 96 bytes) get one "
                     "immortal process-wide snapshot per exact byte content, so the lean path takes those draws instead of declining them "
                     "(lean reason 4, no frame-owned image). Same bytes; at most 64 distinct contents.");
 REXCVAR_DEFINE_BOOL(native_lean_flags, true, "Native",
-                    "S4: the converter decides what the lean plan checks of a translated packet's own content (its textures' kinds, the guest "
+                    "The converter decides what the lean plan checks of a translated packet's own content (its textures' kinds, the guest "
                     "memory and block sizes) and records it next to the ABI; the plan reads that instead of every texture of every draw.");
 REXCVAR_DEFINE_UINT32(native_lean_pipeline_ids, 1, "Native",
-                      "S4: the converter interns each translated packet's pipeline signature to an id (without the words the composer rewrites: "
+                      "The converter interns each translated packet's pipeline signature to an id (without the words the composer rewrites: "
                       "cull, depth bias, samples) and the lean plan finds the bundle by that id and those live words instead of building the "
                       "state words, hashing them and comparing. 1: on; 2: on and each id checked against the full lookup; 0: off.");
 REXCVAR_DEFINE_BOOL(native_packet_vector_recycle, false, "Native",
                     "A finished scene's translated packets give their eight vectors (emptied, capacity kept) back to the converters, which start "
                     "each capture and packet with them: a draw no longer allocates eight vectors on a stream worker and frees them on the discard "
-                    "thread (allocation and cross-thread frees were ~20 of the heavy view's 129 cpu-s, dk349-cpu).");
+                    "thread (allocation and cross-thread frees were a large share of a heavy view's CPU time).");
 REXCVAR_DEFINE_BOOL(native_ui_shader_digests, true, "Native",
-                    "Presenter-investigation-3 R3: UI packets carry their SPIR-V as one shared block per shader with its digest, so the backend "
+                    "UI packets carry their SPIR-V as one shared block per shader with its digest, so the backend "
                     "keys their declared pairs and pipelines by digest instead of parsing and hashing every word each frame.");
 REXCVAR_DEFINE_BOOL(native_shadow_preplan_skip, true, "Native",
-                    "Presenter-investigation-3 R2: a shadow pass skips the helpers' lean pre-plan (every caster declines it at once, and the "
+                    "A shadow pass skips the helpers' lean pre-plan (every caster declines it at once, and the "
                     "presenter spun in parallel_for until the sleeping helpers woke); its draws plan in the loop as small passes do.");
 REXCVAR_DEFINE_UINT32(native_deferred_guest_memory, 1, "Native",
-                      "On since dv355 (idv354 9.4 M compared, 0 differ; ab354 walk + tail 15.9 against 16.3 ms, 1,500+ one vblank ~60 against ~50%). "
-                      "Walk-investigation-2 candidate 2: a translated draw's composite guest memory (its placed vertex streams) is not built "
+                      "A translated draw's composite guest memory (its placed vertex streams) is not built "
                       "on the converters when its streams are shared snapshots; the packet keeps where each goes and the presenter writes the "
-                      "bytes only on a resident miss (~9% of lean draws). 1: on; 2: on, and each composite also built and compared; 0: off.");
+                      "bytes only on a resident miss (~9% of lean draws). 1: on (default); 2: on, and each composite also built and compared; 0: off.");
 REXCVAR_DEFINE_UINT32(native_lean_records, 1, "Native",
-                      "S4 (presenter-investigation-2 C2): a lean draw is recorded from a compact entry (pipeline, layout, set, the seven offsets, "
+                      "A lean draw is recorded from a compact entry (pipeline, layout, set, the seven offsets, "
                       "indices, viewport, scissor, ledger ids) instead of a full per-draw resource entry and its pipeline reference. 1: on; 2: build "
-                      "both, compare them per draw (logged with the binding memo line) and record the old entry; 0: off. On since dv350 (idv349: 7.7 M compared, 0 differ; val349 clean; ab349: heavy presenter 15.8 / 15.8 / 15.7 ms against 16.4 / 16.1 / 16.3).");
+                      "both, compare them per draw (logged with the binding memo line) and record the old entry; 0: off. On by default.");
 // native_depth_history: the water surface CF63C4DA/1E237FE2 samples the title's depth copy at fetch 12 in the zones whose frame binds it there
 // (cartoon; Suburbia binds the colour copy) and is drawn before the depth fog, where the frame has no snapshot of its depth yet: the backend
 // skipped it ("native fog skip ... no depth snapshot"), and the cartoon pool at z_cartoon_TRG_Multiplayer_Restart_03 drew empty. On the
@@ -592,13 +572,11 @@ REXCVAR_DEFINE_UINT32(native_lean_records, 1, "Native",
 REXCVAR_DEFINE_BOOL(native_depth_history, true, "Native",
                     "A translated draw that samples the frame's depth before this frame's snapshot exists (the water before the fog) samples the "
                     "previous frame's depth snapshot instead of being skipped (the cartoon zone's pool drew empty). Off: skipped, as before. On "
-                    "since the cartoon-pool A/B (recomp/facts/cartoon-pool-depth-history-2026-11-21.md: host off/on/emulated, Deck cartoon and full RC "
-                    "pass off/on, 0 faults; zone routes a/b off/on: only the water changes).");
+                    "by default (only the water changes).");
 REXCVAR_DEFINE_UINT32(native_lean_binding_ids, 1, "Native",
-                      "S4: the converter interns each translated packet's binding signature to an id (the bytes compared, never a hash) and the "
+                      "The converter interns each translated packet's binding signature to an id (the bytes compared, never a hash) and the "
                       "presenter's lean plan finds the draw's memo by that id instead of rebuilding the key and matching every texture. 1: on; 2: on "
-                      "and each id's memo checked against the full search (logged with the binding memo line); 0: off. On since dv315 (idv314: 9.2 M "
-                      "ids checked, 0 differ; ab314: heavy presenter 15.7 / 16.9 ms against 17.8 / 18.7).");
+                      "and each id's memo checked against the full search (logged with the binding memo line); 0: off. On by default.");
 REXCVAR_DEFINE_BOOL(native_translated_lean_path, true, "Native",
                     "A translated draw whose binding memo holds a valid persistent set and whose pipeline the session already made is prepared by "
                     "a short path: its indices, its blocks in the translated ring and the memo's set and pipeline, without the generic family "
@@ -619,19 +597,17 @@ REXCVAR_DEFINE_BOOL(native_display_gamma, true, "Native",
 REXCVAR_DEFINE_BOOL(native_pack_display_gamma, true, "Native",
                     "Report packs (frame.png) and their burst frames get the title's display gamma ramp, as the window and the emulated packs "
                     "(CaptureGuestOutput reads the swap's gamma-applied guest output) do. Off, a native pack is the pre-ramp readback: 9-14 luma "
-                    "lighter than the window shows. Capture-only: the presented frame does not change. On by default (pg660: packs match the window "
-                    "grab and the emulated packs within 0-2 luma; Deck cartoon/pond/full RC pass 0 faults; pack-display-gamma-2026-11-21.md).");
+                    "lighter than the window shows. Capture-only: the presented frame does not change. On by default (packs match the window "
+                    "grab and the emulated packs within 0-2 luma).");
 REXCVAR_DEFINE_BOOL(native_lean_texture_prefetch_skip, true, "Native",
                     "Validation and the pass loop skip the texture-array prefetch of a draw the converter cleared for the lean path with a binding id "
-                    "(the lean path plans it from its memo, presenter-investigation-4 N4). Hints only. On by default (ab394: 52.8 against 52.5 fps).");
+                    "(the lean path plans it from its memo). Hints only. On by default.");
 REXCVAR_DEFINE_BOOL(native_packet_prefetch_hot, true, "Native",
                     "Validation and the pass loop prefetch only the packet lines the presenter reads of every draw (the hot head of DrawPacket's "
-                    "layout, 12 of 23 lines) for the packets ahead, instead of every line. Hints only. On by default (ab501hl: heavy compose p90 "
-                    "10.22 -> 9.57 ms, validate 0.41 -> 0.33, lean 1.98 -> 1.81; fps flat; mk503 clean).");
+                    "layout, 12 of 23 lines) for the packets ahead, instead of every line. Hints only. On by default.");
 REXCVAR_DEFINE_BOOL(native_trust_admitted_packets, true, "Native",
                     "A pass re-validates a packet the conversion pool already admitted only in the fields the presenter sets afterwards "
-                    "(target, samples, clear order), not in full a second time. On since dv300 (ab299t: validate -0.4-0.6 ms a heavy frame; "
-                    "val299t sync validation clean).");
+                    "(target, samples, clear order), not in full a second time. On by default.");
 REXCVAR_DEFINE_BOOL(native_pool_retained_targets, true, "Native",
                     "A frame's retained single-sample targets (the postfx chain's resolves and stage outputs) go back to the render-target "
                     "shape pool when the frame retires instead of being destroyed and created again next frame.");
@@ -640,7 +616,7 @@ REXCVAR_DEFINE_BOOL(native_pass_overlap, true, "Native",
                     "waiting for each of a scene's four passes in turn.");
 REXCVAR_DEFINE_UINT32(native_gpu_draw_profile, 0, "Native",
                       "Measurement: every pass of each frame whose id is a multiple of N records a GPU timestamp and an occlusion query (samples "
-                      "passed) per draw, one line a draw in native_gpu_draw_profile_file (tools/gpu_draw_profile_report.py). 0 = off.");
+                      "passed) per draw, one line a draw in native_gpu_draw_profile_file. 0 = off.");
 REXCVAR_DEFINE_STRING(native_gpu_draw_profile_file, "", "Native", "Where native_gpu_draw_profile writes (empty: gpu-draws.txt beside the log).");
 REXCVAR_DEFINE_STRING(native_batch_gpu_time_file, "", "Native",
                       "Measurement: the GPU time of each submission batch (the ordered postfx chain), one line a batch, written here. Empty: off.");
@@ -687,8 +663,8 @@ REXCVAR_DEFINE_BOOL(native_ui_only, false, "Native",
                     "readback is at fault, not the geometry.");
 
 REXCVAR_DEFINE_BOOL(native_ui_pass, true, "Native",
-                    "Submit the title's DrawPrimitiveUP text batch as a native pass. Off is the pre-slice-2 behaviour, used "
-                    "to A/B the fault rate.");
+                    "Submit the title's DrawPrimitiveUP text batch as a native pass. Off is the earlier behaviour, used "
+                    "to compare the fault rate.");
 
 REXCVAR_DEFINE_BOOL(native_ui_bootstrap_constants, true, "Native",
                     "BOOTSTRAP: supply c154/c255 for the DD UI shader from the audited title defaults instead of from live "
@@ -718,7 +694,7 @@ REXCVAR_DECLARE(uint32_t, native_template_presenter_state);   // native_scene_dr
 REXCVAR_DECLARE(bool, native_offscreen_movie);   // native_scene_draw.cpp
 REXCVAR_DECLARE(bool, native_offscreen_pass);   // native_scene_draw.cpp
 REXCVAR_DECLARE(bool, native_chain_late_scene_ui_order);   // native_scene_draw.cpp
-REXCVAR_DECLARE(uint32_t, native_corun_idle);   // native_scene_draw.cpp (diagnostic, section 51)
+REXCVAR_DECLARE(uint32_t, native_corun_idle);   // native_scene_draw.cpp (diagnostic)
 REXCVAR_DECLARE(uint32_t, native_template_fetch_blocks);   // native_scene_draw.cpp
 namespace thps::native_presenter {
 namespace {
@@ -790,7 +766,7 @@ bool g_present_error_logged = false;
 // backend's own artifact fallback (`renderer.parent_path()`).
 std::vector<uint32_t> ReadBringupShader(const char* name);
 // Read once per name: the UI batch builders asked for these files several times a frame, a readlink, an open and a read each, on the guest's
-// thread among others (perf-look20). The files do not change while the title runs; a name that failed to load is retried.
+// thread among others. The files do not change while the title runs; a name that failed to load is retried.
 std::vector<uint32_t> LoadBringupShader(const char* name) {
   static std::mutex mutex;
   static std::unordered_map<std::string, std::vector<uint32_t>> loaded;
@@ -807,7 +783,7 @@ std::vector<uint32_t> LoadBringupShader(const char* name) {
 }
 // native_ui_shader_digests: a UI stage's words as one shared block with its SPIR-V digest, both made once per name. A UI packet without a
 // digest took the backend's unkeyed path every frame: two SPIR-V parses in declared_pair_for and a pipeline key holding every word
-// (presenter-investigation-3 R3). Off: the words are copied into the packet as before, with no digest.
+// Off: the words are copied into the packet as before, with no digest.
 void UseBringupShader(thps::native_renderer::ShaderArtifact& stage, const char* name, const std::vector<uint32_t>& words) {
   if (!REXCVAR_GET(native_ui_shader_digests)) {
     stage.spirv = words;
@@ -862,7 +838,7 @@ std::vector<uint32_t> ReadBringupShader(const char* name) {
 // addressing from xenia's `texture_address::Tiled2D` when tiled. The earlier version hard-coded 4096x963 linear - the wrong
 // texture and the wrong addressing - which is why the frame showed stripes and noise instead of glyphs.
 //
-// `TiledOffset2D` is a direct port of the function in `recomp/tools/atlas_decode.py`, which was checked against the offline
+// `TiledOffset2D` is a direct port of an offline atlas decoder, which was checked against the offline
 // decode of the dumped bytes.
 std::uint32_t TiledOffset2D(std::uint32_t bx, std::uint32_t by, std::uint32_t pitch_blocks,
                            std::uint32_t bytes_per_block_log2) {
@@ -1006,22 +982,20 @@ REXCVAR_DEFINE_BOOL(native_chain_batch_submit, true, "Native",
 REXCVAR_DEFINE_BOOL(native_chain_one_recording, true, "Native",
                     "With native_chain_batch_submit (and native_pass_overlap): the batched frame's passes and resolves - the scene, the ordered postfx "
                     "chain's ~20 passes and ~25 resolves, the UI - are recorded into one command buffer, ended at the batch's single submit, instead of "
-                    "a command list, a reset, a begin and an end each (presenter-investigation-6 #5). A step that fails drops the whole recording "
+                    "a command list, a reset, a begin and an end each. A step that fails drops the whole recording "
                     "and fails the session (nothing of it is submitted).");
 REXCVAR_DEFINE_BOOL(native_chain_rt0_aliases, true, "Native",
                     "The ordered postfx chain treats every render-target object its ops draw into RT0 through (the same EDRAM surface) as RT0 "
                     "when a resolve names it as its source. The frontend and tutorial chains draw their last op (the depth blend C2E9B6D9) "
                     "through a second object (40061610) aliasing RT0 (40056A90): off, only the last such object counts, so the scene's own "
                     "colour resolve out of 40056A90 (E45B6000) and the pre-blend copy (E70A5000) were skipped and the chain blended a stale "
-                    "image over the frame (the tutorial's menu-backdrop / default-skater overlay, rc5 RC pass).");
+                    "image over the frame (the tutorial's menu-backdrop / default-skater overlay).");
 REXCVAR_DEFINE_BOOL(native_chain_late_scene, true, "Native",
                     "With the ordered postfx chain: a scene draw the title issued after the chain's last op (into RT0, over the post-processed "
                     "frame) is drawn after the chain, in the pass that draws the UI, instead of in the scene pass the chain post-processes. The "
                     "tutorial's loading screen (DD3D2FB3/9567C793: its 1280x720 backdrop, the wheel and the logo) is drawn that way over the career "
-                    "room for its first seconds; in the scene pass the frontend chain bloomed and depth-blended it (the loading screen glowed; owner "
-                    "rc7 pass 2026-11-21). Off: every scene draw is in the scene pass, as before. On since bb666: host and Deck same-session off/on "
-                    "(the loading screen matches the emulated GPU's), Deck full RC pass 27/27 unchanged, 0 faults; recipe 743 keys "
-                    "(recomp/facts/bink-movie-loading-bloom-2026-11-21.md).");
+                    "room for its first seconds; in the scene pass the frontend chain bloomed and depth-blended it (the loading screen glowed). "
+                    "Off: every scene draw is in the scene pass, as before. On by default (the loading screen matches the emulated GPU's).");
 REXCVAR_DEFINE_BOOL(native_chain_compose, false, "Native",
                     "Chain (native_scene_path): compose the postfx chain when a present has one. Parked by default: the scene is "
                     "presented scaled to the frame (ComposeSceneFrame), with the UI over it, until the chain composes.");
@@ -1340,7 +1314,7 @@ bool BuildUiAtlas(rex::memory::Memory* memory, std::uint32_t resource, thps::nat
     if (source == nullptr) return false;
     // The bytes this sheet's blocks occupy. The tiled layout reaches past width x height, so the footprint is the largest block
     // offset read, not the image size. A footprint that is not mapped is not read: the read faulted the presenter thread, the fault
-    // handler re-entered it, and presents stopped while the guest waited in its retirement wait (native-rgba8-upload-stall.md).
+    // handler re-entered it, and presents stopped while the guest waited in its retirement wait.
     // In zero emulation a resolve destination is such a sheet, since its copy-out never writes its memory.
     const auto source_offset = [&](std::uint32_t bx, std::uint32_t by) -> std::size_t {
       bx += tail_x_blocks;
@@ -1788,7 +1762,7 @@ std::vector<thps::native_renderer::DrawPacket> BuildUiPackets(rex::memory::Memor
     }
     // A sheet the title resolved its own render target into (the picture-in-picture inset) is not an asset: its guest memory is never written by our path, and
     // reading it as a sheet fails the batch - which is why the inset's quad was missing and only the black panel under it drew (`dropped: sheet
-    // (resource=40060CC0)` in run vertspan2). The pass it composits is rendered natively in composition, which fills this placeholder by its address.
+    // (resource=40060CC0)`). The pass it composits is rendered natively in composition, which fills this placeholder by its address.
     // The batch's sheet may name a resolve destination by its *object* (as in funpark) or only by its data address - and the address in the next zone is
     // another alias of the same physical page (0xA6734000 is 0xE6734000 through the 64 KB window). Both are looked up, the second by physical page, so a
     // zone change no longer turns the composite into an unmapped-sheet read that decodes to black.
@@ -1796,7 +1770,7 @@ std::vector<thps::native_renderer::DrawPacket> BuildUiPackets(rex::memory::Memor
     bool is_resolve = thps::native_scene_draw::ResolvedTargetFor(sheet_resource, &resolved_target);
     // The registry knows a destination by the texture object last resolved through it, and the title reuses a freed object's address: after a movie
     // shown through a resolve, the pedestrian inset's first texture took the movie texture's object, and the lookup by object found the movie's
-    // destination (E656B000, no longer written: the composite was dropped and the inset showed its black panel; owner rc8 log thps_p8_017).
+    // destination (E656B000, no longer written: the composite was dropped and the inset showed its black panel).
     // A match whose object no longer names that destination's page is stale; counted always, looked up again by page with native_resolve_sheet_current.
     if (is_resolve && memory != nullptr) {
       if (const auto* object = memory->TranslateVirtual<const std::uint8_t*>(sheet_resource); object != nullptr) {
@@ -1852,7 +1826,7 @@ std::vector<thps::native_renderer::DrawPacket> BuildUiPackets(rex::memory::Memor
       // The batch's own blend and alpha test, as the console draws it: the quad composites the resolved texture over its panel.
       ApplyBlendControl(packet, batch.blend_control);
       {
-        // The composite's own state, once per sheet object (goalcam inset holes, recomp/facts/goalcam-inset-holes-2026-12-10.md): the title's
+        // The composite's own state, once per sheet object (goalcam inset holes): the title's
         // blend word, its alpha test (RB_COLORCONTROL / RB_ALPHA_REF at the batch) and the sheet's texture fetch constant, whose dword 3
         // swizzle says what the sampled alpha is (component 3 = the texel's alpha, 5 = one).
         static std::mutex mutex;
@@ -1883,7 +1857,7 @@ std::vector<thps::native_renderer::DrawPacket> BuildUiPackets(rex::memory::Memor
       packet.resource_generation = 1;
       // QUADLIST -> triangles, the same mapping the rest of the batches get further down. Without it this packet went out with the
       // frame template's indices (the bootstrap's `0,0,0`), a zero-area triangle: the binding was right, the pass was right, and
-      // nothing rasterised - measured in run bq1 as "verts=112 indices=3 ... indices: 0 0 0".
+      // nothing rasterised ("verts=112 indices=3 ... indices: 0 0 0").
       packet.indices.clear();
       for (std::uint32_t q = 0; q + 3 < batch.count; q += 4) {
         packet.indices.insert(packet.indices.end(),
@@ -2283,7 +2257,7 @@ static std::atomic<bool> g_mark_pending{false};
 static std::string MarkDirectory() {
   std::string dir = REXCVAR_QUERY(std::string, mark_screenshot_dir);
   if (dir.empty()) dir = REXCVAR_GET(native_mark_capture_dir);
-  // A capture is often the first thing a run writes into the directory (a run started without `mkdir marks`, run inset-pkt). Creating it here means a dump
+  // A capture is often the first thing a run writes into the directory (a run started without `mkdir marks`). Creating it here means a dump
   // that was asked for is written, rather than a warning that the file could not be created.
   if (!dir.empty()) {
     std::error_code error;
@@ -2667,10 +2641,10 @@ void TraceScenePairs(const std::vector<thps::native_renderer::DrawPacket*>& pass
 }
 
 // A pass that throws after command recording began leaves the session terminal: every later pass and present was refused for the rest of
-// the process, and the window froze while the guest ran on (run 88). The session is recovered instead (its frame state rebuilt, its device kept)
+// the process, and the window froze while the guest ran on. The session is recovered instead (its frame state rebuilt, its device kept)
 // and the next frame is composed afresh. The first few are logged: a session that recovers every frame is a bug, and must stay visible.
 // The GPU going away is not recoverable inside a run: every later submit fails, and "recovering" turned one loss into a refusal on every present for the rest
-// of the run (2026-10-21). The first loss names the pass that hung - the packets that composed it, written beside the marks - and stops composing for good;
+// of the run. The first loss names the pass that hung - the packets that composed it, written beside the marks - and stops composing for good;
 // the guest keeps running and the window keeps its last image.
 std::atomic<bool> g_presenting_stopped{false};
 void NoteDeviceLost(const std::exception& error, const std::vector<thps::native_renderer::DrawPacket*>& refs) {
@@ -2694,8 +2668,8 @@ void RecoverFailedSession(thps::native_renderer::RenderSession& session, const c
     g_chain_output.valid = false;
     g_submissions_since_retire = 0;
     g_force_submit = true;
-    // The first eight, then every power of two: the count was capped at eight lines, so the gates' "recoveries=8" hid a session that failed
-    // continually (perf-center-nodes.json).
+    // The first eight, then every power of two: the count was capped at eight lines, so "recoveries=8" hid a session that failed
+    // continually.
     if (count <= 8 || (count & (count - 1)) == 0) REXLOG_WARN("native presenter: session recovered (#{}) after: {}", count, cause);
   } catch (const std::exception& error) {
     if (count <= 8) REXLOG_ERROR("native presenter: session recovery failed after {}: {}", cause, error.what());
@@ -2752,7 +2726,7 @@ thps::native_renderer::Image ComposeOrderedChain(thps::native_renderer::RenderSe
 
 // Composes `scene` and leaves it as it found it, ready to be composed again: the packets are moved into the passes and moved back, and every change
 // made to them (ids, the main pass's size, the stretch of its viewport and scissor) is idempotent. The retained scene used to be a deep copy made every
-// present (about 2.6 ms of a 45 ms present) and a second one for every present that recomposed it.
+// present and a second one for every present that recomposed it.
 // native_renderdoc_frames: RenderDoc's in-application API (renderdoc_app.h, API 1.1.2: entry 11 SetCaptureFilePathTemplate, entry 22
 // TriggerMultiFrameCapture), reached only when the capture layer already loaded librenderdoc.so into the process (RTLD_NOLOAD).
 void TriggerRenderDocCapture(const std::string& path_template, std::uint32_t frames) {
@@ -2924,7 +2898,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
   using thps::native_renderer::DrawPacket;
   // The frame's view is its largest non-depth pass, not the first one drawn. The title renders its shadow maps first (depth targets of their own, and
   // excluded), and a title may also draw a *picture-in-picture* pass before the view: the pedestrian inset renders the current camera into a 520x292 pool
-  // surface first (run user-inset-3, presents 7281..7445, target 08810230). Taking the first non-depth pass made that inset the frame's target, so the
+  // surface first. Taking the first non-depth pass made that inset the frame's target, so the
   // frame was composed from the inset's draws alone - the inset's view stretched into the frame's top-left corner (520x292 scaled by 720/584 = 640x360)
   // over the clear colour's black, with every draw of the view itself dropped. The area decides, and the packet count breaks a tie between equal areas.
   struct TargetGroup {
@@ -2996,7 +2970,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
   std::uint64_t next_id = 2;
   // The frame's other colour passes, rendered natively into targets of their own. The pedestrian inset is one: the title renders the current camera into a
   // 520x292 target, resolves it into a texture, and composites that texture through its UI batch. Our path never writes the guest's surface, so the resolve
-  // destination holds nothing and the quad draws black (run inset-noui: with the UI layer off the black rectangle disappears, so the quad is a UI packet).
+  // destination holds nothing and the quad draws black (with the UI layer off the black rectangle disappears, so the quad is a UI packet).
   // Rendering the pass here and handing its result to the packet that samples it is what makes the inset show the scene.
   if (REXCVAR_GET(native_inset_pass)) {
     for (const auto& group : groups) {
@@ -3145,7 +3119,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
   // packet's) and a draw identity below the main pass, so the main pass's reads of the cascades have completed producers.
   // The passes name the scene's own packets in pass order (PacketRefs) and the composer adjusts them in place: the scene is retained and
   // recomposed, and what it held after a composition was these same adjusted packets (they were moved into the passes and back, ~1.2 KB
-  // each, three moves a frame with ConvertFrame's: presenter-investigation-2026-10-27.md P1).
+  // each, three moves a frame with ConvertFrame's).
   std::vector<std::vector<DrawPacket*>> shadow_passes;
   std::vector<DrawPacket*> first;
   if (REXCVAR_GET(native_shadow_passes)) {
@@ -3372,8 +3346,8 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
         layered.ui_position = packet.ui_batches;
         // native_late_ui_monotonic: the late draws keep their draw order. CaptureInputs takes the UI list, then the scene; a late draw recorded
         // between the two belongs to this present's scene but counted against the next list (0 or so), and the sort put it under the draws
-        // before it - the loading tip (a 1024x256 texture drawn last) under its own backdrop for a frame (host d4: [tip 0, backdrop 1,
-        // wheel 1] after the sort; the tip texture's hash the same on every present), the wheel likewise.
+        // before it - the loading tip (a 1024x256 texture drawn last) under its own backdrop for a frame (the tip texture's hash the same
+        // on every present), the wheel likewise.
         if (REXCVAR_GET(native_late_ui_monotonic)) {
           layered.ui_position = std::max(layered.ui_position, last_late_position);
           last_late_position = layered.ui_position;
@@ -3471,7 +3445,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
                   late.size(), late.front().vertex_shader.source_hash, late.front().pixel_shader.source_hash);
   }
   if (thps::native_scene_draw::ConvertStretchSetting() && ++g_convert_stretch.frames % 600u == 0u) {
-    // The Deck run's evidence that the converters' stretch engaged: `converted` carries the view's packets, `presenter` stays near 0 outside a
+    // Evidence that the converters' stretch engaged: `converted` carries the view's packets, `presenter` stays near 0 outside a
     // resize or a view change, and with native_convert_stretch=2 `differ` must be 0.
     REXLOG_INFO("native convert stretch: frames={} converted={} presenter={} restored={} checked={} differ={} (last 600 frames)", g_convert_stretch.frames,
                 g_convert_stretch.converted, g_convert_stretch.presenter, g_convert_stretch.restored, g_convert_stretch.checked, g_convert_stretch.differ);
@@ -3541,11 +3515,11 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
     // A draw that samples the frame's own depth (a translated fog: DrawPacket::native_depth_texture) needs the depth as it stood before it. The pass is
     // split there, as the replay tool does: everything before it renders with render_pass_for_fog, which snapshots the resolved depth, and the rest
     // continues the same attachments. Without the split that draw read the guest's never-written copy (zeros), and the fog covered the frame, the
-    // sky with it, in a flat dark tone (runs pad-xlate12, bisect-sky).
+    // sky with it, in a flat dark tone.
     // The split is at the depth fog (D29F793A3627368F/871053C761F556B8) when the frame has one, not at the first draw that samples depth:
     // CF63C4DAC689BAE8/1E237FE2F03436E4 samples it too and draws early (position 15 of 1032) when it is on screen, so the fog read a
-    // snapshot of the first 14 draws and fogged everything nearer than them - the blue that took the frame at some camera rotations (owner,
-    // run pad-skysky1 pack 2). A sampler before the split has no snapshot and the backend skips it (logged); one after it shares the fog's.
+    // snapshot of the first 14 draws and fogged everything nearer than them - the blue that took the frame at some camera rotations.
+    // A sampler before the split has no snapshot and the backend skips it (logged); one after it shares the fog's.
     std::size_t depth_split = 0;
     for (std::size_t i = 1; i < first.size() - rest_count; ++i) {
       if (first[i]->native_depth_texture < 0) continue;
@@ -3628,7 +3602,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
   }
 }
 
-// The ordered postfx chain (native_chain_ordered; notes/native-renderer/postfx-color-target-1-plan.md, "The ordered chain"). The scene renders
+// The ordered postfx chain (native_chain_ordered). The scene renders
 // without the UI and is retained; the chain's ops then run in the title's order, interleaved with the frame's resolves: a run of ops into one
 // target is one pass (into RT0: over the frame as it stands, render_pass_loaded; into the chain's own targets: a cleared pass at their guest
 // size), and each resolve copies its source into the native texture of its destination address (out of RT0: the full-resolution frame,
@@ -3894,7 +3868,7 @@ std::vector<thps::native_scene_draw::ResolveMarker> g_scene_retained_resolves;
 std::uint64_t RetentionClock() { return g_presents + g_light_presents_dropped.load(std::memory_order_relaxed); }
 
 // Frees a finished scene's packets on a thread of its own. The presenter's `retain` phase was the previous scene's destruction - some
-// 1,600 packets of vectors and shared payloads, 1.8 ms a present on a heavy view (perf-look14). Nothing reads them after this. Bounded: with
+// 1,600 packets of vectors and shared payloads on a heavy view. Nothing reads them after this. Bounded: with
 // two scenes already waiting, the presenter frees this one itself rather than let memory pile up.
 void DiscardSceneOffThread(thps::native_scene_draw::SceneFrame&& packets) {
   if (packets.empty()) return;
@@ -4144,13 +4118,13 @@ bool BuildBringupPacket(thps::native_renderer::DrawPacket& bootstrap) {
 // Per-present timing (native_present_timings, off by default): one CSV row a present, written by the presenter thread, so the frame drops seen while skating can be read as p50/p95/p99,
 // as the worst spikes with their times, and by the phase that ate the time. The phases are the session's own counters (profile only, so this turns the profile on) taken as the delta
 // across the present; "new" content is counted against what this process has composed before, which is how a spike is tied to what came into view (a pair seen for the first time, textures
-// created, pipelines built). A 20-minute roam is thousands of presents; the file is the report's input (recomp/tools/present_timings_report.py), not the log.
+// created, pipelines built). A 20-minute roam is thousands of presents; the file is the report's input, not the log.
 REXCVAR_DEFINE_BOOL(native_texture_create_trace, false, "Native",
                     "Measurement: log each distinct texture the backend creates (shape, row bytes, format, payload bytes, shared snapshot) with a running count, so a texture that is re-created "
                     "every scene instead of reused is named rather than guessed at.");
 REXCVAR_DEFINE_BOOL(native_pair_textures, false, "Native",
                     "Measurement: for each shader pair, the first time it is drawn, the hashes of the texture payloads it binds, so a family can be found by the texture it samples. Off by "
-                    "default because hashing a payload is megabytes a bind; on, it runs once per pair (d52be1b1 hashed every bind of every draw and cost the Deck a second a present).");
+                    "default because hashing a payload is megabytes a bind; on, it runs once per pair (hashing every bind of every draw cost the Deck a second a present).");
 REXCVAR_DEFINE_UINT32(native_capture_inset_frames, 0, "Native",
                        "Measurement: write the composed frame as a PNG on the first N presents whose scene carries a small render pass (a viewport far smaller than the frame - the pedestrian "
                        "inset). The written file is what the black area's rectangle is read from, not guessed from the draw list.");
@@ -4160,8 +4134,8 @@ REXCVAR_DEFINE_BOOL(native_draw_order_trace, false, "Native",
                     "attachment clear (C), writes depth (D) or tests depth (T). A clear inside the frame, or a full-frame rect after the inset's, is what a blacked-out main view is made of.");
 
 REXCVAR_DEFINE_UINT32(native_record_dump, 0, "Native",
-                      "Measurement (record-sizing round, 2026-11-05): write up to N heavy presents' converted records, one fixed 192-byte row a draw (state, texture, index, vertex "
-                      "and constant hashes, sizes, flags), to native_record_dump_file, for record_dump.py: how many draws could merge, carry over or be culled, and each "
+                      "Measurement (record sizing): write up to N heavy presents' converted records, one fixed 192-byte row a draw (state, texture, index, vertex "
+                      "and constant hashes, sizes, flags), to native_record_dump_file, for offline analysis: how many draws could merge, carry over or be culled, and each "
                       "record's working set. Presents of at least native_record_dump_min_draws draws, in bursts of native_record_dump_burst consecutive ones every "
                       "native_record_dump_every such presents. Hashes contents (once a buffer a present), so a dumped present is slow. 0 = off.");
 REXCVAR_DEFINE_UINT32(native_record_dump_min_draws, 2000, "Native", "native_record_dump: the fewest draws a dumped present has.");
@@ -4176,7 +4150,7 @@ REXCVAR_DEFINE_BOOL(native_draw_rect_census, false, "Native",
 
 REXCVAR_DEFINE_UINT32(native_vblank_display_lock, 0, "Native",
                       "Slew the guest's vblank grid (the DPC thread) so the window step starts this many microseconds before the display flip "
-                      "that shows it (window-stalls-2026-10-30.md): window stalls are FIFO back-pressure when a present lands within a refresh "
+                      "that shows it: window stalls are FIFO back-pressure when a present lands within a refresh "
                       "of the previous one, and the DPC's phase against the display is otherwise whatever the run started with. Needs "
                       "VK_KHR_present_wait (present ids and a waiter thread time each present's display). At most 20 us a tick (1.2 ms/s); "
                       "frames and their order are unchanged. 0 off; 8000 is mid-refresh");
@@ -4206,7 +4180,7 @@ REXCVAR_DEFINE_BOOL(native_present_shown_log, false, "Native",
 REXCVAR_DEFINE_BOOL(native_window_timing, false, "Native",
                     "Measurement (needs native_present_timings): present.csv also splits window_ms into xsync_ms (the XSync before the "
                     "acquire), acquire_ms (vkAcquireNextImageKHR), blit_submit_ms (the blit's recording and vkQueueSubmit) and queue_present_ms "
-                    "(vkQueuePresentKHR); window-stalls-2026-10-30.md");
+                    "(vkQueuePresentKHR).");
 REXCVAR_DEFINE_BOOL(native_present_timings, false, "Native",
                     "Write one CSV row per present with the frame's total time, its take/compose/window split, the pass's phase timers, and how many pairs/textures/pipelines were new that "
                     "frame (native_present_timings_file). Turns the session profile on.");
@@ -4226,8 +4200,8 @@ struct PresentTimings {
   std::string new_pairs;
   std::uint64_t present = 0;
   int ab = -1;   // native_ab_alternate: 1 when this present ran with the experiment on, 0 off, -1 not alternating
-  // The presenter thread's minor page faults across the present (presenter-investigation-6 #3's gate: a heavy present faulting more than
-  // ~50-100 times is fresh pages under its per-pass tables, which native_pass_scratch_reuse removes). The pass helpers' faults are their own.
+  // The presenter thread's minor page faults across the present (a heavy present faulting more than ~50-100 times is fresh pages under
+  // its per-pass tables, which native_pass_scratch_reuse removes). The pass helpers' faults are their own.
   long minflt0 = 0;
   static long ThreadMinorFaults() {
     rusage usage{};
@@ -4249,7 +4223,7 @@ struct PresentTimings {
     split0 = thps::native_renderer::window_present_split();
     present = g_presents;
     // native_ab_alternate: the experiment alternates in blocks of 64 presents, so one run compares both at the same views. Not per present:
-    // consecutive presents alternate in cost by themselves (an A/A run measured odd presents 1.3 ms cheaper at 1,500+ draws, aa91-1).
+    // consecutive presents alternate in cost by themselves.
     if (g_session && REXCVAR_GET(native_ab_alternate)) {
       ab = int((present >> 6) & 1u);
       g_session->set_experiment(ab == 1);
@@ -4479,7 +4453,7 @@ void LogDrawRectCensus(const thps::native_scene_draw::SceneFrame& scene) {
   rows.clear();
 }
 
-// Record dump (native_record_dump): one fixed row a converted draw, for offline sizing of structural cuts (record_dump.py). Hashes are XXH3 of the
+// Record dump (native_record_dump): one fixed row a converted draw, for offline sizing of structural cuts. Hashes are XXH3 of the
 // field's bytes; buffers reached through a pointer (vertex parts, index views, texture payloads, fetch blocks) are hashed once a present per pointer.
 // Layout (little endian): file header "THP8RDMP" u32 version u32 row_bytes u32 sizeof(DrawPacket) u32 sizeof(TexturePacket);
 // per present "PRES" u32 present u32 draws u64 steady_ns, then `draws` rows of RecordDumpRow.
@@ -4624,7 +4598,7 @@ void DumpRecords(const thps::native_scene_draw::SceneFrame& scene) {
     r.n_sys = std::uint32_t(p.system_constants.size());
     r.fetch_words = std::uint32_t(p.fetch_size());
     r.fetch = p.fetch_block ? memo_hash(p.fetch_block->words.data(), p.fetch_block->words.size() * 4) : bytes_hash(p.fetch_constants.data(), p.fetch_constants.size() * 4);
-    // The fetch words themselves, once per distinct hash, into record-dump-fetch.bin: record_dump.py --fetch-read diffs a carried draw's
+    // The fetch words themselves, once per distinct hash, into record-dump-fetch.bin: an offline reader diffs a carried draw's
     // changed block against its pair's read set (the .abi beside the binary) - is the word that changes every present read at all?
     if (fetch_file != nullptr && p.fetch_size() != 0 && fetch_seen.insert(r.fetch).second) {
       const std::uint32_t n = std::uint32_t(p.fetch_size());
@@ -4732,7 +4706,7 @@ void LogMarkPairs(const std::string& label, const thps::native_scene_draw::Scene
 
 // A UI packet the backend would refuse must not refuse the frame. The text builder passes each batch's vertices through as the title drew them, and one batch
 // whose clip W is not 1 (BuildMenuArtPackets already skips such quads) made every pass for the rest of a run refuse: the window froze while the guest ran on
-// (run hud-async2, the trick HUD). The admission the scene's records go through (RenderSession::admits, a static check) is applied when the list arrives, on the
+// (the trick HUD). The admission the scene's records go through (RenderSession::admits, a static check) is applied when the list arrives, on the
 // presenter's thread, and what fails is dropped and named: the first few with their vertices, so the draw can be identified.
 void DropRefusedUiPackets(std::vector<thps::native_renderer::DrawPacket>& packets) {
   std::size_t kept = 0;
@@ -5009,7 +4983,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
   // Read the frame back when a mark or a bounded inset dump asks for it; the scene below decides the dump, so the flag is set here and raised inside.
   bool frame_pixels = want_pixels || report_capture;
   // Only native_capture_inset_frames writes marks/inset-<present>.png. A pack or a pack's burst also reads the frame back (frame_pixels), and
-  // writing those as inset frames too put a 4 MB PNG per burst frame into marks/ (2-3 GB a full RC pass on the Deck, 2026-11-21).
+  // writing those as inset frames too put a 4 MB PNG per burst frame into marks/ (gigabytes over a long session).
   bool inset_capture = false;
   if (needs_submit) {
     last_submitted_state = state_now;
@@ -5125,7 +5099,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
     }
     if (thps::report_pack::NoticeActive()) {
       // The capture's confirmation, top-left: the presenter's colour strip and, under it, "PACK <n>" - the pack's number in this run, which is its position
-      // in profile/reports/ - so the owner can name a pack by what the screen said. Drawn for three seconds of wall-clock time.
+      // in profile/reports/ - so the player can name a pack by what the screen said. Drawn for three seconds of wall-clock time.
       auto notice = BuildRt0DebugPacket(bootstrap, 8.f, 8.f, 188.f, 40.f);
       notice.draw_id = next_id++;
       pass.push_back(std::move(notice));
@@ -5181,7 +5155,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
               const auto image = session.read_shadow_cascade(cascade);
               if (!image.rgba.empty())
                 thps::png::WritePngRgba(folder + "/cascade" + std::to_string(cascade) + ".png", image.rgba.data(), image.width, image.height, true);
-              if (!image.depth.empty())   // the raw depths, the emulated packs' thp8-shadow-fetch14/15 counterpart (tools/shadow_cascade_compare.py)
+              if (!image.depth.empty())   // the raw depths, the emulated packs' thp8-shadow-fetch14/15 counterpart
                 std::ofstream(folder + "/cascade" + std::to_string(cascade) + "-" + std::to_string(image.width) + "x" + std::to_string(image.height) + ".r32f",
                               std::ios::binary)
                     .write(reinterpret_cast<const char*>(image.depth.data()), std::streamsize(image.depth.size() * sizeof(float)));
@@ -5216,7 +5190,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
           }
         }
       }
-      // The frames after a pack (owner, 2026-10-23): one screenshot cannot show a glitch that lasts a frame. Each later present with a new
+      // The frames after a pack: one screenshot cannot show a glitch that lasts a frame. Each later present with a new
       // scene is kept; the folder is written once the burst is full, named by present so a skipped scene shows as a gap.
       if (g_pack_burst_left > 0 && !report_capture && !frame.rgba.empty()) {
         g_pack_burst_frames.push_back({g_presents, frame.width, frame.height, frame.rgba});
@@ -5252,7 +5226,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
         }
       }
       // Measurement (native_cascade_burst): cascade 0 of each of the frames after a pack, to see whether the shadow map itself changes from one
-      // frame to the next while the receivers flicker (the skater's clothing, his feet, far objects - all at once; owner, dv43-dv48).
+      // frame to the next while the receivers flicker (the skater's clothing, his feet, far objects - all at once).
       if (g_cascade_burst_left > 0 && !report_capture) {
         // Both cascades (fetch 14 is cascade 0, fetch 15 cascade 1: the receivers sample cascade 1 first, under their predicate).
         for (std::size_t cascade = 0; cascade < 2; ++cascade) {
@@ -5279,7 +5253,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
       ++g_t_scene_presents;
       // The frame's packets, written beside the PNG: which draw drew the black rectangle (or the noisy patch) is read from this list - its rectangle and
       // the guest surface its texture was copied from - not guessed from a texture size several families share. Written for the first inset frame and for
-      // every mark, because a mark is how the owner points at a surface: the label names the packets of the very present the image came from.
+      // every mark, because a mark is how a user points at a surface: the label names the packets of the very present the image came from.
       if (frame_pixels || want_pixels) {
         std::string list;
         const auto note = [&](const char* from, const thps::native_renderer::DrawPacket& packet) {
@@ -5414,7 +5388,7 @@ void NoteRt0Resolve(std::uint32_t device, std::uint32_t texture) {
 void NoteGpuPluginConfigured(bool gpu_plugin_present) {
   g_gpu_plugin_present = gpu_plugin_present;
   // The emulated reference needs the draws' command-ring packets: the native draw and binder bodies leave them out, and with them on every
-  // emulated run since dv242 drew a black world under its UI (emu-peek-4).
+  // emulated run drew a black world under its UI.
   if (gpu_plugin_present && (REXCVAR_GET(native_d3d_draw) || REXCVAR_GET(native_d3d_binder))) {
     REXCVAR_SET(native_d3d_draw, false);
     REXCVAR_SET(native_d3d_binder, false);
@@ -5581,7 +5555,7 @@ void CreateSession() {
   session_options.translated_pool_reserve = REXCVAR_GET(native_translated_pool_reserve);
   session_options.translated_pool_reserve_sets = REXCVAR_GET(native_translated_pool_reserve_sets);
   thps::native_renderer::descriptor_trace_setting() = REXCVAR_GET(native_descriptor_trace);
-  thps::native_renderer::corun_zero_draws_setting() = (REXCVAR_GET(native_corun_idle) & 4u) != 0u;   // diagnostic (section 51)
+  thps::native_renderer::corun_zero_draws_setting() = (REXCVAR_GET(native_corun_idle) & 4u) != 0u;   // diagnostic
   thps::native_renderer::present_mode_setting() = REXCVAR_GET(native_present_mode);
   session_options.texture_preupload_mb = REXCVAR_GET(native_texture_preupload_mb);
   session_options.texture_preupload_keep_ms = REXCVAR_GET(native_texture_preupload_keep_ms);
@@ -5709,7 +5683,7 @@ void CreateSession() {
   }
   session_options.allow_own_window = REXCVAR_GET(native_own_window);
   // One window, said out loud. When the application's window handle is not known by the time the session is made there is nothing to present into, and the
-  // presenter will not open a second window unless native_own_window asks for one: a run with two windows used to look healthy in the log (run trace2).
+  // presenter will not open a second window unless native_own_window asks for one: a run with two windows used to look healthy in the log.
   if (session_options.native_window == nullptr && session_options.wayland_surface == nullptr) {
     if (session_options.allow_own_window)
       REXLOG_WARN("native presenter: no application window handle at session creation; native_own_window=true, so the presenter opens a tool window of its own (not a player configuration)");
@@ -5769,7 +5743,7 @@ void PresentPreviousFrame() {
   CountPresent();
 }
 
-// native_present_shown_log (phase round 2026-11-03): fed by UpdateDisplayLock, one call per timed present.
+// native_present_shown_log: fed by UpdateDisplayLock, one call per timed present.
 void WritePresentShown(const thps::native_renderer::PresentTimingSample& sample) {
   static std::FILE* file = nullptr;
   static bool failed = false;
@@ -6020,7 +5994,7 @@ class PresenterThread {
   void Post(PresentInputs&& inputs) {
     std::unique_lock lock(mutex_);
     // native_present_queue_depth=2: the worker waits only while a frame is already queued behind the one being composed, so a presenter frame
-    // that runs past the tick no longer holds the next walk (walk-investigation-6-2026-10-28.md: 1.8-2.1 ms of post wait on a heavy miss).
+    // that runs past the tick no longer holds the next walk.
     static const bool deep = REXCVAR_GET(native_present_queue_depth) >= 2u;
     if (deep ? (job_.has_value() && !stopping_) : (busy_ && !stopping_)) {
       // One frame in flight: this frame is captured already, but it is not handed over (and the guest not released to build the next one) until the previous

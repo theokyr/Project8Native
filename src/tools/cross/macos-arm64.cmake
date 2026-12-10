@@ -8,7 +8,7 @@
 #   THP8_MAC_MIN      optional: deployment target (default 14.0). Every language gets -Werror=unguarded-availability(-new): an API newer
 #                     than the target is a compile error unless it is behind @available / __builtin_available.
 #
-# recomp/tools/cross/macos_build.sh sets all of them. Signing is not done here: ld64.lld writes an ad-hoc signature, any later
+# src/tools/cross/macos_build.sh sets all of them. Signing is not done here: ld64.lld writes an ad-hoc signature, any later
 # install_name_tool/strip invalidates it, and the packager re-signs every Mach-O on a Mac (codesign --force --sign -) after its last mutation.
 # The first configure records the inputs in the cache; a regeneration from a plain `ninja` (no environment) takes them from there and
 # puts them back into this process's environment, which try_compile projects inherit.

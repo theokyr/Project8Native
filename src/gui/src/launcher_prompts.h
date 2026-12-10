@@ -1,6 +1,6 @@
 // Turns the navigation core's abstract prompt actions into what the prompt bar
 // draws: button glyphs for the current input source and label style, plus a
-// catalog key for the words. Pure (plan M2); the adapter localises the keys
+// catalog key for the words. Pure; the adapter localises the keys
 // and builds the RML.
 //
 //   gamepad  glyph style from controls.gamepad_prompt_labels (or the producing

@@ -10,7 +10,7 @@
 // ever built here and the runtime turns out to leak, the fix has to be a
 // launcher-side record of the name it handed out, not a scan.
 //
-// VERIFIED 2026-08-02: built as arm64 and used for native attract, Free Skate
+// VERIFIED: built as arm64 and used for native attract, Free Skate
 // and career fixture launches. Preflight, SelfPath and the unsupported-sweep
 // result all execute on every launcher run.
 

@@ -8,7 +8,7 @@
 #   ./install.sh --uninstall  remove the program; saves, settings, game data are kept
 #   ./install.sh --help
 #
-# Layout (the same root the developer tooling uses, recomp/tools/deck_promote.sh):
+# Layout (the same root the developer tooling uses):
 #
 #   ~/.local/opt/thps-p8/
 #     <version>/            this archive's program files (marked .p8n-installed, which names the version)
@@ -21,8 +21,8 @@
 #
 # Updating is "unpack the new archive, run its install.sh": the previous version stays on disk for
 # --rollback; anything older that this installer put there is removed. A directory counts as one this
-# installer put there only when its name is a release version (1.0.0, 1.0.0-rc7) and its marker
-# names that same version (installers before 1.0.0-rc8 wrote an empty marker: then VERSION must
+# installer put there only when its name is a release version (1.0.0, 1.0.0-rc1) and its marker
+# names that same version (older installers wrote an empty marker: then VERSION must
 # match the name). Copies of an installed version under another name (developer stages), and
 # current, the rollback target, bin/ and game/ are never removed. Nothing here deletes your data:
 # uninstall keeps game/ and the user-data folder, and install never writes to either.
@@ -39,7 +39,7 @@ APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 USER_DATA="${THPS_P8_USER_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/project8native}"
 MARK=".p8n-installed"
 MARK_HEAD="p8n-installed v2"   # first line of the marker; the second is version=<the directory's name>
-# The directory names the installer may ever remove: release versions only (1.0.0, 1.0.0-rc7, 1.2.3+b4).
+# The directory names the installer may ever remove: release versions only (1.0.0, 1.0.0-rc1, 1.2.3+b4).
 RELEASE_RE='^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.]+)*$'
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # One advertised entry: the launcher ("Project 8 Native"). The second "(Launcher)" entry earlier
@@ -62,8 +62,8 @@ write_mark() {  # write_mark DIR VERSION
 }
 
 # ours DIR: true only for a version directory this installer created under this very name. A bench
-# or developer copy (cp -a 1.0.0-rc7 rcpass-rc7) carries the marker too, but under another name, so
-# it is never ours: the 1.0.0-rc7 installer pruned nine such copies on the Deck.
+# or developer copy (cp -a 1.0.0 bench-1.0.0) carries the marker too, but under another name, so
+# it is never ours.
 ours() {
   local d="$1" name
   name="$(basename "$d")"
@@ -73,7 +73,7 @@ ours() {
   if [ -s "$d/$MARK" ]; then
     [ "$(sed -n 1p "$d/$MARK")" = "$MARK_HEAD" ] && [ "$(sed -n 2p "$d/$MARK")" = "version=$name" ]
   else
-    # Marker from an installer before 1.0.0-rc8 (empty): the archive's own VERSION must match the name.
+    # Marker from an older installer (empty): the archive's own VERSION must match the name.
     [ -f "$d/VERSION" ] && [ "$(tr -d '[:space:]' < "$d/VERSION")" = "$name" ]
   fi
 }

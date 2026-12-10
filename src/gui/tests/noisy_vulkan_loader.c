@@ -5,7 +5,7 @@
  * (native_pipeline_cook.cpp, QueryOnce) dlopens "libvulkan.so.1" and gets this:
  * every entry point prints to stdout, through stdio (buffered, flushed at exit, as
  * a layer's printf is) and through write(1) (immediate), the way the Khronos
- * validation layer printed its info line when it logged to a file (rc6 vv). It
+ * validation layer printed its info line when it logged to a file. It
  * answers with one discrete GPU so the probe succeeds, and appends to the file named
  * by NOISY_VULKAN_MARKER so the test can tell the probe really ran;
  * NOISY_VULKAN_SILENT=1 keeps the device and drops the output (the control arm).

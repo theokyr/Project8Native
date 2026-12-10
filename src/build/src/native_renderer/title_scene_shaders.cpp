@@ -240,7 +240,7 @@ TranslatedPairAbi parse_translated_pair_abi(std::string_view content) {
         else throw Error(ErrorCode::invalid_input,("Translated pair ABI unknown line: "+std::string(head)).c_str());
     }
     // A program may sample no texture or read no float constant (a depth or alpha-test pass's pixel stage does neither); requiring both refused
-    // the 1024x1024 pass's pairs (A302D8E66E30062C/A182991C9EEE2B83, run pad-xlate8). Only what every translated draw needs is required.
+    // the 1024x1024 pass's pairs (A302D8E66E30062C/A182991C9EEE2B83). Only what every translated draw needs is required.
     // A modification word of zero is a real value (no interpolators read, no param-gen: E3D2C45D6E4A52E2/CB6752C391DB721F); only a missing line is
     // incomplete. Testing the value refused that pair as "ABI is incomplete" and left its draws on the bridge (pad-measure1).
     // A pixel hash of zero is a depth-only pair (a shadow caster, translated with the null pixel stage), so only a missing line is incomplete.
@@ -290,8 +290,8 @@ namespace {
 // The per-thread memo of ABI lookups: direct-mapped by (serial, table, name pointer). A collision looks the name up again.
 uint32_t memoized_lookup(uint64_t serial,uint32_t table,const char* name,const std::map<std::string,uint32_t>& map,const char* what) {
     struct Slot {uint64_t serial=0;const char* name=nullptr;uint32_t table=0,value=0;};
-    // A heavy frame draws ~70 pairs each asking ~20 names: 256 slots thrashed, and the misses fell to the string map (9% of
-    // adapt_scene_translated_capture on the Deck, dk226-cpu).
+    // A heavy frame draws ~70 pairs each asking ~20 names: 256 slots thrashed, and the misses fell to the string map (a visible
+    // share of adapt_scene_translated_capture on the Deck).
     constexpr size_t kSlots=4096;
     thread_local std::array<Slot,kSlots> slots{};
     const uint64_t key=(uint64_t(reinterpret_cast<uintptr_t>(name))*0x9E3779B97F4A7C15ull)^(serial*0xFF51AFD7ED558CCDull)^table;

@@ -45,7 +45,7 @@ REXCVAR_DEFINE_BOOL(
     "Count calls to candidate D3D9-X renderer entry points and log the "
     "totals periodically. Read-only: every hook chains straight to the "
     "generated body. Decides whether the title's draws flow through "
-    "D3D9-X (risks.md R5) before any renderer work is attempted.");
+    "D3D9-X before any renderer work is attempted.");
 REXCVAR_DEFINE_BOOL(
     guest_d3d_suppress_draws, false, "Guest",
     "Diagnostic only: return at THP8's D3D9-X draw entry instead of "
@@ -70,11 +70,11 @@ REXCVAR_DEFINE_BOOL(
     "to THP8's nested high-level render scopes");
 REXCVAR_DEFINE_BOOL(
     native_trim_census_draw, false, "Native",
-    "Trim round (scoping note section 50): the draw census hooks (sub_823B4710 / sub_823B4308) return at once when nothing reads "
+    "The draw census hooks (sub_823B4710 / sub_823B4308) return at once when nothing reads "
     "what they count - no draw-queue probe (guest_native_draw_queue_probe, the only reader of the family counters), no scope census, "
     "no ordered-draw markers, no d3d census (each read once, at the first draw). guest_d3d_suppress_draws is still read every draw. "
-    "Off: the census's family atomic add and per-thread counters on every product draw (~0.2-0.35 ms of a 2,450-record walk at "
-    "2.42 GHz, section 49). Logs only; the presenter's input is unchanged.");
+    "Off: the census's family atomic add and per-thread counters on every product draw (a measurable share of a walk). "
+    "Logs only; the presenter's input is unchanged.");
 
 #if !defined(__APPLE__) || defined(THPS_P8_SDK_UPSTREAM)   // upstream codegen: weak thunks on Mach-O, hooks override them
 
@@ -118,7 +118,7 @@ REX_HOOK_RAW(sub_823C19C8) {
 // Actual device state setters found immediately before the draw in generated
 // callers. Unlike the earlier predicate candidates, these bodies consume the
 // recorded registers and write the device's vertex/index binding state.
-// native_engine_mesh_carry & 16 (the stamp-aware page clock; scoping note section 34): SetStreamSource / SetIndices run as native bodies
+// native_engine_mesh_carry & 16 (the stamp-aware page clock): SetStreamSource / SetIndices run as native bodies
 // (engine_mesh_carry.h, equal to the generated code store for store) whose fence stamp to the unbound buffer's header (+8) goes through
 // native_scene_draw's EngineMeshStampWord - the physical mapping, so the watched page of the header does not fault. The fence-write mark
 // path (device fence 0) is declined: the generated body runs. native_engine_mesh_stamp_check=N: every Nth call runs the generated body

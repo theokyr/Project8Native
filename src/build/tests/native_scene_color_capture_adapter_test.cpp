@@ -719,7 +719,7 @@ int main(int argc, char** argv) {
         // A fully clipped atmosphere polygon is a no-op, not a refusal. Its three
         // sibling families already had a reason for that case and it did not, so it
         // threw - which made the frame unprepared rather than admitting a draw the
-        // audited clip removed entirely. 538 such draws in the sweep.
+        // audited clip removed entirely.
         //
         // What is checked here is the reason qualifying, which is the load-bearing
         // half: an unqualified reason is rejected by publication rather than
@@ -2271,7 +2271,7 @@ int main(int argc, char** argv) {
     // The fixture is a shape the branch converts. Three things must hold: the handled
     // pair converts; the *same vertex* with a pixel the adapter has never been told
     // about also converts, and to the same geometry, which is the whole point of the
-    // change (43% of sweep 5's refusals reaching this branch were exactly that); and a
+    // change (a large share of the refusals reaching this branch were exactly that); and a
     // vertex no branch owns is still refused, with a message that names the pair and does
     // not call itself a shape. The hash is deliberately one from no table at all:
     // 0xE12F4482848FA2F0 was the original example and stopped being valid when the
@@ -2306,7 +2306,7 @@ int main(int argc, char** argv) {
         // vertex the pixel is what decides. What this change makes vertex-keyed is the
         // *layout within* the environment branch.
         constexpr std::uint64_t handled_pixel=0x2E359DDF8C8FB2F0ull;
-        // Deliberately not a hash from any gate: the case sweep 5 kept producing was a
+        // Deliberately not a hash from any table: the case that kept recurring was a
         // pixel the adapter had never been told about.
         constexpr std::uint64_t fresh_pixel=0xDEADBEEFCAFEF00Dull;
         try {
@@ -2328,7 +2328,7 @@ int main(int argc, char** argv) {
             // A registered pair - the environment vertex with 0x4362B8F093F9DA17, whose
             // registry mask is 5 assets - stops at the texture count. The refusal has to
             // say how many it got, because otherwise it is indistinguishable from a
-            // shape failure, which is how 197 of them were read in one sweep.
+            // shape failure, which is how they were read.
             // The registry's own count. `scene_material_4362.frag` reads exactly five
             // textures at bindings 0,2,4,6,8 - the popcount of this pair's mask - so a
             // draw carrying five must be converted, and the packet must carry all five.

@@ -124,7 +124,7 @@ int main() {
         if(spec.cube_asset_mask){
             // A slot the fragment samples as a cube while the guest bound it as 2D is the SDK's
             // null-view case, not a refusal. This assertion used to be `rejects(c)`, and that
-            // refusal stopped every candidate frame of the 2026-10-16 factory run.
+            // refusal stopped every candidate frame in the factory.
             c=fixture(spec);c.assets[3].dimension=TexturePacket::Dimension::image_2d;
             const auto repaired=adapt_ground_material_capture(c,shader(),shader());
             if(repaired.textures[3].dimension!=TexturePacket::Dimension::cube||

@@ -12,14 +12,14 @@ namespace thps::launcher {
 // A stage's own launch arguments: `launch.args` beside the game binary, one
 // argument per line, blank lines and lines starting with '#' ignored, and
 // `@STAGE@` replaced by the directory that holds the file. make_stage.sh writes
-// it for a native build from recomp/config/native-launch.args.
+// it for a native build from src/config/native-launch.args.
 //
 // Why the supervisor owns this: every way a player starts the game (thps-p8-run
 // game, the GUI's Play, a settings restart) goes through thps_p8_launch, and
 // both callers still pass the emulated build's contract - --gpu_plugin=xenos and
 // the emulated GPU's performance flags. For a native build that would load GPU
-// emulation back in (`gpu_plugin` empty is "no GPU emulation") and run flags no
-// gate measured. A stage with no launch.args is launched exactly as before.
+// emulation back in (`gpu_plugin` empty is "no GPU emulation") and run flags
+// nothing measured. A stage with no launch.args is launched exactly as before.
 constexpr std::string_view kStageArgumentsFile = "launch.args";
 
 struct StageArguments {

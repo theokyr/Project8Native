@@ -93,11 +93,11 @@ void ExecutionLedger::prepare(PacketRefs packets,std::vector<AttachmentUse> read
         if(!spare_draws_.empty()) {next.draws=std::move(spare_draws_.back());spare_draws_.pop_back();next.draws.clear();}
         next.draws.reserve(packets.size());
     }
-    // The tickets seen, checked for a duplicate once after the loop: a std::set took a node allocation a draw (presenter-investigation-5 P6).
+    // The tickets seen, checked for a duplicate once after the loop: a std::set took a node allocation a draw.
     thread_local std::vector<uint64_t> used;
     used.clear();
-    // native_ledger_prefetch (dk452pcpu: the loop's first read of each packet, frame_id at :102, was 0.27-0.31 ms of a 2,000+ present's
-    // presenter, a cold line a draw - validate touched the packets ~10 ms earlier and the lean commit has since evicted them): the lines this
+    // native_ledger_prefetch (the loop's first read of each packet is a cold line a draw - validate touched the packets
+    // long before and the lean commit has since evicted them): the lines this
     // loop reads of the packet `ahead` draws on - its identities, texture mask, texture list header and ticket. Hints only.
     const size_t ahead=ledger_prefetch_setting();
     const auto prefetch_packet=[](const DrawPacket& q) {

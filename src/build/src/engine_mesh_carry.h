@@ -1,4 +1,4 @@
-// native_engine_mesh_carry (scoping note section 30.3 / 31) and the gate-0 fault-site census: the pieces of native_scene_draw.cpp's
+// native_engine_mesh_carry and the fault-site census: the pieces of native_scene_draw.cpp's
 // engine_mesh path that are plain data structures, kept here so a unit test (tests/engine_mesh_carry_test.cpp) can drive them.
 #pragma once
 #include <algorithm>
@@ -105,7 +105,7 @@ class DeferredDropRing {
 // 4 KB page above the A0000000 one.
 inline std::uint32_t GpuPhysical(std::uint32_t a) { return (a & 0x1FFFFFFFu) + ((((a >> 20) + 512u) & 0x1000u)); }
 
-// native_engine_mesh_carry & 16 (the stamp-aware page clock, scoping note section 34; section 30.3's "bit 1"): the guest words some armed
+// native_engine_mesh_carry & 16 (the stamp-aware page clock): the guest words some armed
 // proof covers. Per 4 KB physical page a byte says a proof range covers the whole page; otherwise one bit per 4-byte word a range touches. A range is marked before its pages are watched
 // (ArmTextureWatch marks, then takes its stamp, then protects); a mark is never cleared, so a word once proved stays "inside" (only the
 // conservative direction: such a word's stamp is reported as a write). A fence stamp whose word is outside every mark changes no proved
@@ -227,7 +227,7 @@ bool SetStreamSourceNative(M& m, std::uint32_t device, std::uint32_t stream, std
   return true;
 }
 
-// Gate 0: what an engine arm watched, and where a write fault on one of its pages landed.
+// Fault-site census: what an engine arm watched, and where a write fault on one of its pages landed.
 struct ArmInfo {
   std::uint32_t mesh = 0;
   std::uint32_t vb_header = 0, ib_header = 0;   // GPU physical (mesh+64 / mesh+92, through GpuPhysical); 0 unknown

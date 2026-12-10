@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Cross-build the Windows launcher (thps_p8_gui.exe, Project8Recomp.exe) and the disc worker (thps_p8_identify.exe).
 #
-# The launcher: tools/build-container/build.sh build_gui's flags (test hooks OFF, no embedded source asset path), SDL3 / SDL3_image from
+# The launcher: the Linux launcher build's flags (test hooks OFF, no embedded source asset path), SDL3 / SDL3_image from
 # the Windows deps prefix (SDL3_DIR / SDL3_image_DIR, the GUI's isolation rule), FreeType static from the same prefix, RmlUi at the
 # pinned commit from a local clone (FETCHCONTENT_SOURCE_DIR_RMLUI; the commit is checked). Must NOT see the SDK prefix.
-# The disc worker: build.sh build_identify_release (Release -O2) against the Windows SDK prefix.
+# The disc worker: the Linux disc-worker Release build's flags (Release -O2) against the Windows SDK prefix.
 #
 # The first-launch translators (thps_p8_translate.exe, thp8-shader-translator.exe): recomp/tools/thps_p8_translate/build_upstream.sh's
 # flags against the Windows SDK prefix, the SDK worktree's sources and its glslang archives (out/win-amd64).

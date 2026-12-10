@@ -1,4 +1,4 @@
-"""Launcher presentation rows, offscreen (plan M7).
+"""Launcher presentation rows, offscreen.
 
 Toggles launcher.ui_scale / launcher.high_contrast / launcher.reduce_motion
 through the real Settings screen (pad events) and checks both the bytes written

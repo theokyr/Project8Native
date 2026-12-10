@@ -19,7 +19,7 @@ namespace thps::native_renderer {
 // 1: material textures, 2: material adapter, 3: adapter's untransformed build, 4: adapter's NDC tail.
 extern std::atomic<std::uint64_t> g_scene_conversion_ns[12];
 // native_convert_quiet: true skips those stage clocks - two clock_gettime and a fetch_add on one cache line the four converting threads
-// share, ~10 times a record (0.67 ms of pool CPU a heavy present in dk404-cpu; the line feeds only native_session_profile's log) - and
+// share, ~10 times a record (measurable pool CPU on a heavy present; the line feeds only native_session_profile's log) - and
 // makes the converters' log-once counters read before they add (log_once below). Measurement only: no packet changes. Set once by the
 // presenter at startup, before any conversion; read by the converters.
 bool& convert_quiet_setting();
@@ -44,9 +44,9 @@ inline bool log_once(std::atomic<std::uint32_t>& counter,std::uint32_t limit) {
 // gameplay_layered pair at all. The guard that refused it is the sole identity
 // test among that branch's shape checks - it accepts two hardcoded pairs and
 // reported "no environment variant matched", so every pair the adapter had never
-// been taught arrived at the sweep as a shape failure. One term was dead outright:
+// been taught arrived as a shape failure. One term was dead outright:
 // gameplay_environment is handled by an earlier block that returns on every path.
-// Over one sweep, 43% of refusals were a vertex the adapter already handles paired
+// Many refusals were a vertex the adapter already handles paired
 // with a pixel it had not been told about, which is the part a shape-driven
 // dispatch recovers and an allowlist cannot.
 //
@@ -122,7 +122,7 @@ constexpr std::size_t gameplay_lit_vertex_stride(std::uint64_t vertex_shader) {
 // colour attribute's offset and the three uv pairs' offsets - are properties of the
 // vertex program's fetch description, not of the draw's pair. The branch used to
 // require an exact pair, so the environment vertex 0x0C9C861F0B07F49B needed an entry
-// per pixel shader it was ever seen with (seven, hand-added), and in sweep 5 43% of
+// per pixel shader it was ever seen with (seven, hand-added), and many of
 // the refusals reaching this branch were a vertex in this table with a pixel that
 // was not.
 //

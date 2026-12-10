@@ -1,7 +1,7 @@
 // thps_p8_translate: the first-launch step that turns the player's own disc into the native renderer's translated shader set.
 //
 // From DATA/FXFILES/MaterialLibrary.bin.xen it generates every bound / unpatched vertex program and every pixel program
-// (programs.cpp, a port of bound_vertex_programs.py), then translates each (vertex, pixel, ps_param_gen) row of the pair recipe
+// (programs.cpp), then translates each (vertex, pixel, ps_param_gen) row of the pair recipe
 // in this process with the same code as thp8-shader-translator --pair --native-abi (shader_translator/main.cpp, included below).
 // No subprocess per pair, no spirv-val, no Python. See README.md for the protocol, exit codes and cancel semantics.
 #define THP8_TRANSLATOR_NO_MAIN 1

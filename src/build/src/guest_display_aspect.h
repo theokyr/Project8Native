@@ -2,7 +2,7 @@
 //
 // The title renders its scene into a 1040x584 target and builds every view's projection for a 16:9 screen; the native presenter draws
 // that target at the presentation surface's size, so on any other shape (the Deck's 1280x800 panel, a 16:10 or 21:9 desktop window)
-// the 3D image was stretched: 11% taller than it should be on the Deck. recomp/facts/display-aspect-2026-11-21.md.
+// the 3D image was stretched: 11% taller than it should be on the Deck.
 //
 // Where the title takes the shape (decomp, retail bytes):
 //   sub_82323EC0  viewport aspect: rect width / rect height (viewport +16 / +20). Its six callers are the view's projection

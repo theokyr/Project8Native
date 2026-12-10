@@ -29,7 +29,7 @@ CatalogEntries LauncherEnglishCatalog() {
       {"launcher.modal.stop_copying.body", "The files copied so far will be removed. You can start again at any time."},
       {"launcher.modal.stop_copying.keep", "Keep copying"},
       {"launcher.modal.stop_copying.stop", "Stop and remove"},
-      // Setup flow (plan M5): stepper, welcome, disc browser, checking, copy, failures.
+      // Setup flow: stepper, welcome, disc browser, checking, copy, failures.
       {"launcher.setup.chip", "SETUP"},
       {"launcher.setup.caption", "Step {n} of {total}"},
       {"launcher.setup.step.disc", "Choose disc"},
@@ -246,7 +246,7 @@ CatalogEntries LauncherEnglishCatalog() {
       {"launcher.modal.reset_settings.body", "Every launcher setting goes back to its default. Your saves are not touched."},
       {"launcher.modal.reset_settings.keep", "Keep my settings"},
       {"launcher.modal.reset_settings.stop", "Reset all"},
-      // First-launch graphics preparation (native renderer, plan M5).
+      // First-launch graphics preparation (native renderer).
       {"launcher.prepare.title.consent", "Prepare graphics for this device"},
       {"launcher.prepare.subtitle.consent", "A one-time step before the first game. It usually takes under a minute, and a few seconds on Steam Deck."},
       {"launcher.prepare.fact.what.label", "What it does"},
@@ -351,7 +351,7 @@ CatalogEntries LauncherEnglishCatalog() {
       {"launcher.settings.picker.current", "Current"},
       {"launcher.settings.picker.position", "{index} of {count}"},
       {"launcher.settings.detail.empty", "Pick a setting to see what it does."},
-      // Help, About, Controls, Support report, Profiles, Recovery, toasts (plan M6).
+      // Help, About, Controls, Support report, Profiles, Recovery, toasts.
       {"launcher.help.support.label", "Create a support report"},
       {"launcher.help.support.sub", "Review exactly what would be saved. Nothing is sent."},
       {"launcher.help.about.label", "About and licences"},

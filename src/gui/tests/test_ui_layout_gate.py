@@ -16,7 +16,7 @@ fails (the legacy screens and their layout_allowlist.json were deleted in M8).
   contrast  text contrast is at least 4.5:1 where the background is known
 
 Golden screenshots (tests/golden/*.png) are compared through
-tools/compare_screens.py. The first set needs the owner's approval; refresh with
+tools/compare_screens.py. The first set needs review; refresh with
 THPS_P8_GUI_UPDATE_GOLDEN=1.
 
 Needs a GUI built with THPS_P8_GUI_TEST_HOOKS (`make gui`). Skipped when the
@@ -184,6 +184,6 @@ def test_golden_screenshot(screen, size, locale, presentation):
     if os.environ.get('THPS_P8_GUI_UPDATE_GOLDEN') == '1':
         GOLDEN.mkdir(exist_ok=True)
         shutil.copy2(shot, golden)
-    assert golden.exists(), f'missing golden {golden.name}; owner approval needed'
+    assert golden.exists(), f'missing golden {golden.name}; review needed'
     result = compare_screens.compare(shot, golden)
     assert result['ok'], f"{golden.name}: {result['reason']}; diff {result['diff_image']}"

@@ -166,7 +166,7 @@ UserDataRoot ResolveDesktopUserDataRootFor(const UserDataEnvironment& environmen
   if (Absolute(environment.xdg_data_home)) {
     data = fs::path(environment.xdg_data_home);
   } else if (Absolute(environment.home)) {
-    // macOS (owner decision 2026-11-29): ~/Library/Application Support, the platform's place for
+    // macOS: ~/Library/Application Support, the platform's place for
     // per-user application data. An explicit absolute XDG_DATA_HOME still wins (above), as on Linux.
     data = platform == DesktopPlatform::kMacOS
                ? fs::path(environment.home) / "Library" / "Application Support"

@@ -23,8 +23,8 @@ using R=TitleRasterState;
 struct ConversionClock {
     std::size_t phase;
     // native_convert_quiet (convert_quiet_setting): no clock read and no add on the shared line. Eight of these a translated
-    // record, each two clock_gettime and a fetch_add that the four converting threads bounce: 0.67 ms of pool CPU a heavy present (dk404-cpu,
-    // ConversionClock ctor 0.39 + stop 0.28, vDSO leaves under it 0.53), for a line only native_session_profile prints.
+    // record, each two clock_gettime and a fetch_add that the four converting threads bounce: a measurable share of pool CPU a heavy present
+    // (ConversionClock ctor and stop, vDSO leaves under it), for a line only native_session_profile prints.
     bool stopped=convert_quiet_setting();
     std::chrono::steady_clock::time_point started=stopped?std::chrono::steady_clock::time_point{}:std::chrono::steady_clock::now();
     explicit ConversionClock(std::size_t p):phase(p) {}
@@ -69,7 +69,7 @@ TexturePacket asset(const TitleSceneInputs& in,uint32_t slot) {
         // bc1_rgba, not rgba8: an absent optional slot has to satisfy the material path's
         // optional-texture family check, which admits bc1 and bc3 and nothing else. A null in
         // rgba8 passed the "is it present" gate this replaces and failed the format one two
-        // lines later, which is how this landed as 501 new refusals instead of 168 cleared.
+        // lines later, refusing the draw.
         TexturePacket null_asset;
         null_asset.width=null_asset.height=1;
         null_asset.format=TexturePacket::Format::bc1_rgba;
@@ -101,7 +101,7 @@ TexturePacket asset(const TitleSceneInputs& in,uint32_t slot) {
     t.mips=snapshot->texture.mips;
     // A k_8 plane (one-byte source blocks normalised to RGBA8: the Bink movie's Y/Cr/Cb) is new bytes every movie frame. Shared, the
     // backend's resident map pinned each frame's snapshot until it went idle, and the scene texture cache ran out of evictable entries within
-    // a few frames ("live ownership exceeds cache budget", run fmv102-1). Its own copy is a per-draw image instead, and the snapshot goes.
+    // a few frames ("live ownership exceeds cache budget"). Its own copy is a per-draw image instead, and the snapshot goes.
     if(snapshot->layout.block_bytes==1 && t.format==TexturePacket::Format::rgba8) {
         t.rgba=snapshot->texture.rgba;
         return t;
@@ -154,7 +154,7 @@ template<class Capture> void full_constants(Capture& c,const TitleSceneInputs& i
     }
 }
 // A translated capture's registers, packed in the order its stages index them (entry i is the ABI's i-th pair).
-// Written once: a resize zero-filled both vectors before the copy over them (1.2 ms of converter CPU a heavy frame, walk-investigation-5 A2).
+// Written once: a resize zero-filled both vectors before the copy over them (measurable converter CPU a heavy frame).
 void translated_constants(SceneTranslatedCapture& c,const TitleSceneInputs& in,const TranslatedPairAbi& abi) {
     if(const auto* lean=in.lean_constants) {
         if(lean->abi!=&abi || lean->vertex_count!=abi.float_registers_vertex.size() || lean->pixel_count!=abi.float_registers_pixel.size())
@@ -284,7 +284,7 @@ std::optional<DrawPacket> convert(const TitleSceneInputs& in,TitleSceneNoOpReaso
     // Several source families share this native vertex ABI; their CPU
     // transforms and material constants still require distinct adapters.
     // Matched by hash, not by artifact name, so a translated upgrade of the same pair must not take it: it built this bridge packet around the
-    // translated modules, which draws nothing - the sky (pad-xlate9: draws.txt abi=5 for this pair, the pair census "translated 0").
+    // translated modules, which draws nothing - the sky.
     if(!translated_pair && vs.source_hash==0xDE49B6743186CEB8ull && ps.source_hash==0x15941A9C1062510Full) {
         auto c=common<SceneTexturedCapture>(in);vertex_constants(c,in,{0,224,225,226,227});
         c.texture=asset(in,0);
@@ -383,7 +383,7 @@ std::optional<DrawPacket> convert(const TitleSceneInputs& in,TitleSceneNoOpReaso
         c.abi=s.translated;c.scissor=scissor(in);
         // The draw's own target's sample count (RB_SURFACE_INFO::msaa_samples), as the other adapters take it since f932793a. Without it a
         // translated draw into a 1x target (the 1024x1024 pass, pair 7AA3E7438F0570A9/93AA152E704C802A, 16-20 a frame) claimed RT0's 2x and was
-        // refused as "CPU target sample count differs" - the sky went with it (run pad-xlate6, every pack).
+        // refused as "CPU target sample count differs" - the sky went with it.
         c.samples=1u<<((in.raster.get(R::surface)>>16)&3);
         // Captured inputs only admit base_vertex 0 (copy_title_scene_inputs refuses
         // anything else), so the index sequence is already absolute.
@@ -462,8 +462,8 @@ std::optional<DrawPacket> convert(const TitleSceneInputs& in,TitleSceneNoOpReaso
             if(shared)c.guest_memory_identity=identity|1;
             else c.guest_memory_sources={};
         }
-        // native_deferred_guest_memory: a composite with an identity is bound from the presenter's resident copy on ~91% of draws
-        // (walk-investigation-2 candidate 2), where only its size is read; its parts are kept instead and the presenter writes the
+        // native_deferred_guest_memory: a composite with an identity is bound from the presenter's resident copy on most draws,
+        // where only its size is read; its parts are kept instead and the presenter writes the
         // bytes on a miss.
         const uint32_t deferral=deferred_guest_memory_setting();
         const bool defer=deferral && c.guest_memory_identity;
@@ -473,8 +473,8 @@ std::optional<DrawPacket> convert(const TitleSceneInputs& in,TitleSceneNoOpReaso
                 c.guest_memory_parts[i]={placed[i].payload->data(),placed[i].buffer_offset,placed[i].bytes};
         }
         if(!defer || deferral==2) {
-            // Each stream copied into place with only the alignment gaps zeroed: zero-filling the whole buffer first was ~3 cpu-s of the
-            // stream workers on the Deck (dk293-cpu). Placements ascend (each new one is past the cursor).
+            // Each stream copied into place with only the alignment gaps zeroed: zero-filling the whole buffer first cost the
+            // stream workers on the Deck measurably. Placements ascend (each new one is past the cursor).
             c.guest_memory.clear();
             c.guest_memory.reserve(composite);
             for(const auto& entry:placed) {
@@ -527,15 +527,15 @@ std::optional<DrawPacket> convert(const TitleSceneInputs& in,TitleSceneNoOpReaso
             // becomes the offset of the stream's placement in the packet's buffer.
             c.fetch_words[placement.fetch*2]=placement.buffer_offset|(in.fetch_words[placement.fetch*2]&3u);
         }
-        // Reserved: the slots grown one push at a time moved every TexturePacket again at each doubling (~8 cpu-s of the Deck's stream
-        // workers, dk304-cpu).
+        // Reserved: the slots grown one push at a time moved every TexturePacket again at each doubling (a measurable cost on the Deck's stream
+        // workers).
         c.assets.reserve(c.assets.size()+s.translated->textures.size());
         c.texture_bindings.reserve(c.texture_bindings.size()+s.translated->textures.size());
         for(const auto& texture:s.translated->textures) {
             if(texture.fetch<14) {
                 auto bound=asset(in,texture.fetch);
                 // The program fetches this slot as a cube (ABI dimension 3, xenos::DataDimension::kCube) and the guest bound a 2D texture there - the
-                // ground pairs' fetch 3 does (packs of run pad-xlate4: "texture_cube=0 shader_cube=1", a floor missing in the Capitol). The console's
+                // ground pairs' fetch 3 does ("texture_cube=0 shader_cube=1", a floor missing in the Capitol). The console's
                 // fetch of a texture of the wrong dimension is undefined; the SDK binds a null texture of the shader's dimension. A 1x1 zero cube is
                 // that, so the draw renders without the reflection the slot would add, instead of being refused.
                 if(texture.dimension==3 && bound.dimension!=TexturePacket::Dimension::cube) {
@@ -564,7 +564,7 @@ std::optional<DrawPacket> convert(const TitleSceneInputs& in,TitleSceneNoOpReaso
                 cascade.format=TexturePacket::Format::d24fs8_bits;cascade.rgba.resize(4);
                 // The cascade is sampled with the filter the title's fetch constant names (word 3: mag bits 19-20, min 21-22), as the SDK
                 // does. The default (nearest) put the receivers' four +-0.5-texel taps on texel boundaries, where nearest rounding flips as
-                // anything moves: every shadow edge shimmered at once - the skater's clothing, his feet, far objects (owner, dv43-dv46).
+                // anything moves: every shadow edge shimmered at once - the skater's clothing, his feet, far objects.
                 if(std::size_t(texture.fetch)*6+3<in.fetch_words.size()) {
                     const uint32_t word=in.fetch_words[std::size_t(texture.fetch)*6+3];
                     const uint32_t mag=(word>>19)&3,min=(word>>21)&3;
@@ -597,8 +597,7 @@ std::optional<DrawPacket> convert(const TitleSceneInputs& in,TitleSceneNoOpReaso
         // mask is 0x7f, which is fetches 0..6 and exactly the nine bindings its fragment
         // declares, and that fragment never mentions 13. So the packet asked for a slot the
         // capture had not staged while the guest had bound something there, and asset()
-        // refused on those two facts alone - 165 refusals in the last factory run, every one
-        // of them with a message that named the wrong cause.
+        // refused on those two facts alone, with a message that named the wrong cause.
         //
         // The three named families keep their literals. Each pads with duplicates -
         // {0,0,0,13}, {13,13,13,13}, {0,1,2,13,3,3} - to reach the descriptor count the

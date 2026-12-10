@@ -72,7 +72,7 @@ constexpr std::pair<std::string_view, std::string_view> kSdkNames[] = {
 };
 
 // Driver-scoped targets of the SDK aliases that the product's, the harness's and the route configs' launch
-// lines carry (recomp/tools/upstream_flag_audit.py checks this list against them). With the driver loaded
+// lines carry (an audit tool checks this list against them). With the driver loaded
 // the driver owns them; without it RegisterMissingDriverSettings accepts them as inert text.
 constexpr std::string_view kDriverScopedFlags[] = {
     "gpu.xenos.async_shader_compilation",
@@ -97,11 +97,11 @@ constexpr std::string_view kDriverScopedFlags[] = {
     "gpu.vulkan.vertex_payload_probe",
 };
 
-// Game flags that launch lines carry (native-launch.args, shipped-defaults-v1.tsv, stage launch.args, deck_level_run.sh, the route
-// config) but that only a diagnostic build configuration defines (THPS_UI_GEOMETRY_DIAGNOSTICS: title_constant_order_bridge.cpp and
+// Game flags that launch lines carry (native-launch.args, shipped-defaults-v1.tsv, stage launch.args) but that only a diagnostic
+// build configuration defines (THPS_UI_GEOMETRY_DIAGNOSTICS: title_constant_order_bridge.cpp and
 // its siblings; THPS_TITLE_STATE_DIAGNOSTICS; THPS_RESOURCE_RETIREMENT_DIAGNOSTICS). The fork's parser ignored a flag no TU
 // defined; upstream ends startup on it. A build without the defining TU accepts them as inert text settings (thps_p8.<name>, flat
-// alias), as the fork's product effectively did. Found by --thps_check_launch_args on stage pb620up (merge doc 7.6.2).
+// alias), as the fork's product effectively did. --thps_check_launch_args finds them.
 constexpr std::string_view kOtherConfigurationFlags[] = {
     "guest_resource_retirement_guard", "native_capture_pose_basis", "native_capture_pose_camera",
     "native_title_allocation_order", "native_title_clear_inputs", "native_title_constant_order",

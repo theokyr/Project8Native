@@ -2,7 +2,7 @@
 // driver is loaded (the native product). Pure: no SDK types, so tests/gpu_mmio_recipient_test.cpp checks it on
 // either SDK generation. native_runtime_core.cpp attaches it (rex::ppc::AttachMMIO, block kGPU).
 //
-// Why the game owns this (merge doc 7.6.2). Upstream codegen types the title's GPU register accesses
+// Why the game owns this. Upstream codegen types the title's GPU register accesses
 // (codegen.mmio.json "matched": 3 reads, 4 writes) as REX_GPU_LOAD32 / REX_GPU_STORE32 on the kGPU slot, which with
 // no driver is the null recipient: every read 0, every write dropped. Three reads matter to the native frame loop:
 //
@@ -12,12 +12,12 @@
 //   0x7FC86530  reg 0x194C  D1MODE_V_COUNTER   sub_823BB560: r = V_COUNTER * 100 / (VIEWPORT & 0xFFF) + 1 ...
 //   0x7FC86584  reg 0x1961  D1MODE_VIEWPORT    ... and `twllei` traps when VIEWPORT & 0xFFF is 0 (a null read)
 //
-// What the fork did (read from d4b52cf and the shipped pb615rd binary): the fork's REX_MM_LOAD_U32 sent every load
+// What the fork did (read from d4b52cf and the shipped fork binary): the fork's REX_MM_LOAD_U32 sent every load
 // in 0x7F000000..0x7FFFFFFF to MMIOHandler::CheckLoad, which matches a registered range exactly. The native product
 // registered only 0x7FD06544 (native_runtime_core.cpp, RegisterGraphicsInterruptStatus, mask 0xFFFFFFFF) - not the
 // 0x7FC86544 the handler reads (lis r11,0x7FC8; lwz r11,0x6544(r11)) - so CheckLoad matched nothing and returned the
 // uninitialised stack word `_v` (sub_823B4E38+0xC5: lea 0x20(%rsp),%rdx; call CheckLoad; mov 0x20(%rsp),%eax). The
-// Deck log of the measured product (vv616rd-1) has the registration line and never the read callback's first-read
+// Deck log of the fork product has the registration line and never the read callback's first-read
 // line. The other two reads were likewise unserved. So the fork product's answer was undefined (stale host stack,
 // build dependent); there is no value to copy.
 //
@@ -30,7 +30,7 @@
 //     (width << 16) | height, each clamped to 0xFFF, from VdQueryVideoMode;
 //   - every other GPU register reads 0 and every write is dropped (the fork with no plugin dropped writes; reads
 //     of other registers do not occur in this title - codegen.mmio.json lists all seven sites).
-// native_gpu_mmio=0 leaves the slot to upstream's null recipient (every read 0) for an A/B.
+// native_gpu_mmio=0 leaves the slot to upstream's null recipient (every read 0) for comparison.
 #pragma once
 
 #include <algorithm>

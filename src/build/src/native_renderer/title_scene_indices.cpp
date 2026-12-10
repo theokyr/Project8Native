@@ -139,10 +139,10 @@ IndexHeapStats index_heap_stats() noexcept {return index_heap().snapshot();}
 // native_block_heap: the same heap for the packets' guest blocks. The bytes are written outside the lock (a packet's are ~2-4 KB and made
 // every frame, by four converting threads and the render worker).
 //
-// Converter-side cost round (2026-11-01, round 4): with native_block_heap_cache (the default) a thread takes its blocks from a cache of its
+// With native_block_heap_cache (the default) a thread takes its blocks from a cache of its
 // own, carved from the heap kRefill at a time under the lock, and gives freed blocks back kFlush at a time; so there is no lock and no shared
-// line written a draw (dv456 took the heap mutex twice a conversion - the release, then the allocation - and a writers count every thread
-// wrote). The reuse rule is unchanged: a freed block reaches the heap's `freed` list (later than before, never earlier), the presenter's
+// line written a draw (the locked path takes the heap mutex twice a conversion - the release, then the allocation - and a writers count every
+// thread writes). The reuse rule is unchanged: a freed block reaches the heap's `freed` list (later than before, never earlier), the presenter's
 // pass start hands that list to its newest submission, and only that submission's completion returns it to the free lists the caches refill
 // from. A cache's blocks are its generation's: a new session's heap starts every cache over, and the blocks of the old one are forgotten.
 // Teardown: each cache has a `writing` flag of its own; a writer sets it and then reads the heap's live generation, and the deactivation
@@ -271,7 +271,7 @@ uint8_t* lean_heap_begin(LeanHeapBlock& block,size_t bytes) noexcept {
     if(!bytes || !gen)return nullptr;
     BlockCache* c=threads.cached.load(std::memory_order_relaxed)?my_block_cache():nullptr;
     if(!c) {
-        // native_block_heap_cache=0 (dv456's path): the allocation under the heap lock, a shared writers count.
+        // native_block_heap_cache=0 (the locked path): the allocation under the heap lock, a shared writers count.
         std::lock_guard lock(heap.mutex);
         if(!heap.mapped)return nullptr;
         uint64_t units=0;

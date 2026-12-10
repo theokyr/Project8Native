@@ -41,10 +41,10 @@
   "installed_files": "1234 of 1234 non-library files byte-equal (all headers, CMake packages, share/)",
   "objects": "834 of 834 compiled objects byte-identical to the prefix's build tree in Release and in RelWithDebInfo",
   "libraries": "bin/rexglue and every Release library byte-identical (25 files, librexruntime.so and librexgpu-xenos.so included)",
-  "residual": "the RelWithDebInfo third-party static libraries (fmt, spdlog, FFmpeg, glslang/SPIRV, xxhash, o1heap, mspack, aes128, TracyClient) in the prefix were compiled by the HOST's clang 22.1.8 into the shared out/ directory at 15:22, before the container build linked them; librexruntimerd.so carries 83 such compile units and librexgpu-xenosrd.so 9. The container rebuild compiles them with its pinned clang 20.1.8, so those libraries and the two rd shared libraries differ in size and in template-instantiation symbols, with every rex compile unit identical."
+  "residual": "the RelWithDebInfo third-party static libraries (fmt, spdlog, FFmpeg, glslang/SPIRV, xxhash, o1heap, mspack, aes128, TracyClient) in the prefix were compiled by the HOST's clang 22.1.8 into the shared out/ directory, before the container build linked them; librexruntimerd.so carries 83 such compile units and librexgpu-xenosrd.so 9. The container rebuild compiles them with its pinned clang 20.1.8, so those libraries and the two rd shared libraries differ in size and in template-instantiation symbols, with every rex compile unit identical."
  },
  "latest_base_staged": {
-  "status": "staged, not the default; switching is the owner's decision",
+  "status": "staged, not the default",
   "upstream": "rexglue/rexglue-sdk development bd833a2ab69d305f99ddf57418fc38ffec8af93d (nightly-20261002-bd833a2a, v0.10.0 + 24 commits)",
   "fork_branch": "thp8/main",
   "fork_commit": "bf8e3c85daba982f1f5f9b5759de77049912b405",

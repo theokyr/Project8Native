@@ -24,7 +24,7 @@ SIZES = ('1280x800', '1280x720')
 NATIVE_LAUNCH_ARGS = '--guest_native_present=true\n'
 
 # A native product stage: its launch contract names the per-user translated set
-# (the placeholder the launcher fills), so Play needs a prepared set (plan M5).
+# (the placeholder the launcher fills), so Play needs a prepared set.
 NATIVE_PREP_ARGS = ('--guest_native_present=true\n'
                     '--native_translation_dir=@TRANSLATIONS@\n'
                     '--native_pair_recipe_file=@STAGE@/recipe/native-pair-recipe-v1.tsv\n')
@@ -50,7 +50,7 @@ def native_prepare(mode: str = 'ok', sleep: str = '0', translator: bool = True) 
     return spec
 
 
-# First-run setup (plan M5). A stub thps_p8_identify answers by FILE NAME (see
+# First-run setup. A stub thps_p8_identify answers by FILE NAME (see
 # identify_stub.sh) and "copies" by writing a few files. `media/<LABEL>/` stands in
 # for a mounted USB drive (THPS_P8_GUI_TEST_MEDIA_ROOT); disc images there are tiny
 # real files, the one beside the launcher is a sparse 7 GB file (the nearby scan
@@ -122,9 +122,9 @@ def write_supervisor_stub(case: Path, body: str, sweep: str = '',
 # Every screen is reached through the same OnAction path a click or a pad press
 # takes; nothing here pokes launcher state directly.
 SCREENS = {
-    # The shell skeleton (plan M1).
+    # The shell skeleton.
     'shell': dict(installed=True, actions=['wait:3']),
-    # M2: the navigation core drives the shell. Pad source, tab ring moved once.
+    # The navigation core drives the shell. Pad source, tab ring moved once.
     'shell_settings': dict(installed=True,
                            actions=['wait:2', 'press:rb', 'wait:3']),
     # Keyboard source: the prompt bar switches to Enter / Esc / PgUp PgDn.
@@ -134,10 +134,10 @@ SCREENS = {
     # The Stop-copying confirmation, safe choice focused, tabs trapped beneath.
     'shell_modal': dict(installed=True,
                            actions=['wait:2', 'test_modal_stop_copying', 'wait:3']),
-    # M3: the Play section in each phase of the home status check. A stub
+    # The Play section in each phase of the home status check. A stub
     # `thps_p8_launch` answers `--check --json` (see SUPERVISOR_STUBS); it never
     # starts a game, and `slow` never answers so "Checking" stays on screen.
-    # M4: the Settings section (two-pane). Focus lands on the first row, the
+    # The Settings section (two-pane). Focus lands on the first row, the
     # picker opens on it, and the native stage / crowded lists are gated too.
     'settings_v1': dict(installed=True, actions=['wait:2', 'press:rb', 'wait:3']),
     'settings_picker': dict(installed=True, actions=['wait:2', 'press:rb', 'wait:2', 'press:a', 'wait:3']),
@@ -157,13 +157,13 @@ SCREENS = {
     'play_starting': dict(installed=True, stub='clear',
                           env={'THPS_P8_GUI_STARTING_HOLD_MS': '600000'},
                           actions=['wait:6', 'play', 'wait:4']),
-    # M8: the quick-start splash (launcher.quick_start on): held by a test-only env so the
+    # The quick-start splash (launcher.quick_start on): held by a test-only env so the
     # capture is repeatable; B inside it opens the launcher (test_ui_play_flow.py).
     'play_quickstart': dict(installed=True, stub='clear',
                             files={'config/settings.toml': QUICK_START_SETTINGS},
                             env={'THPS_P8_GUI_QUICKSTART_MS': '600000'},
                             actions=['wait:6']),
-    # M5: first-launch graphics preparation on a native stage. The stub translator
+    # First-launch graphics preparation on a native stage. The stub translator
     # (native_translator_stub.sh) speaks the real tool's protocol; `hold` waits
     # after 5 of 12 pairs so the progress screen is capturable and repeatable.
     'prepare_notice': dict(installed=True, stub='clear',
@@ -185,7 +185,7 @@ SCREENS = {
                             actions=['wait:6', 'play', 'wait:4']),
 }
 
-# M5: first-run setup. Every screen is reached by pad presses through the real
+# First-run setup. Every screen is reached by pad presses through the real
 # browser, with the stub identify tool answering by file name. The copy's rate and
 # ETA are pinned (THPS_P8_GUI_TEST_PIN_COPY) because wall-clock values are not
 # repeatable; the free-space figure is fixed by THPS_P8_GUI_TEST_FREE_BYTES.
@@ -231,7 +231,7 @@ SCREENS.update({
         conf='COPY_SLEEP=0.02\n', native=True, env=_PIN),
 })
 
-# M6: Profiles, Help, Support report, About, Controls, Settings recovery, toast,
+# Profiles, Help, Support report, About, Controls, Settings recovery, toast,
 # quit confirm. Profiles runs against REAL explicit profile authority (a profiles
 # root under the case dir with two descriptor-marked profiles); everything else
 # keeps the shared tab strip through THPS_P8_GUI_TEST_PROFILES_TAB.
@@ -290,7 +290,7 @@ SCREENS.update({
         conf='COPY_SLEEP=0.02\n', env={**_PIN, **_TOAST}),
 })
 
-# "Where are my files?" and Troubleshooting (the two Help screens M6 left): a native
+# "Where are my files?" and Troubleshooting (the two remaining Help screens): a native
 # stage on REAL explicit profile authority, so every row (saves, cache, graphics set)
 # exists. files_open forces the "can open a folder" environment (offscreen has no
 # display, so files_v1 is the gamescope / headless rendering: paths only).
@@ -321,7 +321,7 @@ SCREENS.update({
     'trouble_emulated': dict(installed=True, stub='clear', actions=TO_TROUBLE),
 })
 
-# Presentation variants (plan M7): the launcher's own text size / contrast / motion
+# Presentation variants: the launcher's own text size / contrast / motion
 # rows, forced through THPS_P8_GUI_TEST_PRESENTATION so every v1 screen can be
 # rendered under them, including ones that cannot reach Settings (recovery).
 # The real rows are exercised end to end by test_ui_presentation_flow.py.
@@ -427,7 +427,7 @@ def run_spec(tag: str, spec: dict, size: str, locale: str | None,
         'THPS_P8_GUI_TEST_SHOTS': str(case / 'out'),
     }
     if not spec.get('no_profiles_tab'):
-        # The Profiles tab exists only with explicit profile authority (plan M6).
+        # The Profiles tab exists only with explicit profile authority.
         # Every v1 case keeps one tab strip unless it asks to see the real rule.
         env['THPS_P8_GUI_TEST_PROFILES_TAB'] = '1'
     env.update({key: value.replace('@CASE@', str(case))
@@ -435,7 +435,7 @@ def run_spec(tag: str, spec: dict, size: str, locale: str | None,
     if os.environ.get('LD_LIBRARY_PATH'):
         env['LD_LIBRARY_PATH'] = os.environ['LD_LIBRARY_PATH']
     argv = [str(case / 'thps_p8_gui')] + [a.replace('@CASE@', str(case)) for a in spec.get('args', [])]
-    # With no root flags the product default is the XDG root (G1.1). The gate cases were written
+    # With no root flags the product default is the XDG root. The gate cases were written
     # against the portable layout (config/ beside the executable), so they ask for it explicitly
     # unless they carry their own profile authority or set `xdg` to see the real default.
     if not spec.get('xdg') and not any(a.startswith('--profiles-root=') for a in argv):

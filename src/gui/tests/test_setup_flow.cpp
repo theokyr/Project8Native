@@ -1,4 +1,4 @@
-// Setup flow model (plan M5): step transitions, per-cause failure mapping, the
+// Setup flow model: step transitions, per-cause failure mapping, the
 // copy's smoothed rate/ETA and the words, all without a window.
 
 #include <cmath>

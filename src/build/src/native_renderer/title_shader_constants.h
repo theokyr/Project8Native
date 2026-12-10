@@ -12,8 +12,8 @@ namespace thps::native_renderer {
 //
 // The 2,048 ALU words are copy-on-write chunks (chunk_words, a whole number of 16-word dirty-bank groups). A copy shares every chunk; a write clones only the
 // chunk it lands in, and only when another set shares it. Every draw record carries one: as plain arrays they were copied or zero-filled
-// about ten times a draw (perf-look2), and as one 8.5 KB block behind a pointer still one deep copy a draw - ~4% of the guest thread on a
-// heavy view (perf-look18). A draw's dirty banks touch a few chunks; the rest stay shared with the previous draw's.
+// about ten times a draw, and as one 8.5 KB block behind a pointer still one deep copy a draw - a few percent of the guest thread on a
+// heavy view. A draw's dirty banks touch a few chunks; the rest stay shared with the previous draw's.
 class TitleShaderConstants {
 public:
     void write(uint32_t first_word,std::span<const uint32_t> words);
@@ -54,7 +54,7 @@ public:
     void load_dirty_bank(bool pixel_bank,uint64_t dirty,uint32_t bank_address,
                          ReadUiBytes read_virtual,void* context);
     // The same from the bank's 4 KB as the title holds them (big-endian, readable): a group known and byte-equal to its chunk's raw image is
-    // one memcmp, with no staging read or swap (walk-investigation-3 #1).
+    // one memcmp, with no staging read or swap.
     void load_dirty_bank_bytes(bool pixel_bank,uint64_t dirty,const uint8_t* bank_bytes);
     // 823C26D8's ALU-default section: 8-byte BE records (vector index,
     // word count, source offset), ending at the first zero word count.
@@ -69,8 +69,8 @@ public:
     static void pack_default_runs(std::span<const std::pair<uint32_t,uint32_t>> words,std::vector<uint32_t>& out);
     void apply_default_runs(std::span<const uint32_t> runs);
 private:
-    // 8 chunks of 256 words (a copy is 8 reference counts, not 32: a draw copies the set twice and the counts were ~12% of the guest's
-    // render thread on the Deck, dk234-pcpu); a write to a shared chunk clones 1 KB instead of 256 bytes.
+    // 8 chunks of 256 words (a copy is 8 reference counts, not 32: a draw copies the set twice and the counts were a large share of the guest's
+    // render thread on the Deck); a write to a shared chunk clones 1 KB instead of 256 bytes.
     static constexpr uint32_t chunk_words=256,chunk_count=2048/chunk_words;
     struct Chunk {
         std::array<uint32_t,chunk_words> words;   // read only where known is set
@@ -78,7 +78,7 @@ private:
         // as it sits in the bank.
         std::array<uint32_t,chunk_words> raw;
         // Which words are known, 64 a word: bit i%64 of known[i/64]. A 16-word dirty group's bits are one shift and mask (a shifted
-        // std::bitset<256> was built and ANDed for every committed group, ~0.2 ms of a heavy frame's walk, walk-investigation-3 #1).
+        // std::bitset<256> was built and ANDed for every committed group, a measurable share of a heavy frame's walk).
         std::array<uint64_t,chunk_words/64> known{};
         bool has(uint32_t at) const {return (known[at/64]>>(at%64))&1u;}
         // `count` (4 or 16) words from `at`, aligned to `count`: all known.

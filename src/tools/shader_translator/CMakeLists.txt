@@ -4,7 +4,7 @@ project(thp8_shader_translator LANGUAGES C CXX)
 set(THP8_SDK_SOURCE "" CACHE PATH "Exact external ReXGlue source used for translation")
 set(THP8_SDK_IDENTITY "" CACHE STRING "Audited source/build receipt identity (not a guessed version)")
 set(THP8_SDK_ARCHIVE_DIR "" CACHE PATH "Matching SDK build directory containing pinned glslang archives")
-# Two SDK generations (docs/plans/2026-11-16-rexglue-upstream-merge.md section 7.6), detected from the source layout as in
+# Two SDK generations, detected from the source layout as in
 # ../thps_p8_translate: the fork keeps the translator under src/graphics/pipeline/shader; upstream moved it to
 # src/gpu/xenos/pipeline/shader (translator_sdk.h maps the renamed classes).
 if(EXISTS "${THP8_SDK_SOURCE}/src/graphics/pipeline/shader/spirv_translator.cpp")

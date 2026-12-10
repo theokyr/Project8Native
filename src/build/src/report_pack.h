@@ -1,7 +1,7 @@
 // The report pack: one pad combination captures everything needed to diagnose what the screen shows, as one folder a person can hand over and an agent can
-// read. Format and field meanings: recomp/notes/report-pack.md.
+// read.
 //
-// The combination is SELECT+LB held (owner, 2026-10-20 - changed from SELECT+START+LB+RB so START never interferes with pausing). Nothing runs in the draw
+// The combination is SELECT+LB held (not SELECT+START+LB+RB, so START never interferes with pausing). Nothing runs in the draw
 // hook: the presenter polls the pad on its own thread, and the pack is written from the frame it has already composed.
 #pragma once
 

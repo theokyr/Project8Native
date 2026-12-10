@@ -1,5 +1,5 @@
-// Verify mode (native_engine_mesh_verify, default 0 = off): phase 2a of the engine-level render hook
-// (recomp/notes/native-renderer/engine-render-hook-scoping-2026-11-05.md). Product output is unchanged: the title and today's capture still
+// Verify mode (native_engine_mesh_verify, default 0 = off): phase 2a of the engine-level render hook.
+// Product output is unchanged: the title and today's capture still
 // draw everything; this only compares.
 //
 // Guest side (the render thread). At the mesh drawer's entry (sub_82359E88, reached only through sub_8235A0F8, matched) a call is covered when
@@ -7,7 +7,7 @@
 // identity, and the mesh draws through the plain branch (no custom draw at +112, no shells). Its persistent key is the mesh pointer plus the
 // mesh's validation words (vertex / index buffer, declaration, material, primitive type and count, stride, flags, custom-draw / outline bytes),
 // the level epoch (bumped by the zone-streaming commands, pakman_trace_hooks.h) and the view (the walk's manager / pass and the request) -
-// never the bare address (dv412 / dv413). Every indexed draw the covered call submits is tagged (sub 0 the mesh draw, 1 the outline draw).
+// never the bare address. Every indexed draw the covered call submits is tagged (sub 0 the mesh draw, 1 the outline draw).
 //
 // Converter side (ConvertRecord, any converting thread). A tagged record's converted packet is the draw today's path issues. The persistent
 // object for its key holds what a persistent path would issue, built at first sight: the program pair, the pipeline's render state, the
@@ -20,14 +20,13 @@
 // depth term (sub_823750D8) left for this mesh (data_82816D14: 3 = the near variant when the view's near flag is set and the sphere is
 // closer than data_826E6A00), which picks the shader variant in sub_82357268; model 5 keys by both the pass select and the raster words.
 // Model 3 is model 1 without the epoch: whether the
-// validation words alone keep a reused address from drawing another mesh's state across zone loads (dv412 / dv413). Constants (as one
+// validation words alone keep a reused address from drawing another mesh's state across zone loads. Constants (as one
 // hash a register) are kept and compared in model 1 only; objects of an older epoch are dropped (models 1 / 2), and a shard past 4,096
 // objects is emptied, so memory stays bounded.
 // Also checked directly against the engine's own words: the packet's draw parameters against the mesh's primitive type and count.
 //
 // Output: native_engine_mesh_verify_file (default engine-mesh-verify.jsonl beside the log), JSON lines: "sum" every ~5 s (counters per class
-// and model, field histograms, guest-side cover counts, objects, the verify's own time), "mis" samples. profile-analysis/engine_mesh_verify.py
-// reads it; deck_level_run.sh brings it home.
+// and model, field histograms, guest-side cover counts, objects, the verify's own time), "mis" samples.
 #ifndef THPS_ENGINE_MESH_VERIFY_H_
 #define THPS_ENGINE_MESH_VERIFY_H_
 

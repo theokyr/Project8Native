@@ -69,7 +69,7 @@ PreparedTitlePostfxPacket prepare_title_postfx_packet_by_identity(const TitlePos
     if(recipe==recipes.end() || in.texture_mask!=recipe->asset_mask)
         throw Error(ErrorCode::unsupported,"CPU postfx shader resource plan differs");
     // The chain's artifacts are loaded once each and handed out shared, with their digest: copied from the loader for every op of every frame (on
-    // the guest's thread) and digestless, they cost the presenter a declared-binding scan per pass (~1 cpu-s each side on the Deck, dk296-cpu).
+    // the guest's thread) and digestless, they cost the presenter a declared-binding scan per pass.
     // A file the loader cannot give yet (the artifacts load after boot) is not kept.
     const auto artifact=[&](const char* file,uint64_t hash) {
         static std::mutex mutex;

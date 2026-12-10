@@ -29,7 +29,7 @@ struct SceneTranslatedCapture {
     std::shared_ptr<const TranslatedPairAbi> abi;
     uint64_t frame = 0, order = 0, vertex_shader_hash = 0, pixel_shader_hash = 0;
     // Packed: entry i is the register the ABI's i-th (packed, register) pair names. Filling the two 256-register banks and packing them
-    // here was a 4 KB zero fill and copy each, and a vector grown a register at a time, every draw (~15% of the stream workers, dk286-cpu).
+    // here was a 4 KB zero fill and copy each, and a vector grown a register at a time, every draw (a large share of the stream workers).
     std::vector<std::array<uint32_t, 4>> vertex_constants, pixel_constants;
     std::array<uint32_t, 40> bool_loop{};
     // The draw's index bytes, a view of the inputs' copy (the capture lives inside the conversion of those inputs). No position stream: the
@@ -87,7 +87,7 @@ template <class T> void seed_vector(std::vector<T>& into, std::vector<T>& spare)
     if (into.empty() && into.capacity() < spare.capacity()) into.swap(spare);
 }
 // Whether the adapter validates the packet it builds (default true). The stream converter turns it off: RenderSession::admits validates every
-// packet it converts again right after (validate_packet twice a packet was ~4 cpu-s of the Deck's stream workers, dk304-cpu).
+// packet it converts again right after (validate_packet twice a packet cost the Deck's stream workers measurably).
 bool& translated_adapt_validates_setting();
 // The packed buffer's layout for these block sizes (bytes): each block's offset, and the total, at 256-byte boundaries.
 struct LeanBlockLayout {std::array<uint32_t,5> offsets{};uint32_t total=0;};

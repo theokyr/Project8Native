@@ -20,10 +20,10 @@
 
 namespace thps::native_renderer {
 // Guest bytes a draw copied, immutable once taken and shared between the copies of a record. A draw whose stream is unchanged since an
-// earlier draw copied it shares that snapshot instead of copying it again (native_scene_stream_snapshots): heavy views copied ~23 MB of
-// vertex streams a frame, 79% of it ranges already copied (census-heavy, 2026-10-23). Reads see a std::vector; a write replaces the whole
+// earlier draw copied it shares that snapshot instead of copying it again (native_scene_stream_snapshots): heavy views copy many MB of
+// vertex streams a frame, most of it ranges already copied. Reads see a std::vector; a write replaces the whole
 // buffer (assign), so a shared snapshot is never changed under another record.
-// A vertex stream whose snapshot is still being taken off the guest thread (native_defer_streams, stage 3 of the GPU-resident design): its
+// A vertex stream whose snapshot is still being taken off the guest thread (native_defer_streams): its
 // size is known at the draw, its bytes once `ready`. Immutable after `ready`, so any thread may read it then.
 struct PendingBytes {
     std::atomic<bool> ready{false};
@@ -191,7 +191,7 @@ void copy_title_scene_inputs_tail(TitleSceneInputs& out,uint32_t device,uint32_t
 // prepare_deferred_title_scene_indices (the decode was a quarter of the draw hook; it is a pure function of the copy). A no-op once decoded.
 void prepare_deferred_title_scene_indices(TitleSceneInputs& inputs);
 // native_index_memo_shared: the decode memo above is one process-wide table (sharded spin locks) instead of one per converting thread, so a
-// draw that lands on another worker than last frame still finds its decode (converter-investigation-2026-10-28.md #4, the shared half).
+// draw that lands on another worker than last frame still finds its decode.
 bool& index_memo_shared_setting();
 // native_index_memo_front: 1 puts a per-thread direct-mapped front (by index range) before the shared memo in the tail's in-place lookup
 // (take_memoized_title_scene_indices): the same parameter check and full compare, without the bytes' hash and the shared slot's lock.

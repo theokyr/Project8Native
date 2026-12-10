@@ -39,7 +39,7 @@
 // preference. ImGuiDrawer attaches itself to the presenter on its first dialog
 // and then requests a UI repaint every frame for as long as one exists, so an
 // always-present panel would add per-frame UI work to every run - including
-// the emulated baselines the perf gates compare against. native_indicator.h
+// the emulated baselines that measurements compare against. native_indicator.h
 // documents the same constraint at length and solves it the same way:
 //
 //   * Attach() registers the keybind and NOTHING else - no dialog, no repaint,
@@ -49,8 +49,8 @@
 //     - once the drawer is attached the cost is already paid, and tearing the
 //     dialog down and back up would only add churn.
 //
-// So: never open the panel during a measured run. `make perf-run` and the perf
-// gates must stay untouched, which they are as long as nobody presses F1.
+// So: never open the panel during a measured run. Measured runs stay
+// untouched as long as nobody presses F1.
 //
 // ------------------------------------------------------------------ counters
 //
@@ -571,15 +571,15 @@ class PanelDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
-  // First step at post-processing knobs (the three cheapest levers surveyed
-  // - the ones that need no code because the runtime already ships them).
+  // First step at post-processing knobs (the cheapest ones - those that need
+  // no code because the runtime already ships them).
   //
   // Every one of these is `kRequiresRestart` in the SDK, so none of them can be
-  // A/B'd inside one run. Rather than pretend otherwise, the section is a
+  // compared inside one run. Rather than pretend otherwise, the section is a
   // launch-argument builder: pick what you want, copy the line, relaunch. The
   // staged value is never written to the registry.
   //
-  // Items 4-8 of that survey - post-processing off, bloom off, brightness and
+  // The rest - post-processing off, bloom off, brightness and
   // bloom-intensity sliders - are the ones worth having live, and every one of
   // them needs an SDK patch (a hash predicate in IssueDraw, or a constant
   // override keyed on a pixel-shader hash). This section is deliberately the
@@ -651,8 +651,7 @@ class PanelDialog final : public rex::ui::ImGuiDialog {
                                   : std::string();
       RowPath("log", log, "(stdout)");
       // Worth a real control rather than a readout: vsync is the one knob shown
-      // to decide whether in-level cutscenes run at the right speed
-      // (notes/cutscene-rate.md).
+      // to decide whether in-level cutscenes run at the right speed.
       CvarRow("vsync", "vsync");
       ImGui::EndTable();
     }

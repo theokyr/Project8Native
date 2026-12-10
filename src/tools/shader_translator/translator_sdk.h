@@ -1,5 +1,4 @@
-// The two rexglue SDK generations the translator compiles against (docs/plans/2026-11-16-rexglue-upstream-merge.md
-// section 7.6): the fork (thp8-main-*, public <rex/graphics/pipeline/shader/*>, snake_case accessors) and upstream
+// The two rexglue SDK generations the translator compiles against: the fork (thp8-main-*, public <rex/graphics/pipeline/shader/*>, snake_case accessors) and upstream
 // (thp8-upstream-*, the sources under src/gpu/xenos/pipeline/shader, CamelCase accessors, rex::gpu / rex::xenos).
 // Only names and spellings differ here; every adapter returns the same value the call it replaces returned.
 #pragma once

@@ -7,8 +7,8 @@ layout(push_constant) uniform Constants { vec4 depth_row; vec4 params; } constan
 layout(location=0) in vec2 varying_uv;
 layout(location=0) out vec4 output_color;
 void main() {
-    // Single-pass DoF composite, program 0x1A446F06C114E88C (frame2257
-    // order1694 ucode, disassembled in decomp-transfer-plan.md T7):
+    // Single-pass DoF composite, program 0x1A446F06C114E88C (disassembled
+    // ucode):
     //   r1.rgb = tfetch tf1.rgb (blurred low-res copy, binding 2)
     //   r0.x   = tfetch tf0.r  (resolved depth R32F, binding 0)
     //   r0.x   = rcp(depth.r*c53.z + c53.w)

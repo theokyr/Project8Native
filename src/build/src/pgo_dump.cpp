@@ -1,10 +1,10 @@
-// Compiled only into a THPS_P8_PGO=generate build (CMakeLists.txt, codegen round 2026-11-02).
+// Compiled only into a THPS_P8_PGO=generate build (CMakeLists.txt).
 //
 // The instrumented player writes its profile counters with the LLVM profile runtime's at-exit hook, but a Deck run never exits: the
 // runner stops the title with SIGTERM to its service and then SIGKILL. So when THPS_P8_PGO_DUMP_AT=<seconds> is set, a detached thread
 // sleeps that long from process start and then writes the counters once (__llvm_profile_write_file, to LLVM_PROFILE_FILE; %p in the
 // name keeps runs apart). The counters are read while the game runs: a few counts in flight may be lost, which a profile tolerates.
-// recomp/tools/thp8_pgo.sh sets both variables for its training runs.
+// A training script sets both variables for its runs.
 
 #include <chrono>
 #include <cstdio>

@@ -1,7 +1,7 @@
 // The stage-0 guest texture object, shared between the SetTexture hook and the UI batch probe.
 //
 // `sub_823B2CE0(device, stage, resource)` is SetTexture, and the object it points at carries the texture's real extent,
-// format and tiling - unlike the fetch constant, whose field layout I got wrong once (0x4FFF & 0x1FFF is 0x0FFF, so 4096
+// format and tiling - unlike the fetch constant, whose field layout is easy to misread (0x4FFF & 0x1FFF is 0x0FFF, so 4096
 // wide, not 8192). The census hook records the bind; the UI batch probe dumps the object once.
 #ifndef THPS_UI_TEXTURE_OBJECT_H_
 #define THPS_UI_TEXTURE_OBJECT_H_

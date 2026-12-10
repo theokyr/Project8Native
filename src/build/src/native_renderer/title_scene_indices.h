@@ -4,7 +4,7 @@
 #include <memory>
 
 namespace thps::native_renderer {
-// native_index_heap (presenter serial-work round 2, 2026-10-31): a GPU-readable copy of a decode's triangles, written once by the thread that
+// native_index_heap: a GPU-readable copy of a decode's triangles, written once by the thread that
 // decodes them (the triangles are hot there) into a region of the presenter's translated ring buffer, so a lean draw that names its triangles
 // in the decode (native_indices_by_reference) binds that copy as its index buffer and the presenter copies nothing. The block belongs to the
 // decode for its whole life; when the decode goes, the block is quarantined until every pass that could have bound it has completed (the

@@ -3330,9 +3330,8 @@ extern "C" REX_FUNC(sub_823AA258) {
   __imp__sub_823AA258(ctx, base);
 }
 
-// The render gate (sub_8234E200) is core: see native_runtime_core.cpp. It was lost once when this file was reverted
-// to drop an unrelated experiment, and the runs after that measured a configuration with no gate armed. Keep it in
-// the core unit.
+// The render gate (sub_8234E200) is core: see native_runtime_core.cpp. Keep it in the core unit, so a change to this
+// file cannot leave a build with no gate armed.
 
 // Which object reaches the render pass with a null `+308`, and who handed it over.
 //
@@ -4103,7 +4102,7 @@ extern "C" REX_FUNC(sub_823B3DF8) {
 
 // The text draw, and the vtable slot that binds the font's texture.
 //
-// `sub_8234F300` is the title's text string draw (`decomp/src/game/bulk/text_string_draw.cpp`), and `restart_batch` calls
+// `sub_8234F300` is the title's text string draw, and `restart_batch` calls
 // `self->vtable->flush()` then `self->vtable->begin()`. **`begin` is what binds the font's texture** - so the title's own
 // answer to "which texture is the font" is `*(*(self) + 12)`, and `data_827E4B88` is the font whose texture it binds.
 //

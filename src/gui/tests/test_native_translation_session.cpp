@@ -304,7 +304,7 @@ void TestWorkersAndAdoption() {
     Check(!fs::exists(g.config.translator.parent_path() / "workers"), "0 leaves the tool's own default");
   }
 
-  // Per-device: a set the first M5 build wrote inside a profile is adopted once.
+  // Per-device: a set an earlier build wrote inside a profile is adopted once.
   const fs::path legacy = f.root / "profiles" / "default" / nt::kStoreDirName;
   const fs::path shared = f.root / "shared" / nt::kStoreDirName;
   fs::create_directories(legacy.parent_path());
@@ -671,7 +671,7 @@ void TestLockIsPerStoreAndReleased() {
 }
 
 
-// Shader cooking (2026-11-20): the cook key, the receipt and the cheap check.
+// Shader cooking: the cook key, the receipt and the cheap check.
 void TestPipelineCook() {
   namespace pc = thps::pipeline_cook;
   pc::CookKeyInputs in;

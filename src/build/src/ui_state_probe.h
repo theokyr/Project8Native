@@ -5,8 +5,8 @@
 // time is the fix, and that needs to know *where* in the device object each state lives.
 //
 // This probe answers that by measurement rather than by inference: it records the state block for one panel draw and one text
-// draw, diffs them word by word, and decodes each differing word under the Xenos register layouts documented in
-// `recomp/facts/xenos-register-state-layout.md`. Nothing here is on the render path; the presenter calls Probe() per batch and
+// draw, diffs them word by word, and decodes each differing word under the Xenos register layouts
+// (recomp/facts_xenos_registers.h). Nothing here is on the render path; the presenter calls Probe() per batch and
 // the whole thing costs one memcpy per draw until both samples are taken.
 //
 // It is deliberately its own translation unit: the hook file is large and had been edited with brace-counted text surgery, which

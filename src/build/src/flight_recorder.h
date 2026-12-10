@@ -141,7 +141,7 @@ struct WalkProbe {
 };
 inline thread_local WalkProbe g_walk;
 
-// native_walk_prefetch (walk-investigation-5 design B, with decomp-speed-leads L3's load gating): the pass's nodes and items, captured by
+// native_walk_prefetch (with load gating): the pass's nodes and items, captured by
 // the list scan after the entry wait, and the objects and states the item-test hook derived K steps ahead of the title. The item-test
 // hook fills it; the 82359E88 guard (native_runtime_core.cpp) reads it for the census's object hits.
 struct WalkAhead {

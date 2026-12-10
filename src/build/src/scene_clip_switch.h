@@ -1,7 +1,7 @@
 #pragma once
 // Whether the scene adapters' NDC clip test is disabled (native_scene_clip_off): a measurement, not a feature. The templates that clip a draw's triangles
 // to the six NDC planes are what turn an off-screen draw into a no-op; `no-op: fully clipped environment draw` is the largest refusal by count, and the
-// owner's packs show ground and floors missing exactly where it spikes. With this on every triangle is kept, so a draw that comes back with it was culled by
+// report packs show ground and floors missing exactly where it spikes. With this on every triangle is kept, so a draw that comes back with it was culled by
 // our clip test rather than finished by the title.
 //
 // A plain function rather than a REXCVAR_DECLARE: the native renderer library is also built without the runtime's cvar headers (the replay tool), and this

@@ -21,6 +21,6 @@ TitleIndexedConstants prepare_title_indexed_constants(uint32_t device,
 // Only the draw's shader objects (with the same pixel fallback): no constants are loaded, so `constants` stays empty and the default flags clear.
 TitleIndexedConstants prepare_title_indexed_shaders(uint32_t device,ReadUiBytes virtual_read,void* context,uint32_t pixel_fallback=0);
 // The same into `out` in place (its constants untouched): building and moving a whole TitleIndexedConstants a draw was a zero fill and a move of
-// its constant set for two words (~0.5 cpu-s of the Deck's render thread, dk304-cpu).
+// its constant set for two words.
 void set_title_indexed_shaders(TitleIndexedConstants& out,uint32_t device,ReadUiBytes virtual_read,void* context,uint32_t pixel_fallback=0);
 }

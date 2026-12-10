@@ -1,6 +1,6 @@
 // Stop the guest's frame-wait from burning a core it is not using.
 //
-// WHAT WAS MEASURED (Steam Deck, 2026-08-21, perf at 199 Hz over 11,474 samples)
+// WHAT WAS MEASURED (Steam Deck, perf)
 //
 // Two guest threads dominate this port's CPU, not the emulated command stream:
 //
@@ -40,9 +40,8 @@
 // core while it waits. If the machine is idle, sched_yield returns immediately
 // and this costs a branch.
 //
-// It is a cvar, default OFF, because it is a guest-behaviour patch and the
-// house rule for those is that every new lever behaves as before at its
-// default.
+// It is a cvar, default OFF, because it is a guest-behaviour patch, and a
+// guest-behaviour patch behaves as before at its default.
 
 #pragma once
 
@@ -91,8 +90,8 @@ inline void FrameCounterReadYielding(PPCContext& ctx, uint8_t* base) {
 
       // A real sleep, not sched_yield.
       //
-      // sched_yield was tried first and measured no change at all (Deck,
-      // 2026-08-21: 12.44 -> 12.18 us/draw, inside run-to-run spread). Under
+      // sched_yield was tried first and measured no change at all on the
+      // Deck (within run-to-run spread). Under
       // CFS a yielding thread that is still the most eligible one is simply
       // picked again, so it never actually cedes the core - the well-known
       // reason sched_yield is the wrong tool for "let someone else run".

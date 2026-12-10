@@ -85,8 +85,8 @@ REX_HOOK_RAW(sub_8235CBC0) {
       const uint32_t head = REX_LOAD_U32(manager + 100);
       static thread_local uint32_t last_head = 0;
       static thread_local uint32_t last_frame = 0;
-      // The head alternates between two lists frame by frame; a return to the one before last is not a change worth a log line (~43 a
-      // second from the walk, walk-investigation-4 #4). A third head - the fault's poisoned one among them - is still logged.
+      // The head alternates between two lists frame by frame; a return to the one before last is not a change worth a log line (dozens a
+      // second from the walk). A third head - the fault's poisoned one among them - is still logged.
       static thread_local uint32_t before_last = 0;
       if (head != last_head && head != before_last) {
         const uint32_t next = head != 0 ? REX_LOAD_U32(head + 4) : 0;

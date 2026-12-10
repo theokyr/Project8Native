@@ -57,8 +57,8 @@ bool Started();
 void NoteSwapIssued();
 std::uint64_t IssuedSwaps();
 
-// native_aspect (recomp/facts/display-aspect-2026-11-21.md): how the title's 16:9 frame meets a surface of another shape.
-//   stretch    the frame fills the surface and the 3D image is stretched with it (the behaviour up to 2026-11-21).
+// native_aspect: how the title's 16:9 frame meets a surface of another shape.
+//   stretch    the frame fills the surface and the 3D image is stretched with it.
 //   fill       the frame fills the surface and the title's projection follows the surface's aspect (guest_display_aspect.h).
 //   letterbox  the frame keeps 16:9 and is centred on the surface with black bars.
 // AspectFillActive: native_aspect=fill and the native path presents. FillSurfaceAspect: the presentation surface's width / height, 0
@@ -81,7 +81,7 @@ void RequestMarkCapture(const std::string& label);
 uint64_t PresentedFrames();
 uint64_t SkippedPresents();
 
-// native_vblank_display_lock (window-stalls-2026-10-30.md): microseconds the DPC thread adds to its next vblank period, so the guest's
+// native_vblank_display_lock: microseconds the DPC thread adds to its next vblank period, so the guest's
 // vblank grid slews toward the display's flips. The presenter writes it; the DPC takes it once a tick (0 when off, unset or stale).
 std::int32_t TakeDisplayLockCorrectionUs();
 

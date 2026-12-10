@@ -1,6 +1,6 @@
-// Self-recorded first-view seed (first-launch translation plan, owner decision P3: the seed is not shipped; the game records it on the
+// Self-recorded first-view seed (the seed is not shipped; the game records it on the
 // player's device). The pure part, with no SDK dependency: the streaming trimmer that turns the writer's raw chunks into what
-// profile-analysis/first_view_seed.py `trim --keep-first` writes (byte for byte - tests/native_seed_selfrecord_test.cpp compares them),
+// the offline seed trimmer's `trim --keep-first` writes (byte for byte - tests/native_seed_selfrecord_test.cpp compares them),
 // the key chunk that ties a file to a build and a translation set, the strict validator, and the atomic file write.
 //
 // File = the writer's format (native_scene_draw.cpp, SeedHeader / kChunk*): 16 bytes (magic, record header size, 0), then chunks of
@@ -62,7 +62,7 @@ struct TrimOptions {
 };
 
 // Streaming trimmer. Feed() takes the raw chunk stream as the writer produces it (any split); Close(seq) says every take chunk for entries
-// up to `seq` has been fed; Drain() moves what is decidable to Output(). The decisions are first_view_seed.py trim's:
+// up to `seq` has been fed; Drain() moves what is decidable to Output(). The decisions are the offline trimmer's:
 //  - a level starts at a group chunk whose same-level byte is 0; its root take is that group's take chunk (0 when it has none), or 0 for the
 //    session's first level without keep_first (the first level turns resident only after its entry, so it is never replayed then);
 //  - a record of a group whose level's root take is under min_take_ms is kept only among the group's first keep_n;

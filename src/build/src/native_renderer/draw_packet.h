@@ -9,7 +9,7 @@
 #include <memory>
 namespace thps::native_renderer {
 class ExecutionTicket;
-// native_block_heap (presenter serial-work round 3, 2026-11-01): a translated packet's five guest blocks (system, vertex, pixel, bool/loop,
+// native_block_heap: a translated packet's five guest blocks (system, vertex, pixel, bool/loop,
 // fetch; lean_block_layout's places) written once by the converting thread (the vectors are hot there) into a block of a heap in the
 // presenter's translated ring buffer, so a lean draw binds them where they already are instead of copying them into the ring. The block is
 // the packet's: a copy of a packet owns none (it falls back to the copy), a move takes it along, and the converter writes a new one for every
@@ -60,7 +60,7 @@ uint32_t lean_heap_activate(uint8_t* mapped,uint64_t base,uint64_t size) noexcep
 void lean_heap_deactivate(uint32_t generation) noexcept;
 std::shared_ptr<void> lean_heap_take_freed();
 // The 256-entry gamma table one packet a frame carries (the final title draw). It was an inline 1 KB array in every packet, copied by every
-// packet move and copy (3.4 cpu-s of the presenter's memcpy in 170 s on the heavy view, cpuprof156-1); now it is owned through a pointer and
+// packet move and copy (a measurable share of the presenter's memcpy); now it is owned through a pointer and
 // absent (all zeros) everywhere else. Reads see zeros when absent; a write through begin() makes it present.
 class GammaRamp {
 public:
@@ -85,7 +85,7 @@ private:
     std::unique_ptr<Table> table_;
 };
 // A shader's words, immutable once set and shared by every copy. Every converted packet copies its pair's artifact, and the copy was the words
-// themselves: tens of kilobytes of SPIR-V a draw, 21% of the conversion workers' CPU on the centre roam (ctr-prof1), where the conversion is what
+// themselves: tens of kilobytes of SPIR-V a draw, a large share of the conversion workers' CPU, where the conversion is what
 // the guest's frame waits for. A copy now shares the words; setting them (assignment, assign, clear) replaces the shared block, never edits it.
 // An immutable shared vector with copy-on-write mutators, for small per-texture lists every packet copies (TexturePacket::mips): a copy is a
 // reference count, an equality test of two copies a pointer compare. The mutators (loaders, tests) make a private copy first.
@@ -209,11 +209,11 @@ struct TexturePacket {
     Filter min_filter=Filter::nearest, mag_filter=Filter::nearest;
     Filter mip_filter=Filter::nearest;
     uint32_t max_anisotropy=1;
-    SharedVector<MipLevel> mips;   // shared by every packet that takes the texture (a vector copied per draw was ~3 cpu-s of the Deck's pool)
+    SharedVector<MipLevel> mips;   // shared by every packet that takes the texture (a vector copied per draw was measurable on the Deck's pool)
     Address address_u=Address::clamp, address_v=Address::clamp;
     // A texture bound from a native resolve target (guest_address) whose fetch constant swizzles alpha to one (component 3 = 5, the
     // X8R8G8B8-style sheet the goal-camera inset is composited from): sampled through a view whose alpha is ONE, as the console samples it
-    // (native_resolve_fetch_swizzle; recomp/facts/goalcam-inset-holes-2026-12-10.md).
+    // (native_resolve_fetch_swizzle).
     bool alpha_one=false;
 };
 // native_shared_fetch_block: a translated packet's 192 fetch words, shared and immutable once made (the converter dedups them by content).
@@ -255,7 +255,7 @@ struct DrawPacket {
         TemplateStateHandle& operator=(const TemplateStateHandle&) noexcept {return *this;}
         TemplateStateHandle& operator=(TemplateStateHandle&&) noexcept {return *this;}
     };
-    // native_convert_stretch (presenter-investigation-6 #4): the converter applied the presenter's RT0-to-frame stretch to this packet for an
+    // native_convert_stretch: the converter applied the presenter's RT0-to-frame stretch to this packet for an
     // output of `frame` (width << 16 | height; 0: it did not), and kept what the stretch replaced, so the presenter skips the stretch for that
     // output and puts the packet back for any other use (another output size, a pass that is not the frame's view). Like ui_position, not part
     // of the packet's identity, validation or transport.
@@ -306,7 +306,7 @@ struct DrawPacket {
     enum class Compare : uint32_t { always, less, less_equal, greater };
     // The title's own stencil (RB_DEPTHCONTROL bit 0, its function and operations; RB_STENCILREFMASK), in Xenos codes: compare 0 never .. 7 always,
     // operations 0 keep, 1 zero, 2 replace, 3/4 increment/decrement clamped, 5 invert, 6/7 increment/decrement wrapped. The sun glare marks the
-    // visible sun's pixels and colours only those; without it the glare covered the frame (owner, pad-ntt138 packs 3-4).
+    // visible sun's pixels and colours only those; without it the glare covered the frame.
     struct StencilFace {uint8_t compare=7, fail=0, depth_fail=0, pass=0;};
     struct Stencil {bool enabled=false; uint8_t reference=0, read_mask=255, write_mask=255; StencilFace front{}, back{};};
     enum class BlendFactor : uint32_t {
@@ -325,7 +325,7 @@ struct DrawPacket {
     // ticket - and native_packet_prefetch_hot fetches only those (and shader_controls' engaged flag) instead of all 23 lines. What only
     // the full preparation, postfx, transport or tests read is after them. The order is the only change: no member's meaning differs.
     Abi abi=Abi::authored_color_v1;
-    // native_lean_flags (S4): what the lean plan checks of the packet's own content, decided by the converter when it interns the binding (next to
+    // native_lean_flags: what the lean plan checks of the packet's own content, decided by the converter when it interns the binding (next to
     // `abi`, so the plan reads one line instead of every TexturePacket): lean_checked set; lean_decline the plan's decline reason, 0xFF when
     // none; lean_textured the packet has textures; lean_cascades the texture indices that are cascade markers (each checked against the
     // session's cascade by the plan, which is per frame).
@@ -345,7 +345,7 @@ struct DrawPacket {
     // A missing-material checker packet (native_missing_material_checker): the draw's own geometry, target, depth state and vertex program, with the
     // checker pixel stage and no material textures. It is admitted on its own shape rather than through its family's texture rules, which describe a
     // material it deliberately does not use - without this the checker was refused by the same rule that refused the draw, and "checkered instead of
-    // dropped" stayed 0 in the Capitol, where the refused families are exactly the material ones (playtest-checker-2, packs of 14:35).
+    // dropped" stayed 0 in the Capitol, where the refused families are exactly the material ones.
     bool missing_material_checker=false;
     // RenderSession::admits passed on this packet where it was converted (the conversion pool). With trust_admitted_packets_setting the pass
     // re-checks only the fields the presenter sets afterwards (target, samples, clear order) instead of the whole packet again.
@@ -418,12 +418,12 @@ struct DrawPacket {
     // completed native attachment; uploading or falling back to texels is invalid.
     uint32_t native_texture_mask=0;
     std::vector<std::array<uint32_t,4>> vertex_constants, pixel_constants;
-    // native_shared_fetch_block (converter-investigation #9): a translated packet's 192 fetch words as a shared immutable block (deduplicated by
+    // native_shared_fetch_block: a translated packet's 192 fetch words as a shared immutable block (deduplicated by
     // content on the converter), with `fetch_constants` left empty. Never written after construction; readers go through fetch_data() / fetch_size().
     std::shared_ptr<const SharedFetchBlock> fetch_block;
     std::vector<uint32_t> system_constants;   // the 512-byte XeSystemConstants block (the comment above texture_bindings)
     std::vector<TexturePacket> textures;
-    // native_indices_by_reference (converter-investigation #5b): a translated packet with base vertex 0 names its triangles inside the decoded
+    // native_indices_by_reference: a translated packet with base vertex 0 names its triangles inside the decoded
     // sequence `indices_source` owns, instead of a copy in `indices` (which stays empty). Only ever a pointer into `indices_source`, so a copied
     // packet's view stays valid. Readers go through indices_data() / indices_size().
     const uint32_t* indices_view=nullptr;
@@ -449,7 +449,7 @@ struct DrawPacket {
     // accepted from the title transport; only the owning session can mint it.
     std::shared_ptr<const ExecutionTicket> execution_ticket;
     // A translated packet's highest index, recorded by the capture as it built the indices (the data is hot there); validate_packet checks it
-    // against the vertex count instead of scanning the indices again on the presenter (its hottest line, dk194-cpu --lines). Only translated
+    // against the vertex count instead of scanning the indices again on the presenter (its hottest line). Only translated
     // packets carry it, and the presenter never edits their indices; every other packet is scanned.
     bool highest_index_known=false;
     uint32_t highest_index=0;
@@ -699,12 +699,12 @@ inline bool is_wide_material_packet(const DrawPacket& p) noexcept {
 // Subsequent pass draws must omit initial attachments; they load prior writes.
 // native_trust_admitted_packets (default off): see DrawPacket::admitted.
 bool& trust_admitted_packets_setting();
-// native_lean_texture_prefetch_skip (default off, presenter-investigation-4 N4): validation and the pass loop do not prefetch the TexturePacket arrays of
+// native_lean_texture_prefetch_skip (default off): validation and the pass loop do not prefetch the TexturePacket arrays of
 // a draw the converter cleared for the lean path with a binding id, which the lean path never reads.
 bool& lean_texture_prefetch_skip_setting();
 // native_ledger_prefetch: ExecutionLedger::prepare's per-draw loop prefetches the lines it reads of the packet this many ahead (0 = off).
 uint32_t& ledger_prefetch_setting();
-// native_packet_prefetch_hot (native_packet_hot_layout; default on since dv501, ab501hl): the packet-ahead prefetch of validate_pass and the pass loop fetches only the
+// native_packet_prefetch_hot (native_packet_hot_layout; default on): the packet-ahead prefetch of validate_pass and the pass loop fetches only the
 // presenter's per-draw lines - the members before shader_controls, and the line of its engaged flag - instead of every line of the packet
 // (23 before the hot layout; 12 of 23 now). Hints only: nothing read or written changes.
 bool& packet_prefetch_hot_setting();
@@ -717,7 +717,7 @@ inline void prefetch_packet(const DrawPacket& p,bool hot) noexcept {
 }
 inline bool lean_planned_from_memo(const DrawPacket& p) {return p.lean_checked && p.lean_decline==0xFF && p.lean_binding_id;}
 // A pass's packets: a contiguous run, or pointers to packets wherever they live (the composer passes the scene's own packets in pass order
-// instead of moving each ~1.2 KB packet into a pass vector and back, presenter-investigation-2026-10-27.md P1).
+// instead of moving each ~1.2 KB packet into a pass vector and back).
 class PacketRefs {
 public:
     PacketRefs() = default;

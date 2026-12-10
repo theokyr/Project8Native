@@ -72,7 +72,7 @@ static TitleTextureLayout decode_title_texture_uncached(const std::array<uint32_
     if(dimension==3 && ((f[2]>>26)!=5 || format==22 || format==23))
         throw Error(ErrorCode::unsupported,"Unsupported title texture face count/format/addressing");
     if(format==6) {t.format=TexturePacket::Format::rgba8;l.block_width=1;l.block_bytes=4;}
-    // k_8 sampled as (X, X, X, 1) - swizzle 2560, the Bink movie's Y/Cr/Cb planes (run fmv99-1): one guest byte a texel, normalised to RGBA8
+    // k_8 sampled as (X, X, X, 1) - swizzle 2560, the Bink movie's Y/Cr/Cb planes: one guest byte a texel, normalised to RGBA8
     // with the swizzle applied. Recognised downstream by its shape (rgba8 with one-byte source blocks); no mips (the planes have none).
     else if(format==2) {t.format=TexturePacket::Format::rgba8;l.block_width=1;l.block_bytes=1;}
     else if(format==18) {t.format=TexturePacket::Format::bc1_rgba;l.block_width=4;l.block_bytes=8;}
@@ -476,7 +476,7 @@ std::shared_ptr<const TitleTextureSnapshot> TitleTextureCache::prepare(
         }
     }
     // A hit reads the layout of a candidate it holds (every entry of a descriptor has the same one): copying it out under the lock for every
-    // lookup was ~3.3 cpu-s of the Deck's stream workers (dk338-cpu). A miss copies it before it releases the candidates.
+    // lookup was a measurable share of the Deck's stream workers. A miss copies it before it releases the candidates.
     std::optional<TitleTextureLayout> decoded;
     if(candidates.empty())decoded=decode_title_texture(fetch);
     const TitleTextureLayout& layout=decoded?*decoded:candidates.front().snapshot->layout;
@@ -498,7 +498,7 @@ std::shared_ptr<const TitleTextureSnapshot> TitleTextureCache::prepare(
     // native_texture_watch: a candidate whose source pages have not been written since it was last verified is a hit without reading them. Any
     // other lookup arms the watch first (its stamp), then verifies as before; whatever it finds is then watched under that stamp.
     const TextureSourceWatch* watch=hash && view?title_texture_source_watch().load(std::memory_order_relaxed):nullptr;
-    // native_texture_source_free: only where today's live path never reads an entry's copy (a hash and an in-place view).
+    // native_texture_source_free: only where the live path never reads an entry's copy (a hash and an in-place view).
     const uint32_t free_mode=source_free_;
     const bool lean=free_mode!=0 && hash && view;
     const auto sizes_match=[&](const TitleTextureSnapshot& entry) {
@@ -578,7 +578,7 @@ std::shared_ptr<const TitleTextureSnapshot> TitleTextureCache::prepare(
         return candidate.snapshot;
     }
     {
-        // Measurement: which textures are converted again and again (dk338-cpu: conversions ~9 cpu-s of the stream workers). Every 4,096 misses
+        // Measurement: which textures are converted again and again. Every 4,096 misses
         // the ten most converted sources are logged with their shape and whether a candidate of the descriptor existed (a changed source).
         static std::mutex census_mutex;
         static std::map<std::pair<uint32_t,uint32_t>,std::array<uint32_t,4>> census;   // (address, bytes) -> count, width, height, with candidate
@@ -612,7 +612,7 @@ std::shared_ptr<const TitleTextureSnapshot> TitleTextureCache::prepare(
             for(auto i=cache_.begin();i!=cache_.end() &&
                 (normalized>budget_-bytes_ || cache_.size()+reserved_>=entries_);) {
                 if(i->use_count()==1){
-                    if(const auto next=std::next(i);promote_marked_locked(i)) {if(next!=cache_.end())i=next;continue;}   // marked since placed: now the most recent (section 32); the last is retried
+                    if(const auto next=std::next(i);promote_marked_locked(i)) {if(next!=cache_.end())i=next;continue;}   // marked since placed: now the most recent; the last is retried
                     const size_t charged=(*i)->charged_size();
                     bytes_-=charged;
                     ++free_counters_.evicted;free_counters_.evicted_bytes+=charged;
@@ -718,7 +718,7 @@ std::shared_ptr<const TitleTextureSnapshot> TitleTextureCache::prepare(
         for(auto i=cache_.begin();i!=cache_.end() &&
             (size>budget_-bytes_ || cache_.size()+reserved_>=entries_);) {
             if(i->use_count()==1){
-                if(const auto next=std::next(i);promote_marked_locked(i)) {if(next!=cache_.end())i=next;continue;}   // marked since placed: now the most recent (section 32); the last is retried
+                if(const auto next=std::next(i);promote_marked_locked(i)) {if(next!=cache_.end())i=next;continue;}   // marked since placed: now the most recent; the last is retried
                 bytes_-=(*i)->charged_size();   // byte_size() unless native_texture_source_free made the entry
                 if(const auto found=index_.find((*i)->fetch);found!=index_.end()) {
                     auto& entries=found->second;
@@ -745,7 +745,7 @@ std::shared_ptr<const TitleTextureSnapshot> TitleTextureCache::prepare(
         snapshot->texture=convert_title_texture(miss_layout,snapshot->source,snapshot->mip_source);
         if(snapshot->byte_size()!=size)throw Error(ErrorCode::invalid_input,"Scene texture storage accounting");
         // See title_scene_fingerprint.h: only the archive verifier and the prepare profile read it, and the byte-serial pass over every converted texture
-        // was 14% of the conversion pool's CPU on the centre roam (ctr-prof2). The live scene path leaves it at zero.
+        // was a large share of the conversion pool's CPU. The live scene path leaves it at zero.
         if(title_scene_fingerprints().load(std::memory_order_relaxed))snapshot->fingerprint=title_texture_fingerprint(snapshot->texture.bytes());
     } catch(...) {
         std::lock_guard lock(mutex_);

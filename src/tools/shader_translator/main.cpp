@@ -581,7 +581,7 @@ PairArtifacts BuildPair(const Ucode& vertex_ucode, const Ucode& pixel_ucode, boo
   // The SDK's draw path (vulkan command_processor IssueDraw): the interpolators a pair passes are those the vertex program writes AND the
   // pixel program reads. The pixel side alone was 0xFFFF for the ground pixel shaders, so a ground pair whose vertex program writes 0..10
   // (0x7FF, the emulated dumps' modification for 7F96BB3455D28F5F) read r11..r15 as undefined varyings: a floor white on one run and
-  // black on the next (run hps1, houses restart 06). Registers outside the mask start at zero in the pixel program, as on the SDK.
+  // black on the next (houses restart 06). Registers outside the mask start at zero in the pixel program, as on the SDK.
   SpirvShader vertex_shader(thp8sdk::xenos::ShaderType::kVertex, vertex_ucode.hash, vertex_ucode.words.data(),
                             vertex_ucode.words.size(), std::endian::native);
   thp8sdk::StringBuffer vertex_disassembly;

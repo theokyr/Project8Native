@@ -31,18 +31,18 @@ TC="$HERE/macos-arm64.cmake"
 OUT_ROOT="${OUT_ROOT:-$ROOT}"
 SRC="$ROOT/src" B="$OUT_ROOT/build" DEPS="$OUT_ROOT/deps" PREFIX="$OUT_ROOT/sdk-prefix" BREW="$ROOT/brew"
 MVK="$BREW/molten-vk/1.4.2" VKH="$BREW/vulkan-headers/1.4.341.0"
-PLUME="${PLUME:-}"   # the pinned Plume (recomp/config/plume-pin.json)
+PLUME="${PLUME:-}"   # the pinned Plume (config/plume-pin.json)
 read -r -a SDK_CMAKE_EXTRA <<<"${SDK_CMAKE_EXTRA:-}"
 read -r -a GAME_CMAKE_EXTRA <<<"${GAME_CMAKE_EXTRA:-}"
 
 export THP8_MAC_SDK="${THP8_MAC_SDK:-$ROOT/sysroot/MacOSX26.5.sdk}"
 export THP8_MAC_RT="${THP8_MAC_RT:-$ROOT/rt/libclang_rt.osx.a}"
 # macOS 14 (Sonoma) and later. Apple libc++'s floating-point std::from_chars is 26.0+, so the launcher and the cvar shim parse floats
-# through a strtod_l wrapper on Apple (recomp/common/float_from_chars.h); the toolchain makes any other newer-than-target API an error.
+# through a strtod_l wrapper on Apple (common/float_from_chars.h); the toolchain makes any other newer-than-target API an error.
 export THP8_MAC_MIN="${THP8_MAC_MIN:-14.0}"
 export THP8_MAC_PREFIX="$DEPS:$PREFIX:$VKH:$MVK"
 
-# Pinned dependency versions. SDL3 / SDL3_image are the Linux launcher's (build-container/build.sh); the loader matches the headers.
+# Pinned dependency versions. SDL3 / SDL3_image are the Linux launcher's; the loader matches the headers.
 SDL3_TAG=release-3.2.18 SDL3_IMAGE_TAG=release-3.2.4 FREETYPE_TAG=VER-2-13-3 VULKAN_LOADER_TAG=v1.4.341
 
 # The toolchain file's availability errors, repeated for the dependencies whose CMAKE_C_FLAGS are given here (that drops *_FLAGS_INIT).
@@ -67,7 +67,7 @@ step_sysroot() {
   [[ -d "$THP8_MAC_SDK" ]] || ssh "$MAC_HOST" 'cd /Library/Developer/CommandLineTools/SDKs && tar -cf - MacOSX26.5.sdk' |
     tar -C "$ROOT/sysroot" -xf - 2>/dev/null
   [[ -f "$THP8_MAC_RT" ]] || scp -q "$MAC_HOST:/opt/homebrew/opt/llvm/lib/clang/*/lib/darwin/libclang_rt.osx.a" "$THP8_MAC_RT"
-  # MoltenVK: Homebrew's bottle (minos 12.0, system frameworks only). 1.4.1 presented black (recomp/notes/macos-native.md).
+  # MoltenVK: Homebrew's bottle (minos 12.0, system frameworks only). 1.4.1 presented black.
   [[ -d "$MVK" && -d "$VKH" ]] || ssh "$MAC_HOST" 'cd /opt/homebrew/Cellar && tar -chf - molten-vk/1.4.2 vulkan-headers/1.4.341.0' |
     tar -C "$BREW" -xf - 2>/dev/null
   ls -la "$THP8_MAC_SDK/SDKSettings.json" "$THP8_MAC_RT" "$MVK/lib/libMoltenVK.dylib" "$VKH/include/vulkan/vulkan_core.h"
@@ -116,7 +116,7 @@ step_deps() {
 
 step_sdk() {
   say "sdk: rexglue-thp8 $(git -C "$SDK_SRC" rev-parse --short HEAD) ($(git -C "$SDK_SRC" branch --show-current)) Release -> $PREFIX"
-  # The Linux prefix's flags (build-container/build.sh build_sdk) less -march=x86-64-v3; clang's arm64-apple-macos default CPU is
+  # The Linux prefix's flags less -march=x86-64-v3; clang's arm64-apple-macos default CPU is
   # apple-m1, the oldest Apple Silicon. Vulkan: the cross-built loader + Homebrew's MoltenVK 1.4.2; VMA from the pinned Plume.
   xcm -S "$SDK_SRC" -B "$B/rexglue-sdk" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_CXX_STANDARD=23 \
     -DREXGLUE_BUILD_TESTS=OFF \
@@ -170,7 +170,7 @@ step_identify() {
 
 step_translators() {
   # The first-launch translator and the in-game miss-path translator, compiled from the SDK source in place against the SDK build's
-  # own glslang archives (as the Linux recomp/tmp/*-upstream trees, whose cache names /src/rexglue-sdk/out/linux-amd64).
+  # own glslang archives (as the Linux *-upstream build trees, whose cache names /src/rexglue-sdk/out/linux-amd64).
   local id; id="thp8-upstream-2026-11-macos-arm64-$(git -C "$SDK_SRC" rev-parse --short=8 HEAD)"
   local t
   for t in thps_p8_translate:thps_p8_translate shader_translator:thp8-shader-translator; do

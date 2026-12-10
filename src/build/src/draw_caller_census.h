@@ -1,13 +1,13 @@
 // Measurement (native_draw_caller_census, default 0 = off): which engine function submitted each guest draw.
 //
-// Engine-render-hook scoping round (2026-11-05, recomp/notes/native-renderer/engine-render-hook-scoping-2026-11-05.md). The three draw entry
+// The three draw entry
 // points (DrawIndexedPrimitive sub_823B4710, DrawPrimitive sub_823B4308, DrawPrimitiveUP sub_823B42A8) have 25 direct call sites in 20 title
 // functions; the walk (sub_8235AA00) reaches most of them through its item dispatch. This census records, per draw, the guest return-address
 // chain (ctx.lr, then the saved LR of each frame up the back chain: every frame on these paths saves LR at entry SP - 8), the walk item when
 // the chain passes through the walk's mesh dispatch (the dispatched function saved the walk's r30 = item at entry SP - 24), the item's
 // type, the mesh's words the redesign would key on, the stream override, and a hash of the world matrix the draw sees (render state +0).
 // Rows of one frame (the draws between two entries of the consumer sub_8235CBC0) are written when the frame has at least
-// native_draw_caller_census_min_draws draws, in bursts; profile-analysis/draw_caller_census.py reads the file. Read-only on guest memory.
+// native_draw_caller_census_min_draws draws, in bursts. Read-only on guest memory.
 #ifndef THPS_DRAW_CALLER_CENSUS_H_
 #define THPS_DRAW_CALLER_CENSUS_H_
 

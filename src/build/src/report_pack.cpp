@@ -54,12 +54,12 @@ REXCVAR_DEFINE_UINT32(report_pack_chord_guard_ms, 150, "Dev",
                       "With thps_dev_surfaces (upstream SDK only): keep the SELECT+LB report-pack chord from the title. While both are held, and until each is "
                       "released, the title sees neither; a SELECT pressed alone is held back this many milliseconds so an LB that follows it makes the chord "
                       "without the title having seen a Back press (a SELECT tap shorter than that still reaches the title, late). 0 = the title sees the pad "
-                      "as it is (the chord leaks SELECT as Back and opens menu dialogs). Default 150 (host probe 2026-11-20, chord-guard-*.json). No effect without thps_dev_surfaces.");
+                      "as it is (the chord leaks SELECT as Back and opens menu dialogs). Default 150. No effect without thps_dev_surfaces.");
 
 namespace thps::report_pack {
 namespace {
 
-// SELECT and LB, the combination the owner chose: START is deliberately absent so a capture never lands on the pause menu's own button.
+// SELECT and LB: START is deliberately absent so a capture never lands on the pause menu's own button.
 #if defined(THPS_P8_SDK_UPSTREAM)
 constexpr std::uint16_t kSelect = rex::hid::kPadBack;                    // 0x0020
 constexpr std::uint16_t kLeftShoulder = rex::hid::kPadLeftShoulder;      // 0x0100
@@ -191,7 +191,7 @@ std::string JsonEscape(const std::string& value) {
 
 // A pack is handed to other people, and path-valued cvars (the user data root, the translated set, an adopted legacy root) name the
 // reporter's account. "/home/<account>" and "/Users/<account>" are written as "~" so the pack says where things are relative to home
-// without saying whose (tools/mirror/check_release_privacy.sh scans the report-pack formats for the same shapes).
+// without saying whose.
 std::string ScrubAccountPaths(std::string text) {
   for (const char* root : {"/home/", "/Users/"}) {
     const std::size_t root_length = std::strlen(root);
@@ -220,8 +220,8 @@ constexpr std::uint64_t kCheckerPixelHash = 0x0C4EC4EC4EC4EC4Eull;
 void WriteDraws(std::ostream& out, const thps::native_scene_draw::SceneFrame& scene,
                 const std::vector<thps::native_renderer::DrawPacket>& ui) {
   // The resolve destinations this run has recorded (the title renders into these on the 360's GPU: reflections, decals, the inset). A texture with this
-  // address is one whose bytes only exist if our own path wrote the destination, so a surface that samples it is the case NEXT calls the rainbow/noise
-  // hypothesis - the sampler reads storage this path never filled.
+  // address is one whose bytes only exist if our own path wrote the destination, so a surface that samples it is the rainbow/noise
+  // case - the sampler reads storage this path never filled.
   const auto resolve_targets = thps::native_scene_draw::ResolvedTargets();
   const auto is_resolve_destination = [&resolve_targets](std::uint32_t address) {
     for (const auto& target : resolve_targets)
@@ -265,7 +265,7 @@ void WriteDraws(std::ostream& out, const thps::native_scene_draw::SceneFrame& sc
           << "  aref=" << packet.alpha_reference;
     }
     // The camera, from the sky/fog vertex program that draws every frame: its ABI packs guest c224..c227 (the view-projection rows) at 7..10.
-    // A frame whose main view loses the world but keeps its shadow passes (the zone-barrier blank, run pad-zones1 pack 6) is told apart here:
+    // A frame whose main view loses the world but keeps its shadow passes (the zone-barrier blank) is told apart here:
     // a camera that moved or broke changes these rows; a skipped scene render leaves them as the frame before.
     if (packet.vertex_shader.source_hash == 0xD29F793A3627368Full && packet.vertex_constants.size() > 10u) {
       out << "  camera_c224_c227=";
@@ -358,13 +358,13 @@ void RequestCapture() {
 }
 
 void StartEmulatedCapture() {
-  // The emulated reference run (emu_level_run.sh, --gpu_plugin=xenos): the native presenter does not run, so nothing polls the pad
+  // The emulated reference run (--gpu_plugin=xenos): the native presenter does not run, so nothing polls the pad
   // combination or takes a `report_capture`. This thread does both and writes the pack from the SDK presenter's own image of the
   // presented guest output (CaptureGuestOutput): frame.png and state.json (the skater's position) as on the native path; the draw
   // lists are empty because there are no native packets. Started once, only when a GPU plugin is configured.
 #if defined(THPS_P8_SDK_UPSTREAM)
   // No emulated presenter on this SDK generation (the product loads no graphics driver; the emulated reference run's
-  // capture path is not ported, merge doc 7.x triage row 10).
+  // capture path is not ported).
   REXLOG_WARN("report pack (emulated): not available on the upstream SDK generation");
   return;
 #else
@@ -395,8 +395,8 @@ void StartEmulatedCapture() {
       // native packs' cascade0/1.png. Runtime flags of our SDK fork; an SDK without them, or without gpu_native_texture_readback, does nothing.
       if (!folder.empty() && rex::cvar::SetFlagByName("gpu_thp8_shadow_readback_folder", folder))
         rex::cvar::SetFlagByName("gpu_thp8_shadow_readback_request", std::to_string(taken));
-      // One pack per press: this thread polls every 16 ms, far faster than a present, and a held SELECT+LB re-armed between polls (14
-      // packs in five seconds, run emu-pad4). Hold off 1.5 s and drop whatever arrived meanwhile.
+      // One pack per press: this thread polls every 16 ms, far faster than a present, and a held SELECT+LB re-armed between polls (over a
+      // dozen packs in five seconds). Hold off 1.5 s and drop whatever arrived meanwhile.
       std::this_thread::sleep_for(std::chrono::milliseconds(1500));
       g_requested.store(false, std::memory_order_release);
       g_armed.store(false, std::memory_order_relaxed);
@@ -491,8 +491,8 @@ std::string Capture(const std::uint8_t* frame, std::uint32_t width, std::uint32_
     state_file << "  \"scene_packets\": " << scene.size() << ", \"ui_packets\": " << ui.size() << ",\n";
     state_file << "  \"skater\": {\"valid\": " << (state.valid ? "true" : "false") << ", \"address\": " << state.skater << ", \"x\": " << state.x
                << ", \"y\": " << state.y << ", \"z\": " << state.z << "},\n";
-    // Named so an agent reading a pack knows what is missing rather than assuming it was captured: the zone/level name, the camera and the career/goal
-    // state need title-state readers this build does not have yet (NEXT item 5).
+    // Named so a reader of a pack knows what is missing rather than assuming it was captured: the zone/level name, the camera and the career/goal
+    // state need title-state readers this build does not have yet.
     state_file << "  \"not_captured\": [\"zone\", \"level\", \"camera\", \"career\", \"goal\", \"heading\"],\n";
     state_file << "  \"pad_combination\": \"select+lb (held)\",\n";
     state_file << "  \"format\": \"recomp/notes/report-pack.md\"\n";

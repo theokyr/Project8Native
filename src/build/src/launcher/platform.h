@@ -27,7 +27,7 @@
 // does the right thing everywhere - which on two of the three is nothing.
 //
 // TESTED: Linux and macOS. The Apple path was built natively on arm64 and used
-// for the attract, Free Skate and career fixture launches on 2026-08-02.
+// for the attract, Free Skate and career fixture launches.
 // Windows remains written against documented APIs and compile-guarded, but has
 // not been exercised on real Windows hardware.
 

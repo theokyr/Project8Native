@@ -8,14 +8,14 @@
 // to a NEW private directory. This patches only a copied production TU:
 //   mkdir -p "$work/src/core"
 //   cp "$sdk/src/core/memory_posix.cpp" "$work/src/core/"
-//   patch_file="$repo/games/tony-hawks-project-8/recomp/patches/rexglue-sdk-v0.10.0/0160-fix-linux-use-anonymous-guest-memory.patch"
+//   patch_file="<the SDK's 0160-fix-linux-use-anonymous-guest-memory.patch>"
 //   patch --directory="$work" --strip=1 --fuzz=0 --input="$patch_file"
 //   clang++ -std=c++23 -march=x86-64-v2 -O1 -DNDEBUG -fno-lto \
 //     -ffunction-sections -fdata-sections -I"$sdk/include" \
 //     -I"$sdk/out/build/linux-amd64-ubuntu24/include" \
 //     -I"$sdk/thirdparty/fmt/include" -I"$sdk/thirdparty/spdlog/include" \
 //     -I"$sdk/thirdparty/simde" "$work/src/core/memory_posix.cpp" \
-//     "$repo/games/tony-hawks-project-8/recomp/build/tests/sdk_linux_memory_lifecycle_test.cpp" \
+//     "$repo/src/build/tests/sdk_linux_memory_lifecycle_test.cpp" \
 //     -Wl,--gc-sections,--wrap=memfd_create,--wrap=ftruncate64,--wrap=close \
 //     -pthread -lrt -o "$work/lifecycle-test"
 //   "$work/lifecycle-test"

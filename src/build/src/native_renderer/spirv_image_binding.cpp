@@ -172,8 +172,8 @@ std::optional<SpirvSampledImage> spirv_sampled_image(std::span<const uint32_t> c
     };
     thread_local std::unordered_map<Key,std::optional<SpirvSampledImage>,KeyHash> memo;
     const Key key{digest,code.size(),set,binding};
-    // A direct-mapped front for the map: the conversion pool asks every translated draw's texture bindings (~4.5 cpu-s of the Deck's pool in
-    // the map's lookups, dk265-cpu).
+    // A direct-mapped front for the map: the conversion pool asks every translated draw's texture bindings (the map's lookups were a
+    // measurable share of the Deck's pool).
     struct Slot {Key key{};std::optional<SpirvSampledImage> value;bool used=false;};
     thread_local std::array<Slot,1024> slots;
     Slot& slot=slots[KeyHash{}(key)>>54];

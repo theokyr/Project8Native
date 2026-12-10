@@ -1,8 +1,8 @@
-"""`thps_p8_gui --print-launch-argv` and the Deck wrapper's `game` mode (plan M8).
+"""`thps_p8_gui --print-launch-argv` and the Deck wrapper's `game` mode.
 
 Two routes start the game on a Steam Deck: the launcher's Play button (the GUI builds the supervisor argv and
 execs it) and `thps-p8-run game` (the Game Mode shortcut that used to carry its own copy of the display and
-performance flags). M8 makes `game` mode ask the launcher binary for the argv, so the flags can never drift.
+performance flags). `game` mode asks the launcher binary for the argv, so the flags can never drift.
 This file is the proof that the two routes produce the SAME argv, byte for byte:
 
   route A  the real wrapper in `launcher` mode, the real GUI (THPS_P8_GUI_TEST_HOOKS, SDL offscreen) scripted to
@@ -237,7 +237,7 @@ def test_frame_pacing_is_the_native_present_mode_and_mailbox_is_the_default(keep
         argv = Sandbox(f'pacing-{variant}', 'native', VARIANTS[variant]).print_route()
         flags[variant] = [a for a in argv if a.startswith('--native_present_mode=')]
     assert flags['pacing_smooth'] == ['--native_present_mode=1'] and flags['pacing_classic'] == ['--native_present_mode=0']
-    assert flags['default'] == flags['pacing_smooth'], 'MAILBOX is the default (release decision, ab610)'
+    assert flags['default'] == flags['pacing_smooth'], 'MAILBOX is the default'
 
 
 def test_every_non_default_setting_changes_the_argv(keep):
@@ -287,7 +287,7 @@ def noisy_loader_dir() -> Path:
 
 
 def test_a_vulkan_layer_printing_to_stdout_cannot_reach_the_printed_argv(keep):
-    """rc6 vv: a validation layer that logs to a file prints an info line on stdout, and since shader cooking
+    """A validation layer that logs to a file prints an info line on stdout, and since shader cooking
     the printer opens Vulkan (the cook key's device probe), so the wrapper exec'd that line as part of the argv.
     Here the probe really runs (a native stage whose set is ready and which ships a pipeline recipe and a cook
     tool) against a loader that prints on stdout from every call, through stdio and write(1). The printed argv

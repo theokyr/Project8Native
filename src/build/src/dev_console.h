@@ -34,7 +34,7 @@
 // `--dev_console` defaults false. With it off, nothing is installed, no guest
 // function is hooked, no launch command runs, and a run is byte-identical to
 // one built without this header - the same rule guest_spin_yield.h states and
-// the reason perf gates stay valid across this change.
+// the reason measurements stay comparable across this change.
 
 #pragma once
 

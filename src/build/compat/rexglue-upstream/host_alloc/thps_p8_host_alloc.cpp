@@ -6,10 +6,10 @@
 // total bytes and counts) plus two peak loads with a compare-exchange loop, four more RMWs in DeleteBlock. Every SDK library reaches
 // operator new through its GOT (R_X86_64_GLOB_DAT, no -Bsymbolic), so the executable's definition is the one the whole
 // process uses - the renderer, the presenter, the converter pool, the walk's native code, libstdc++ itself.
-// Host microbenchmark (upstream-port-perf-2026-11-17.md): a new/delete pair 5.6 -> 18.7 ns on one thread, and 5.8 -> 519 ns
-// a thread with 4 threads allocating at once (the counters' cache lines bounce between cores); the fork used glibc directly.
+// The counted allocator makes a new/delete pair several times slower on one thread, and far slower with threads allocating at
+// once (the counters' cache lines bounce between cores); the fork used glibc directly.
 //
-// recomp/build/CMakeLists.txt takes the stub out of thps_p8 and compiles this file instead (upstream generation only,
+// src/build/CMakeLists.txt takes the stub out of thps_p8 and compiles this file instead (upstream generation only,
 // THPS_P8_UPSTREAM_PLAIN_HOST_ALLOC, default ON). Safe because nothing pairs a block across the two allocators: every
 // operator new and delete in the process resolve here, and HostAlloc / HostFree (the header-based raw API) have no caller
 // outside librexbase's own host_alloc.cpp. What is lost: rex::memory::GetHostStats no longer counts operator new blocks

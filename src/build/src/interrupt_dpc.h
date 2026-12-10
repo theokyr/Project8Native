@@ -57,14 +57,13 @@ REXCVAR_DEFINE_BOOL(guest_native_interrupt_dpc, true, "Guest",
 
 REXCVAR_DEFINE_UINT32(guest_vblank_pass_defer, 1, "Guest",
                       "A vblank tick that falls inside the render pass waits for the pass to end (bounded to the tick's own period) instead of "
-                      "being dropped (investigation-9: under guest_frame_lock_catch_up a walk often crosses a tick, the counter loses it and the "
+                      "being dropped (under guest_frame_lock_catch_up a walk often crosses a tick, the counter loses it and the "
                       "lock waits a whole extra vblank). 0 drops (as before), 1 defers, 2 counts the ticks that would be deferred, 3 defers "
-                      "up to four periods, so a walk longer than a period delivers its ticks late instead of dropping the first "
-                      "(late-ticks-census-2026-10-30.md)");
+                      "up to four periods, so a walk longer than a period delivers its ticks late instead of dropping the first.");
 
 REXCVAR_DEFINE_BOOL(guest_vblank_consumer_once, true, "Guest",
                     "Advance the vblank counter once a tick: the DPC calls the vblank consumer sub_82397570 itself only when the title's "
-                    "interrupt handler did not (cutscene-speed-2026-11-22.md). Since the upstream port's GPU MMIO recipient raises the "
+                    "interrupt handler did not. Since the upstream port's GPU MMIO recipient raises the "
                     "interrupt-status bit, the handler calls the consumer it registered at user_data+15120 every tick, and the DPC's own "
                     "call made 0x82970A08 count 120 a second: in-level cutscenes (time = counter / 60) played at 2x against their audio.");
 
@@ -239,14 +238,14 @@ inline void DeliveryLoop() {
 #if defined(THPS_P8_SDK_UPSTREAM)
     // Upstream stops a terminating title by asking each of its threads to stop and then waits for them
     // (TitleState::DestroySubsystems); a host-function thread must leave on its own. Without this the loop ticked on
-    // after the title ended and shutdown waited on it forever (vv621up-1: "Thread 00000015 'XThread374616C0' still
+    // after the title ended and shutdown waited on it forever ("Thread 00000015 'XThread374616C0' still
     // running after 2000 ms" every 1.7 s until the run was killed). The fork's TerminateTitle did not wait for it.
     if (rex::kernel::KernelThread::IsStopPending()) {
       g_running.store(false, std::memory_order_release);
       break;
     }
 #endif
-    // native_vblank_display_lock (window-stalls-2026-10-30.md): the presenter's bounded slew toward the display's flips; 0 when off.
+    // native_vblank_display_lock: the presenter's bounded slew toward the display's flips; 0 when off.
     next += thps::frame_lock::kVblankPeriod + std::chrono::microseconds(thps::native_presenter::TakeDisplayLockCorrectionUs());
     std::this_thread::sleep_until(next);
 

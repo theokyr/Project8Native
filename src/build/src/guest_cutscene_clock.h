@@ -1,7 +1,7 @@
-// The in-level cutscene clock, measured (owner rc8 pass 2026-11-21: "some cutscenes like Rodney Mullen played very sped up ... video
-// running faster than audio"). recomp/facts/cutscene-speed-2026-11-22.md.
+// The in-level cutscene clock, measured (some cutscenes, like Rodney Mullen's, played sped up, the video running faster than
+// the audio).
 //
-// sub_822C9798 (decomp bulk/cutscene_advance_time_822c9798.cpp) runs once a frame while a streamed cutscene (DATA/COMPRESSED/CUTSCENES
+// sub_822C9798 runs once a frame while a streamed cutscene (DATA/COMPRESSED/CUTSCENES
 // c_*_cam0 / c_*_main) plays and sets its clock:
 //   output_cutscene_video   time = frame / 30
 //   fixed_step (+21584)     time += step_scale (+21580) / 60 per call
@@ -21,8 +21,7 @@
 
 REXCVAR_DEFINE_BOOL(cutscene_clock_probe, false, "Guest",
                     "Measurement: log the in-level cutscene clock (sub_822C9798) once a second of wall time: its mode (timer / fixed step / "
-                    "frame), the cutscene time, the guest vblank counter and the wall clock since the cutscene began "
-                    "(recomp/facts/cutscene-speed-2026-11-22.md).");
+                    "frame), the cutscene time, the guest vblank counter and the wall clock since the cutscene began.");
 
 namespace thps::cutscene_clock {
 inline float LoadF32(std::uint8_t* base, std::uint32_t address) {

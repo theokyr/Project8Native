@@ -13,7 +13,7 @@ function(thps_require_pin directory revision)
     message(FATAL_ERROR "Modified Plume dependency: ${directory}")
   endif()
 endfunction()
-# Plume comes from the project fork (recomp/config/plume-pin.json): the pinned upstream commit plus
+# Plume comes from the project fork (config/plume-pin.json): the pinned upstream commit plus
 # the 2D-array texture view dimension, the D24_UNORM_S8_UINT render format, the pipeline cache and the Wayland surface, on `thp8/main`. Pinned by hash, so a dirty or
 # moved checkout still fails closed; the patch series that preceded the fork is retired.
 # Either commit is the same Plume: the private fork commit, or its public snapshot (github.com/theokyr/plume-thp8, tag
@@ -55,10 +55,10 @@ if(APPLE)
 endif()
 target_compile_features(thps_p8_native_renderer PUBLIC cxx_std_23)
 add_executable(thps_p8_native_replay src/native_renderer/replay_entry.cpp)
-# The pipeline half of "Prepare graphics" (owner decision 2026-11-20): creates the shipped recipe's pipelines on the player's device through
+# The pipeline half of "Prepare graphics": creates the shipped recipe's pipelines on the player's device through
 # the presenter's own prewarm and VkPipelineCache (src/native_renderer/pipeline_cook_main.cpp; staged as translator/thps_p8_pipeline_cook).
 add_executable(thps_p8_pipeline_cook src/native_renderer/pipeline_cook_main.cpp
-  # The cook key and receipt are the launcher's own code (standard library only), so the tool and the gates cannot disagree.
+  # The cook key and receipt are the launcher's own code (standard library only), so the tool and the launcher cannot disagree.
   "${CMAKE_CURRENT_SOURCE_DIR}/../gui/src/native_pipeline_cook.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../gui/src/native_translation_set.cpp")
 target_include_directories(thps_p8_pipeline_cook PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../gui/src")
@@ -110,8 +110,7 @@ endif()
 find_program(THPS_GLSLANG glslangValidator REQUIRED)
 find_program(THPS_SPIRV_VAL spirv-val REQUIRED)
 # The pinned glslang is a copied binary with its shared libraries beside it and no RPATH, so it needs them on its search path. Without this, recompiling
-# any shader fails with "error while loading shared libraries: libglslang.so.16" and only the .spv files left from an earlier build keep working - which is
-# how the checker's surface-space variants were found to be unbuildable (2026-10-21).
+# any shader fails with "error while loading shared libraries: libglslang.so.16" and only the .spv files left from an earlier build keep working.
 get_filename_component(THPS_SHADER_TOOL_DIR "${THPS_GLSLANG}" DIRECTORY)
 set(THPS_SHADER_TOOL_ENV "${CMAKE_COMMAND}" -E env "LD_LIBRARY_PATH=${THPS_SHADER_TOOL_DIR}")
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/native_renderer/dependencies.json" dependency_manifest)
@@ -183,7 +182,7 @@ foreach(shader IN ITEMS missing_material.frag cube_fixture.vert cube_fixture.fra
 endforeach()
 # The missing-material checker in the surface's own parameterisation (missing_material_uv.frag): one artifact per vec2 interface location, because a
 # SPIR-V location is a compile-time constant. The presenter picks the variant that matches the vertex program's own smooth vec2 output, so the checker
-# follows the face instead of the window (owner, 2026-10-21).
+# follows the face instead of the window.
 set(thps_missing_material_uv_spv)
 # missing_material_uv is the vec2 form and missing_material_uv4 the vec4 form (the material and ground vertex programs declare vec4 interpolants).
 foreach(missing_material_uv_form IN ITEMS uv uv4)
@@ -204,7 +203,7 @@ add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/scene_material_unsigned.f
   COMMAND ${THPS_SHADER_TOOL_ENV} "${THPS_SPIRV_VAL}" "${CMAKE_CURRENT_BINARY_DIR}/scene_material_unsigned.frag.spv"
   DEPENDS "src/native_renderer/shaders/scene_material.frag" "${THPS_SHADER_TOOL_STAMP}" VERBATIM)
 # scene_material_7868.vert and scene_material_c68c.frag used to be built by a second foreach here; they are in the main list above now, and two custom
-# commands for one output stop CMake from generating at all ("already has a custom rule") the next time anything forces a reconfigure. Removed 2026-10-21.
+# commands for one output stop CMake from generating at all ("already has a custom rule") the next time anything forces a reconfigure.
 add_custom_target(thps_p8_native_bringup_shaders
   # The missing-material checker: the pixel stage a scene draw gets when its pair has no recipe (see native_scene_draw.cpp), plus its surface-space
   # variants, one per vec2 interface location.

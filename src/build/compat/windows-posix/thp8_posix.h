@@ -1,6 +1,6 @@
 // thp8_posix.h - the POSIX surface the player, the supervisor and the tools use, on Windows (Windows port, 1.0).
 //
-// This directory is on the include path of the Windows build ONLY (recomp/build/CMakeLists.txt, if(WIN32)): its unistd.h,
+// This directory is on the include path of the Windows build ONLY (CMakeLists.txt, if(WIN32)): its unistd.h,
 // sched.h, sys/resource.h ... stand in for the Linux headers the shared sources include, so the Linux build compiles exactly
 // what it compiled before and the shared sources carry no #ifdef for every include. Headers the UCRT also has (fcntl.h,
 // signal.h, sys/stat.h, time.h) are wrappers: #include_next first, then what the UCRT lacks.

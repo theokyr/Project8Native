@@ -542,9 +542,8 @@ std::optional<std::string> FindUniqueUserDataRoot(
 }
 
 // Exit status of a launch the supervisor refuses because the native stage's
-// per-user translated shader set is missing or invalid (first-launch translation
-// plan, M5), or its pipelines are not cooked for this device (shader cooking,
-// 2026-11-20). Distinct from 1 (running/orphans), 2 (bad arguments) and 127.
+// per-user translated shader set is missing or invalid, or its pipelines are not
+// cooked for this device. Distinct from 1 (running/orphans), 2 (bad arguments) and 127.
 constexpr int kExitTranslationSetRefused = 78;
 
 // The value of the last `--name=value` in `args`.
@@ -1706,7 +1705,7 @@ int main(int argc, char** argv) {
 
   std::vector<std::string> child_args = options.child_args;
   // Name every caller flag the stage contract removes: a harness that passes one
-  // to A/B it otherwise measures the stage as shipped (tq579is1 ran an A/A).
+  // to compare against otherwise measures the stage as shipped.
   if (stage.present) {
     for (const auto& argument : child_args) {
       const auto name = thps::launcher::FlagName(argument);
@@ -1752,9 +1751,9 @@ int main(int argc, char** argv) {
           if (argument.rfind(flag, 0) == 0 &&
               argument.find(thps::native_translation::kTranslationsPlaceholder) != std::string::npos)
             argument = flag + check.set_dir.string();
-        // Shader cooking (owner decision 2026-11-20): a stage that ships the pipeline recipe and the cook tool needs this device's
-        // pipelines cooked for this set before the game starts - a fresh profile otherwise builds ~300+ pipelines mid-play (rc5's
-        // "stutter fest"). The cook lives beside the translated sets (<shared user data>/native-pipelines/<cook key>), keyed by the
+        // Shader cooking: a stage that ships the pipeline recipe and the cook tool needs this device's
+        // pipelines cooked for this set before the game starts - a fresh profile otherwise builds ~300+ pipelines mid-play
+        // (constant stutter). The cook lives beside the translated sets (<shared user data>/native-pipelines/<cook key>), keyed by the
         // set, the recipe, the cook tool and the GPU + driver (pipelineCacheUUID), so a driver update or a new set refuses here with
         // the same status as an unprepared set and the launcher cooks again. THPS_P8_ALLOW_UNCOOKED_PIPELINES=1 is the developer
         // escape (a bench control arm); a caller that names the files itself (a harness) keeps them.

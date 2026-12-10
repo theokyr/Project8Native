@@ -135,7 +135,7 @@ TranslationEvaluation EvaluateTranslation(const NativeTranslationConfig& config)
     out.set_ready = check.ok();
     out.detail = check.detail;
     // The set is there: Play still waits for this device's pipelines (shader
-    // cooking, 2026-11-20). A device the loader cannot name is not blocked here:
+    // cooking). A device the loader cannot name is not blocked here:
     // nothing could cook on it, and the game reports its own device failure.
     if (out.status == TranslationStatus::Ready && config.cook.required()) {
       out.cook = pipeline_cook::EvaluateCook(config.pipelines_store, out.key, config.cook);
@@ -640,7 +640,7 @@ void NativeTranslationSession::Work() {
 }
 
 
-// --- the pipeline cook (shader cooking, owner decision 2026-11-20) -------------------
+// --- the pipeline cook (shader cooking) ----------------------------------------------
 
 bool NativeTranslationSession::Cook(const std::string& set_key) {
   namespace pc = pipeline_cook;

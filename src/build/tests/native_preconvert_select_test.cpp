@@ -1,10 +1,10 @@
 // native_texture_preconvert_own_samples (preconvert_select.h): a list's samples and its qualification do not move when other lists are added,
-// and the level-specific list wins over lists of shared textures. Synthetic levels shaped like the Deck's (dp568-1, 2026-11-07): a list's
+// and the level-specific list wins over lists of shared textures. Synthetic levels shaped like the Deck's: a list's
 // pre-entry items are the common set (loading screen, skater, HUD), the level's early textures and a few stale ones of the level recorded before
 // it; its later items are the level's streamed textures. In the gap before a level only the common set, its early textures and the session's
 // previous level's stale ones are loaded - so samples over all items (mode 1) cannot reach 0.85 (the Deck: 0.81 at cretepark), samples over the
 // pre-entry items (mode 2) can. Lists are added one by one with growing overlap (an entry that recorded another level's textures beside its own,
-// the drift seen on player534h); after every addition the coming level's list must still score >= 0.85 under mode 2 and be chosen.
+// a drift seen in practice); after every addition the coming level's list must still score >= 0.85 under mode 2 and be chosen.
 #include "preconvert_select.h"
 #include <algorithm>
 #include <cstdio>
@@ -131,7 +131,7 @@ int main() {
       worst_right = std::min(worst_right, sc);worst_wrong = std::max(worst_wrong, wrong);
     }
   }
-  // A list of shared textures only (the common set and the load screen's, like dp568c-1's 331-item list) is never chosen.
+  // A list of shared textures only (the common set and the load screen's, like a 331-item list seen on the Deck) is never chosen.
   {
     std::vector<Item> shared;
     for (int k = 0; k < kCommon; ++k) shared.push_back({common(k), true, true});

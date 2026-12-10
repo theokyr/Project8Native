@@ -64,7 +64,7 @@ struct PresentationParse {
     std::string_view stable_id);
 
 // True when the stage beside the launcher carries a launch.args file: the
-// native build's launch contract (recomp/build/src/launcher/stage_arguments.h).
+// native build's launch contract (build/src/launcher/stage_arguments.h).
 // The supervisor reads the same file from the directory of the game binary,
 // which is the directory of thps_p8_launch, which is the launcher's program root.
 [[nodiscard]] bool IsNativeStage(const std::filesystem::path& program_root);

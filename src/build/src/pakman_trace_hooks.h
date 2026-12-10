@@ -3,7 +3,7 @@
 // A raw `cheat_warp_pos` moves the skater but leaves the destination zone at its far LOD shell: the factory and the Capitol interiors stay unloaded.
 // Each zone ships as z_<zone>.pak plus z_<zone>_lod.pak (DATA/COMPRESSED/ZONES), and the only QB script that names SetPakManCurrent is a wrapper,
 // so the streaming is driven from the engine's side. These hooks log what the title itself calls when the skater rides from one zone into another,
-// so a warp can make the same calls. Handler addresses are the script-command table's (recomp/tools/script_commands.py).
+// so a warp can make the same calls. Handler addresses are the script-command table's.
 //
 // A command handler is `bool f(CStruct* params, CScript* script)`. The CStruct's head component is its second word (+4; measured: the first points
 // into the component pool). A component keeps its type at +1, its key checksum at +4, its value at +8 and the next component at +12 (measured, and

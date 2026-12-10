@@ -1,6 +1,6 @@
 // The native D3D device surface: Option 2's first family.
 //
-// The title reaches D3D initialisation with no GPU plugin (see `facts/guest-d3d-entry-points.md`),
+// The title reaches D3D initialisation with no GPU plugin,
 // and then stops inside the device's own progress handshake: `sub_823B58A0` polls `sub_823BF8B0`,
 // which delays briefly and compares a consumer index it holds (`r31+8`) against the producer index it
 // reads through `r29+10768`. With an emulated GPU the producer advances and the poll ends; with no

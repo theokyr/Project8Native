@@ -4,8 +4,7 @@
 #include <rex/logging.h>
 
 REXCVAR_DEFINE_BOOL(native_cpu_profile, false, "Native",
-                    "Measurement: sample every thread of the process on its own CPU clock and write the samples to native_cpu_profile_file "
-                    "(read them with recomp/tools/cpu_profile_report.py).");
+                    "Measurement: sample every thread of the process on its own CPU clock and write the samples to native_cpu_profile_file.");
 REXCVAR_DEFINE_UINT32(native_cpu_profile_hz, 250, "Native", "Samples a second of CPU time per thread for native_cpu_profile (10 to 1000).");
 REXCVAR_DEFINE_STRING(native_cpu_profile_file, "cpu-profile.bin", "Native",
                       "Where native_cpu_profile writes its binary samples; <file>.threads, <file>.maps and <file>.meta are written beside it. A relative "

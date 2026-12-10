@@ -61,7 +61,7 @@ inline void NoteIterationStarted() { ++Block()->started; }
 
 // Measurement (worker.csv main_prod_ms / main_cpu_ms / main_pulses): the main thread's last production, from its release to its next ring
 // wait - the wall time, its own CPU over it, and the job submits it pulsed (g_thps_job_pulses, the sub_821E6590 hook). A worker row reads
-// the latest finished one (main-thread-investigation-2026-10-28.md).
+// the latest finished one.
 inline std::atomic<std::uint64_t> g_main_prod_ns{0}, g_main_prod_cpu_ns{0}, g_main_prod_pulses{0};
 inline std::uint64_t g_main_release_ns = 0, g_main_release_cpu_ns = 0, g_main_release_pulses = 0;   // main thread only
 inline std::uint64_t MainThreadCpuNs() {
@@ -72,7 +72,7 @@ inline std::uint64_t MainThreadCpuNs() {
 inline std::uint64_t MainSteadyNs() {
   return std::uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 }
-// guest_main_publish_wait_us (native_runtime_core.cpp, late-ticks-census-2026-10-30.md): whether main is between its release and its next
+// guest_main_publish_wait_us (native_runtime_core.cpp): whether main is between its release and its next
 // ring wait (it has not yet published the frame it was released for), and the worker completion count it was released at. Written by the
 // main thread, read by the render worker at the end of an iteration; the worker waits on g_publish_cv while main is late.
 inline std::atomic<bool> g_main_producing{false};
@@ -102,7 +102,7 @@ inline void NoteMainProductionEnd() {
   g_main_prod_pulses.store(g_thps_job_pulses.load(std::memory_order_relaxed) - g_main_release_pulses, std::memory_order_relaxed);
   g_main_release_ns = 0;
 }
-// guest_main_publish_wait_on=1 (window-stalls-2026-10-30.md): the word the next iteration adopts. sub_8235C798 stores the built list at
+// guest_main_publish_wait_on=1: the word the next iteration adopts. sub_8235C798 stores the built list at
 // queue+96 (0x8235C8B4, inside the queue's critical section) and the worker's frame start (sub_8234E020 > sub_8235A888) moves it to +100
 // and clears it, so a non-zero word is a frame the next iteration will walk. Main reaches its ring wait (sub_8235DF50, where
 // NoteMainProductionEnd fires) only after the rest of sub_8235C798, sub_823602F8's timers, sub_82200858 and sub_822F1E00.

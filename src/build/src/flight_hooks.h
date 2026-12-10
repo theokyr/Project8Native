@@ -33,20 +33,19 @@ REXCVAR_DEFINE_BOOL(native_fault_b_skip, false, "Native",
 REXCVAR_DEFINE_UINT32(native_fault_b_wait_ms, 40, "Native",
                       "With native_fault_b_probe: how long to wait for a producer to fill in a null payload before giving up.");
 REXCVAR_DEFINE_UINT32(native_walk_prefetch, 1, "Native",
-                      "Walk-ahead prefetch of the item test's chain (walk-investigation-5 design B, decomp-speed-leads L3): 0 off, 1 prefetch, "
-                      "2 census only, 3 prefetch and census. The hook loads only words the title's own predicate reads for that node. 1 by default (ab390: census in sync 100%, "
-                      "on-time walk -0.3 ms; ab391-ab393 ran with it, faults 0).");
+                      "Walk-ahead prefetch of the item test's chain: 0 off, 1 prefetch, "
+                      "2 census only, 3 prefetch and census. The hook loads only words the title's own predicate reads for that node. 1 by default.");
 REXCVAR_DEFINE_UINT32(native_walk_prefetch_distance, 4, "Native",
                       "With native_walk_prefetch: how many nodes ahead of the item test the item line is prefetched (2-32).");
 REXCVAR_DEFINE_UINT32(native_walk_draw_prefetch, 244, "Native",
-                      "Walk-ahead prefetch of the mesh draw's guest objects (title-native round): for each type-1/4/512 node a few item tests ahead, follow "
+                      "Walk-ahead prefetch of the mesh draw's guest objects: for each type-1/4/512 node a few item tests ahead, follow "
                       "mesh -> vertex buffer (+24, SetStreamSource's base word) and material -> custom material -> pass samplers -> texture pairs (+24) "
                       "-> texture objects (+32, SetTexture's fetch word), one level per item test. The value is the lead of the last level in item "
                       "tests (1-15, the value's low 4 bits); the chain starts lead+8 tests ahead. +16: levels 0-1 one test further ahead (a two-test "
                       "gap before the mesh's loads); +32: prime the first lead+9 nodes of each pass at its first item test; +64: also the list node, the index "
-                      "buffer (+24), the vertex / pixel programs' stage blocks, the material pass and its state arrays (next-miss round); +128: also the light set "
-                      "82355AD0 hands 82354BE0 ([item+8], 252 bytes; the vertex_unpack DecodeU8x4Simd stall of dk445pcpu). 0 off; default 244 = 52 + 64 + 128 "
-                      "(ab449/mk449, ab450/mk450, ab451/mk451). Hints only: no guest state changes.");
+                      "buffer (+24), the vertex / pixel programs' stage blocks, the material pass and its state arrays; +128: also the light set "
+                      "82355AD0 hands 82354BE0 ([item+8], 252 bytes; a vertex_unpack DecodeU8x4Simd stall otherwise). 0 off; default 244 = 52 + 64 + 128. "
+                      "Hints only: no guest state changes.");
 REXCVAR_DEFINE_UINT32(native_walk_draw_prefetch_census, 0, "Native",
                       "Diagnostic for native_walk_draw_prefetch: 1 counts at the mesh draw (82359E88) whether the chain derived that mesh's vertex "
                       "buffer, pairs and textures; 2 also times the loads of the three lines there (TSC buckets; it pulls them, so not for A/Bs). "
@@ -256,7 +255,7 @@ inline void CaptureWalkAhead(std::uint8_t* base, std::uint32_t entry, std::uint3
 inline bool PrefetchType(std::uint32_t type) { return type == 1u || type == 4u || type == 512u; }
 
 
-// native_walk_draw_prefetch: one level of each node's draw-time chain per item test (decomp bulk/mesh_draw.cpp: 82359E88, 82356820,
+// native_walk_draw_prefetch: one level of each node's draw-time chain per item test (the mesh draw: 82359E88, 82356820,
 // 82355FF8 with apply_first_pass, 823577B8, 82355DA8's flags-0 path; SetStreamSource 823B8E50, SetTexture 823B2CE0). Level s works on
 // node i + L + 8 - s, so each level's loads are the lines the level before it prefetched one item test earlier. Every pointer is a word
 // guest memory holds, followed only when it is in the guest range (Plausible); the hints change no guest state.
@@ -267,7 +266,7 @@ inline bool PrefetchType(std::uint32_t type) { return type == 1u || type == 4u |
 //   3  [material+304] & 0x200: custom [material+300]     writes after the bind)
 //   4  custom's vfunc 1 is 82355FF8: tech [custom+4], detail [custom+32] -> tech+12/+28
 // Levels 3-8 run only on passes that reach 82359E88 (request without 0x20 / 0x800 / 0x1000: 8235A0F8).
-// draw_ext (+64, next-miss round dk445): the same levels also carry the draw's other objects (decomp mesh_draw.cpp, material_pass_apply.cpp;
+// draw_ext (+64): the same levels also carry the draw's other objects (the mesh draw and material pass apply;
 // SetIndices 823B9000 via NoteIndexBuffer, SetVertexShader 823B39B8, SetPixelShader 823B36F8, 82357268):
 //   0  the list node's +12 (the walk's next item word)      6  vs = [pass+8] -> +892, ps = [pass+20] -> +60; material pass
 //   1  mesh +92 (indices) and +112 (custom draw)                [technique+16] -> its +0 / +64 lines; the constant values
@@ -282,7 +281,7 @@ inline void StepDrawAhead(std::uint8_t* base, WalkAhead& w, std::uint32_t i, std
   auto at = [&](std::uint32_t s) { return i + L + 8u - s + (s <= 1u ? G : 0u); };
   auto ready = [&](std::uint32_t j, std::uint32_t s) { return j < w.count && w.progress[j] == (tag | (s - 1u)); };
   auto pf = [&](std::uint32_t address) { __builtin_prefetch(base + address, 0, 2); };
-  // the shader program objects live in low guest memory, below Plausible's range (tc447: vs 000C226C, ps 000C28AC, the variant's own
+  // the shader program objects live in low guest memory, below Plausible's range (e.g. vs 000C226C, ps 000C28AC, the variant's own
   // words, which 82357268 hands SetVertexShader / SetPixelShader as they are); above 0xE0000000 the host view would sit 0x1000 higher
   auto program = [](std::uint32_t address) { return (address & 3u) == 0u && address >= 0x10000u; };
   auto pfp = [&](std::uint32_t address) { __builtin_prefetch(base + address + (address >= 0xE0000000u ? 0x1000u : 0u), 0, 2); };
@@ -496,7 +495,7 @@ inline void StepDrawAhead(std::uint8_t* base, WalkAhead& w, std::uint32_t i, std
 }
 
 // One step of the walk-ahead, at the item test for node i (r24 = node(i+1), r3 = item(i), r4 = the pass's request). Each level loads only
-// a word the title's predicate (8235A8F8 -> 82358D50) reads for that node, by its own conditions (decomp-speed-leads 3.1 / L3):
+// a word the title's predicate (8235A8F8 -> 82358D50) reads for that node, by its own conditions:
 //   i+K    prefetch the item line (type @0, state @2, object @12)
 //   i+K-1  type in {1, 4, 512}: load object @12, prefetch object+16 (flags @16, state @20)
 //   i+K-2  request not forced, has 0xD000, flags lack 0x100000: load state @20, prefetch its +300/+304 line
@@ -674,7 +673,7 @@ REX_HOOK_RAW(sub_82370BA0) {
 
 #if !defined(THPS_TITLE_STATE_DIAGNOSTICS) && !defined(THPS_FIXED_ITERATION_EXPERIMENT) && \
     !defined(THPS_RESOURCE_RETIREMENT_DIAGNOSTICS)
-// The handoff between the threads (render-worker-handoff.md): the main thread publishes the snapshot and the job list, the worker adopts
+// The handoff between the threads: the main thread publishes the snapshot and the job list, the worker adopts
 // them. The diagnostics unit and the fixed-iteration experiment define these addresses themselves.
 REX_HOOK_RAW(sub_823602F8) {
   REX_FUNC_PROLOGUE();

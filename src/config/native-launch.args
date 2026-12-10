@@ -3,11 +3,10 @@
 # contract (--gpu_plugin and Settings::PerformanceFlags) - see recomp/build/src/launcher/stage_arguments.h.
 # @STAGE@ is the stage directory. A caller's flag of the same name replaces one here.
 #
-# Derived 2026-10-25 from the Deck route config every gate since d1 ran on (deckcfg/config-route-np.json):
-# its 75 arguments less the ones at their default, the diagnostics (audits, probes, census, a fixed capture
-# pose, probe flags no current source defines) and what a run harness owns (the route, the dev console,
-# outputs). Deck A/B, dv199, 1280x800, centre nodes: full config 44.0 scenes/s, this set 44.7, same draw-count
-# buckets, scene passes and refusals, 0 faults (dk199-args-full / dk199-args-trim3).
+# Derived from the Deck route config: its 75 arguments less the ones at their default, the diagnostics
+# (audits, probes, census, a fixed capture pose, probe flags no current source defines) and what a run
+# harness owns (the route, the dev console, outputs). On the Deck it matches the full config in scene rate,
+# draw-count buckets, scene passes and refusals.
 
 # The renderer: the title's own frame, assembled on the CPU and drawn natively in place of the guest's.
 --guest_native_present=true

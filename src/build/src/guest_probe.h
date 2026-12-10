@@ -193,9 +193,8 @@ inline uint32_t LookupCaseless(std::string_view name) {
 
 // CRC-32/JAMCRC as the engine computes it: standard CRC-32 with the FINAL
 // COMPLEMENT OMITTED, over the lowercased name with '/' normalised to '\'.
-// engines/neversoft-nxcommon/docs/checksums.md verified this against 118,762
-// of 118,762 name/checksum pairs harvested from the disc's .dbg assets, and
-// disproved.md D4 records the trap: forget the missing complement and every
+// This matches 118,762 of 118,762 name/checksum pairs harvested from the
+// disc's .dbg assets. The trap: forget the missing complement and every
 // lookup fails silently, because the values differ by exactly 0xFFFFFFFF.
 inline uint32_t Checksum(std::string_view name) {
   static uint32_t table[256];

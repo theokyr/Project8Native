@@ -1,5 +1,4 @@
-// Main menu > Xbox Live > "You need to sign in to an Xbox Live enabled gamer profile." > CONTINUE softlocked the title
-// (recomp/facts/xbl-softlock-2026-12-10.md).
+// Main menu > Xbox Live > "You need to sign in to an Xbox Live enabled gamer profile." > CONTINUE softlocked the title.
 //
 // CONTINUE runs xbox360live_sign_in_go -> NetSessionFunc func = OnlineSignIn -> sub_822C17A0. With the profile not signed in to Live
 // (XamUserGetSigninState != 2, always so here), sub_822C17A0 calls XamShowSigninUI(1, 2) and only then XamNotifyCreateListener(0x2F),
@@ -24,7 +23,7 @@
 REXCVAR_DEFINE_BOOL(guest_xbl_offline, true, "Guest",
                     "Xbox Live is not available: the main menu's Xbox Live > CONTINUE (NetSessionFunc OnlineSignIn, sub_822C17A0) shows "
                     "the title's own 'You do not have permission to access Xbox Live.' box (OK returns to the main menu) instead of "
-                    "opening a sign-in overlay that never reports back (xbl-softlock-2026-12-10.md)");
+                    "opening a sign-in overlay that never reports back");
 
 #if !defined(__APPLE__) || defined(THPS_P8_SDK_UPSTREAM)   // upstream codegen: weak thunks on Mach-O, hooks override them
 REX_EXTERN(__imp__sub_822C17A0);

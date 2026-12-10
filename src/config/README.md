@@ -45,7 +45,7 @@ later at runtime.
 
 ## native-pair-recipe-v1.tsv / .json
 
-The first-launch translation recipe (plan `docs/plans/2026-11-16-first-launch-translation.md`; owner decision P1: hash-only facts).
+The first-launch translation recipe (hash-only facts).
 Tab-separated, one header line `vertex_hash<TAB>pixel_hash<TAB>param_gen`, then one row per (vertex, pixel) pair, sorted:
 `vertex_hash` and `pixel_hash` are lowercase 16-hex XXH3-64 program names (the runtime's `GuestHash` of the big-endian words; pixel
 `0000000000000000` = depth-only draw, no pixel program); `param_gen` is the pixel stage's ps_param_gen register as an int, `-1` = none

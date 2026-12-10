@@ -96,9 +96,9 @@ inline constexpr uint32_t kCStructConstruct = 0x82211B90;
 inline constexpr uint32_t kCStructDestroy = 0x82213B18;
 inline constexpr uint32_t kCStructAddString = 0x82214768;
 inline constexpr uint32_t kCStructAddChecksum = 0x82214A50;
-// The retail float adder, named from `decomp/src/game/script/
-// screen_element_commands.cpp` ("angleX/angleY/angleZ") and
-// `add_param_commands.cpp` ("component->value.f"):
+// The retail float adder, named from the screen-element commands
+// ("angleX/angleY/angleZ") and the add-param commands
+// ("component->value.f"):
 // sub_822149A8(self, name, float value).
 // Retail 0x82214920 creates component type 1, stores the key at +4 and
 // integer at +8, then inserts it through 0x82214618. The QB integer decoder
@@ -604,12 +604,11 @@ REXCVAR_DEFINE_COMMAND_ARGS(
 namespace thps::cheats {
 
 // The shipped ScreenFX script-command family drives the post-effect chain.
-// The table wrapper (`sub_822953A8`, `decomp/src/game/script/
-// camera_commands.cpp` SCREEN_FX) resolves an optional `Viewport` key —
+// The table wrapper (`sub_822953A8`, SCREEN_FX) resolves an optional `Viewport` key —
 // absent means main gameplay viewport 0 — and forwards
 // (viewport->screen_fx(), params, script) to the manager method. All
-// checksums below were resolved with the decomp's verified debug-pak
-// dictionary (`decomp/tools/qb_debug.py`); the per-class readers are
+// checksums below were resolved with the verified debug-pak
+// dictionary; the per-class readers are
 // sub_82315D00 (`{vt_82015BA4}::{vfunc_5}` — the `DOF` type) and
 // sub_82316C58 (`{vt_82015C34}::{vfunc_5}` — the `poisson_dof` type).
 inline constexpr uint32_t kScreenFxType = 0x7321A8D6;
@@ -824,7 +823,7 @@ REXCVAR_DEFINE_COMMAND_ARGS(
     }),
     "Cheats", "cheat_screenfx add <type> <name> [key=value ...] | remove <name> "
               "| clear - drive the shipped ScreenFX effect chain (gameplay "
-              "only; see decomp-transfer-plan.md T9)");
+              "only)");
 
 REXCVAR_DEFINE_COMMAND_ARGS(
     cheat_spawn_script,
@@ -843,7 +842,7 @@ REXCVAR_DEFINE_COMMAND_ARGS(
 
 // cheat_play_cutscene: the retail PlayCutscene command (sub_82292348) with `name = "<cutscene>"` (the string its start reads,
 // 0xA1DC81F9), e.g. c_pro_mullen_1 (DATA/COMPRESSED/CUTSCENES/<name>_main.pak). A measurement entry for the in-level cutscene clock
-// (recomp/facts/cutscene-speed-2026-11-22.md) that does not need the goal that plays it in a career.
+// that does not need the goal that plays it in a career.
 REXCVAR_DEFINE_COMMAND_ARGS(
     cheat_play_cutscene,
     ([](std::string_view args) {
@@ -935,12 +934,11 @@ REXCVAR_DEFINE_COMMAND_ARGS(
 // cheat_zone_rng_seed: the title's game RNG (sub_821E8508, Rnd(n): three words at 0x82732048 +0 / +12 / +1924, stored by no other code and
 // never reseeded from a clock) advances once a call, and the menus call it a frame-rate-dependent number of times, so its state at a zone load
 // differs run to run (logged as "[cheat] zone rng"). Nonzero: cheat_zone stores a fixed state derived from the value before it starts the load.
-// It was built to pin perf-center-nodes' spawn-view state (~2,010 or ~2,130 records, 1 run in 5: the "cheap-walk state" of ab449-ab452), and
-// it does not: vf452 and ab453 (seed 1 in every run) still drew the 2,130 state (native-d3d-layer-plan.md, 2026-10-31 loss anatomy round).
-// So that state is not decided by this RNG's state at the load. Kept as a diagnostic. 0 = off (the state is only logged).
+// It was built to pin a spawn point's view state (which of two record counts the walk draws), and it does not: with a fixed seed the
+// count still varies, so that state is not decided by this RNG's state at the load. Kept as a diagnostic. 0 = off (the state is only logged).
 REXCVAR_DEFINE_UINT32(cheat_zone_rng_seed, 0, "Cheats",
                       "Nonzero: cheat_zone reseeds the title's game RNG (0x82732048) from this value before the load (diagnostic: it does not "
-                      "pin perf-center-nodes' spawn-view record state); 0: log the RNG state only");
+                      "pin the spawn-view record state); 0: log the RNG state only");
 
 REXCVAR_DEFINE_COMMAND_ARGS(
     cheat_zone,
@@ -990,7 +988,7 @@ REXCVAR_DEFINE_COMMAND_ARGS(
               1, std::memory_order_relaxed);
           // The retail menus tear the main menu's background movie down on the
           // way into a level; this launch skips them, so the movie kept
-          // playing over the level (emulated and native alike, run emu123m).
+          // playing over the level (emulated and native alike).
           // The shipped skip script is what the capitol routes send by hand.
           const uint32_t skipped =
               thps::cheats::SpawnScriptOnGuestThread("ui_mainmenu_skip_movie");
@@ -1123,7 +1121,7 @@ REXCVAR_DEFINE_COMMAND_ARGS(
       // A raw cheat_warp_pos leaves the destination at its far LOD shell: each zone is z_<zone>.pak plus z_<zone>_lod.pak, and the
       // engine streams the full pack of the current zone and its linked neighbours (CreatePakManMap map=Zones Links=WWWZones uselinkslots).
       // Riding across a boundary moves that set by position without a script call, but a jump across the map lands outside it. So this
-      // makes the call the level load makes - SetPakManCurrent map=Zones pakname="Z_<zone>" (pakman_trace, run pad-geo5) - and then
+      // makes the call the level load makes - SetPakManCurrent map=Zones pakname="Z_<zone>" (pakman_trace) - and then
       // moves the skater through the retail WarpSkater path.
       char zone[64] = {}, node_name[96] = {};
       thps::cheats::Position target;
@@ -1175,7 +1173,7 @@ REXCVAR_DEFINE_COMMAND_ARGS(
           return;
         }
         // A restart node exists only once the new zone's node array has loaded, which is frames after SetPakManCurrent. WarpSkater on a node that is
-        // not there reads its pos through a null CStruct (run tour1: guest read of 0x4 at 0x82212220, 10 ms after the switch). IsInNodeArray
+        // not there reads its pos through a null CStruct (a guest read of 0x4 at 0x82212220 shortly after the switch). IsInNodeArray
         // (0x821C7B38) reads one unnamed checksum and returns sub_822DFF48(name); that is polled here, once a guest frame, before the warp.
         constexpr uint32_t kNodeLoaded = 0x822DFF48;
         // The poll holds itself weakly; only the job queued for the next frame owns it, so it is freed when the chain ends.

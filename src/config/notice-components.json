@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "reviewed": "2026-11-16 against the stage-pb615rl release archive: SDK thp8-main-bd833a2 prefix (v0.10.0 + series), SDL3 3.2.18, SDL3_image 3.2.4, RmlUi 5888744, Plume 621d9bc; upstream-SDK layout rows added 2026-11-17 against stage-pb626rc (SDK thp8-upstream-2026-11-portable: librexbase/ppc/kernel/app/xam/xbdm/filesystem/hid/apu/ui/gpu + sdl3 drivers)",
+ "reviewed": "against the v1 release archive: SDK thp8-main-bd833a2 prefix (v0.10.0 + series), SDL3 3.2.18, SDL3_image 3.2.4, RmlUi 5888744, Plume 621d9bc; upstream-SDK layout rows (librexbase/ppc/kernel/app/xam/xbdm/filesystem/hid/apu/ui/gpu + sdl3 drivers)",
  "how_to_update": [
-  "This table is the reviewed list of third-party components the v1 archive carries. package_native_release.py reads it; nothing else needs editing for a new component.",
+  "This table is the reviewed list of third-party components the v1 archive carries. The release packager reads it; nothing else needs editing for a new component.",
   "A shipped ELF whose printable strings match a component's 'signatures' (or whose C++ top-level namespaces match 'namespaces') must have that component's NOTICE heading.",
   "A top-level namespace in a shipped ELF that no component claims (and is not in 'first_party_namespaces') fails the package: a new static component needs a row here.",
-  "'text' is a file under recomp/config/notice-licences/ (or @plume_license); it is appended to the NOTICE when the base NOTICE (tools/make_notice.py of the public tree) lacks the heading. 'base': true means the base NOTICE is expected to carry the entry already.",
-  "After the SDK port: rebuild the stage, run `package_native_release.py --release`, and fix every failure by adding or removing rows; rows tagged 'sdk: REMOVED' are the ones the port plan says disappear, 'sdk: re-verify' are submodules whose pins may move."
+  "'text' is a file under recomp/config/notice-licences/ (or @plume_license); it is appended to the NOTICE when the base NOTICE (tools/make_notice.py) lacks the heading. 'base': true means the base NOTICE is expected to carry the entry already.",
+  "After the SDK port: rebuild, run the release packager, and fix every failure by adding or removing rows; rows tagged 'sdk: REMOVED' are the ones the port plan says disappear, 'sdk: re-verify' are submodules whose pins may move."
  ],
  "first_party_namespaces": [
   "thps",
@@ -328,7 +328,7 @@
    ],
    "text": "excrypt.txt",
    "text_source": "SDK thirdparty/excrypt/LICENSE (emoose) + the Brian Gladman sha2 header of excrypt_sha2.c + cppDES LICENSE (MIT, Faraz Fallahi) + fp61 LICENSE (BSD-3-Clause, Chris Taylor) + Brad Conte's public-domain statement (crypto-algorithms README)",
-   "sdk_port": "sdk: new in the upstream SDK (thirdparty/excrypt). Origins checked 2026-12-04: DES from cppDES (MIT), MD5 from Brad Conte's crypto-algorithms (public domain), fp61 (BSD-3-Clause), SHA-2 by Brian Gladman (BSD-style, header in the file), RC4 ExCrypt's own",
+   "sdk_port": "sdk: new in the upstream SDK (thirdparty/excrypt). Origins: DES from cppDES (MIT), MD5 from Brad Conte's crypto-algorithms (public domain), fp61 (BSD-3-Clause), SHA-2 by Brian Gladman (BSD-style, header in the file), RC4 ExCrypt's own",
    "id": "excrypt",
    "name": "ExCrypt",
    "licence": "BSD-3-Clause"
@@ -902,7 +902,7 @@
    "namespaces": [
     "disruptorplus"
    ],
-   "text_inline": "disruptorplus is a header-only ring-buffer library compiled into the ReXGlue runtime (timer queue). The SDK tree carries no licence file for it; its upstream\nproject (github.com/lewissbaker/disruptorplus) publishes it under the MIT licence. OWNER/LEGAL: confirm against the upstream LICENSE before release.",
+   "text_inline": "disruptorplus is a header-only ring-buffer library compiled into the ReXGlue runtime (timer queue). The SDK tree carries no licence file for it; its upstream\nproject (github.com/lewissbaker/disruptorplus) publishes it under the MIT licence. To be confirmed against the upstream LICENSE before release.",
    "sdk_port": "sdk: REMOVED by the port (upstream removed the library): drop this entry when the new runtime no longer links it",
    "id": "disruptorplus",
    "name": "disruptorplus",
@@ -916,7 +916,7 @@
    ],
    "declared_only": true,
    "notice_always": true,
-   "text_inline": "The SDK's thirdparty/pe/pe_image.h reads \"Copyright (c) Microsoft Corporation. All rights reserved.\" and carries no licence grant. It is the NT PE image\nstructure declarations used by the XEX loader (xex_module.cpp) and is compiled into the runtime as constants and layouts only. It is recorded here, not\ncovered by any grant in this NOTICE; see docs/plans/2026-11-16-fork-publication.md section 4.4.",
+   "text_inline": "The SDK's thirdparty/pe/pe_image.h reads \"Copyright (c) Microsoft Corporation. All rights reserved.\" and carries no licence grant. It is the NT PE image\nstructure declarations used by the XEX loader (xex_module.cpp) and is compiled into the runtime as constants and layouts only. It is recorded here, not\ncovered by any grant in this NOTICE.",
    "sdk_port": "sdk: re-verify: check the new upstream tree still includes it",
    "id": "pe-image",
    "name": "pe_image.h (Microsoft)",
@@ -964,7 +964,7 @@
    ],
    "text": "libstdcxx-gcc-rle.txt",
    "text_source": "/usr/share/licenses/gcc/RUNTIME.LIBRARY.EXCEPTION (GCC Runtime Library Exception 3.1, verbatim) + a header naming the component",
-   "sdk_port": "not SDK: thps_p8_pipeline_cook links -static-libstdc++ -static-libgcc (recomp/build/cmake/native_renderer.cmake); added 2026-11-21 for 1.0.0-rc6",
+   "sdk_port": "not SDK: thps_p8_pipeline_cook links -static-libstdc++ -static-libgcc (recomp/build/cmake/native_renderer.cmake)",
    "id": "libstdcxx",
    "name": "GNU C++ Library (libstdc++)",
    "licence": "GPL-3.0-or-later WITH GCC-exception-3.1"

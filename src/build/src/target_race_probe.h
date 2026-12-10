@@ -1,6 +1,6 @@
 // Does another thread change a render job's target while the worker draws that job? (native_target_race_probe, diagnostic)
 //
-// The cretepark-load fault (ab555is3-base-1, 2026-11-05): read of guest 0x24 at lr 0x823BB018 on the render worker (F80000C0). The site
+// The cretepark-load fault: read of guest 0x24 at lr 0x823BB018 on the render worker (F80000C0). The site
 // is the prologue of `sub_823BB010` (Clear's body): with no colour target bound (device+12168 zero) it falls back to the depth target
 // (device+12184) and reads `[depth+36]`; both were zero. The job's pass `sub_8234AE60` (called by the consumer `sub_8235CBC0` for each
 // job) binds `*(job+308)`'s colour `+16` and depth `+20` through `sub_8236F7F0`, then clears with flags 0x30 when it has no colour.
@@ -40,14 +40,14 @@ REXCVAR_DEFINE_BOOL(native_target_free_after_walk, false, "Native",
                     "The render worker's deferred free of released render-job targets (sub_8236FAA8, at the end of its present step) waits while a "
                     "job list the worker can still walk - the adopted one at manager+100, which the next iteration walks again when main has not "
                     "published a newer one, or the published one at +96 - holds one of them: the free zeroes the target's surfaces (sub_8236F458), "
-                    "and a walk through it cleared with no colour or depth target bound (read of guest 0x24 at lr 0x823BB018, the cretepark load, "
-                    "ab555is3-base-1). The free runs at the first flush after a newer list is adopted.");
+                    "and a walk through it cleared with no colour or depth target bound (read of guest 0x24 at lr 0x823BB018, the cretepark load). "
+                    "The free runs at the first flush after a newer list is adopted.");
 REXCVAR_DEFINE_BOOL(native_target_race_publish_delay_always, false, "Native",
-                    "Diagnostic (fault B's reproducer, fault-b-untaken-list-2026-11-06.md): native_target_race_publish_delay_ms delays every "
+                    "Diagnostic (fault B's reproducer): native_target_race_publish_delay_ms delays every "
                     "publish, not only those with released targets pending: main slower than a vblank, so the worker counts iterations with "
                     "nothing to walk, the completions guest_ring_wait_await_take does not trust.");
 REXCVAR_DEFINE_UINT32(native_target_race_flush_delay_ms, 0, "Native",
-                      "Diagnostic (fault B's reproducer, fault-b-untaken-list-2026-11-06.md): the render worker sleeps this long before its "
+                      "Diagnostic (fault B's reproducer): the render worker sleeps this long before its "
                       "deferred target free (sub_8236FAA8, the end of its present step) while main's latest render list waits untaken "
                       "(manager+96) - a slow load-screen present - so a main thread released before that take reaches its next frame's "
                       "target releases (SetScreenMode at a zone entry) before the free. 0 is off.");

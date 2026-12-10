@@ -194,7 +194,7 @@ int main() {
         auto again_a=small.prepare(fetch,reader,&source);(void)again_a;(void)c;
         check(touched?small.hits()==hits+1:small.hits()==hits);
     }
-    // mark_used (section 32): the same outcome as touch, as a stamp the eviction reads - a marked entry is moved to the most recent end
+    // mark_used: the same outcome as touch, as a stamp the eviction reads - a marked entry is moved to the most recent end
     // when the eviction reaches it, and the other goes.
     for(const bool marked:{true,false}) {
         const auto saved=source.bytes;
@@ -372,7 +372,7 @@ int main() {
             auto g=lean.prepare(fetch,reader,&source,view);
             CHK(f==e && (mode==1?g==f:(g!=f && g->texture.rgba!=expected)));
         }
-        // rehit (native_engine_mesh_carry & 4, section 32): prepare()'s watch hit for one entry, without the lookup.
+        // rehit (native_engine_mesh_carry & 4): prepare()'s watch hit for one entry, without the lookup.
         for(uint32_t mode:{1u,2u}) {
             source.bytes=bytes;source.calls=0;guest=&source.bytes;last_write=0;
             title_texture_source_watch().store(&watch);

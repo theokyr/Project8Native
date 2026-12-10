@@ -30,7 +30,7 @@ endif()
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Windows port (recomp/facts/windows-port-2026-11-29.md): compat/windows-posix stands in for the Linux headers the shared sources include
+# Windows port: compat/windows-posix stands in for the Linux headers the shared sources include
 # (unistd.h, sched.h, sys/resource.h, ...) and implements them on Win32; it is on the include path and linked into every target of this
 # directory on WIN32 only, so the Linux build is untouched. binmode.obj makes the CRT's default file mode binary, as POSIX I/O is.
 if(WIN32)
@@ -62,8 +62,8 @@ option(THPS_NATIVE_PRESENTER
 # cache's sdk-prefix.txt):
 #   fork      thp8-main-bd833a2-portable and its siblings: the codegen-written ../config/generated/rexglue.cmake (cvars,
 #             rex::runtime, thps_p8_recomp). The product on the Deck is built this way.
-#   upstream  thp8-upstream-2026-11-portable (rexglue upstream development + the THP8 port): find_package +
-#             rexglue_project (docs/plans/2026-11-16-rexglue-upstream-merge.md section 7). rexglue.cmake is
+#   upstream  thp8-upstream-*-portable (rexglue upstream development + the THP8 port): find_package +
+#             rexglue_project. rexglue.cmake is
 #             deprecated there and not read; codegen writes ../generated/upstream, so ../generated/default (the
 #             fork's) is left as it is.
 # THPS_P8_SDK_GENERATION forces one (empty = detect: upstream when the package defines rexglue_project).
@@ -84,11 +84,11 @@ if(THPS_P8_SDK_GENERATION STREQUAL "upstream")
         message(FATAL_ERROR "THPS_P8_SDK_GENERATION=upstream needs an upstream-generation rexglue package on CMAKE_PREFIX_PATH")
     endif()
     # rexglue_project reads <MANIFEST_DIR>/thps_p8_manifest.toml; the committed one is the REPLACE_ME template and the
-    # owner's render is the ignored thps_p8_manifest.local.toml. Render that into the build tree with the output folder
+    # local render is the ignored thps_p8_manifest.local.toml. Render that into the build tree with the output folder
     # made absolute (the manifest names it relative to itself); configure re-runs when the local manifest changes.
     set(_thps_manifest_src "${CMAKE_CURRENT_SOURCE_DIR}/../config/thps_p8_manifest.local.toml")
     if(NOT EXISTS "${_thps_manifest_src}")
-        message(FATAL_ERROR "missing ${_thps_manifest_src} (render recomp/config/thps_p8_manifest.toml with your dump paths)")
+        message(FATAL_ERROR "missing ${_thps_manifest_src} (render src/config/thps_p8_manifest.toml with your dump paths)")
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_thps_manifest_src}")
     get_filename_component(_thps_generated_dir "${CMAKE_CURRENT_SOURCE_DIR}/../generated/upstream" ABSOLUTE)
@@ -96,7 +96,7 @@ if(THPS_P8_SDK_GENERATION STREQUAL "upstream")
     string(REGEX REPLACE "\nout_directory_path = \"[^\"]*\"" "\nout_directory_path = \"${_thps_generated_dir}\""
            _thps_manifest "${_thps_manifest}")
     # Upstream-only manifest additions: the probe at the four accesses the fork dispatched as MMIO and upstream emits as
-    # plain memory (merge doc 7.6). The fork's codegen never sees them.
+    # plain memory. The fork's codegen never sees them.
     set(_thps_manifest_upstream_extra "${CMAKE_CURRENT_SOURCE_DIR}/../config/upstream-mmio-site-probe.toml")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_thps_manifest_upstream_extra}")
     file(READ "${_thps_manifest_upstream_extra}" _thps_manifest_extra)
@@ -796,8 +796,8 @@ rexglue_setup_target(thps_p8)
 if(THPS_P8_SDK_GENERATION STREQUAL "upstream")
     # Upstream's operator new / delete forwarders (rexglue_host_alloc_stub.cpp, added by rexglue_configure_target) route
     # every allocation of the process through rex::memory's counted host allocator: ten process-wide atomic RMWs a
-    # new/delete pair, 5.6 -> 18.7 ns alone and ~500 ns with four threads allocating at once (host microbenchmark,
-    # recomp/facts/upstream-port-perf-2026-11-17.md). The player uses plain malloc / free, as on the fork.
+    # new/delete pair, several times slower than malloc / free alone and far slower with threads allocating at once.
+    # The player uses plain malloc / free, as on the fork.
     # Windows: OFF. A PE executable's operator new does not replace the one each SDK DLL links (no ELF interposition), so blocks would
     # cross allocators (allocated by a DLL's rex::memory header allocator, freed here by free()); the stub keeps one allocator process-wide.
     # macOS: OFF. Darwin's two-level namespace does not let the executable's operator new/delete replace librexbase's own (its
@@ -850,7 +850,7 @@ target_link_libraries(thps_p8 PRIVATE thps_p8_runtime_graphics_record)
 # The title's raw-deflate inflate natively (guest_native_inflate, title_replacement_hooks.cpp): zlib's raw inflate plus the guards that keep
 # the title's output. zlib is linked statically (the container's libz.a) so the stage needs nothing new on the Deck.
 if(WIN32)
-    # Windows: the cross-built zlib 1.3.1 (recomp/tools/cross/build_windows_deps.sh), static.
+    # Windows: the cross-built zlib 1.3.1 (src/tools/cross/build_windows_deps.sh), static.
     find_library(THPS_P8_ZLIB_STATIC NAMES zlibstatic REQUIRED)
     find_path(THPS_P8_ZLIB_INCLUDE_DIR zlib.h REQUIRED)
 else()
@@ -1034,7 +1034,7 @@ endif()
 # large code model. THP8's generated text is only about 27 MiB, so keep a
 # title-scoped experiment knob that may override the inherited model on the
 # generated guest target only. Empty preserves the SDK setting exactly.
-# Defaults for the three codegen knobs below (guest-glue round, 2026-11-02: ab480 / ab480cu / mk480, dv480cv): on Linux x86-64 the
+# Defaults for the three codegen knobs below: on Linux x86-64 the
 # player and the guest code build with the small code model and x86-64-v3 (+ -ffp-contract=off). Set any of them to "large" / "" to get
 # the SDK's settings back. Other platforms keep the SDK's defaults.
 set(_thps_cm_default "")
@@ -1064,8 +1064,8 @@ endif()
 
 # The same override for the player's own objects (the thps_p8 target: the draw hooks, the capture, the converter pool, the walk-ahead).
 # rexglue_apply_target_settings gives it -mcmodel=large too, so every call and every global / static / cvar read in our hook code is a
-# movabs plus an indirect call or load through the GOT base (guest-glue round, 2026-11-02: -17% instructions in native_scene_draw.cpp
-# with small). The image is ~70 MB of text and data, far inside small's 2 GB. Codegen only: no semantic change. Empty / large keeps the SDK's.
+# movabs plus an indirect call or load through the GOT base (small cuts the instruction count in native_scene_draw.cpp
+# measurably). The image is ~70 MB of text and data, far inside small's 2 GB. Codegen only: no semantic change. Empty / large keeps the SDK's.
 set(THPS_P8_HOST_CODE_MODEL "${_thps_cm_default}" CACHE STRING
     "Override the player target's code model (empty, small, medium, or large)")
 set_property(CACHE THPS_P8_HOST_CODE_MODEL PROPERTY STRINGS "" small medium large)
@@ -1097,19 +1097,19 @@ if(THPS_P8_ISA)
     endforeach()
 endif()
 
-# Whole-program codegen knobs (codegen round, 2026-11-02; notes/native-renderer/native-d3d-layer-plan.md). Both are codegen only: the
+# Whole-program codegen knobs. Both are codegen only: the
 # compiler's decisions (inlining, block layout, hot / cold splitting, register allocation) change, the program's semantics do not, and
 # -ffp-contract=off (THPS_P8_ISA) still holds. They apply to the objects the Deck's frame runs: the player (hooks, capture, converter
 # pool), the generated guest code, the native renderer library and plume.
 #
-# Defaults (codegen round: ab481 / ab481cu / mk481, dv481pl): on Linux x86-64 THPS_P8_LTO=thin-all, and THPS_P8_PGO=auto, which means
+# Defaults: on Linux x86-64 THPS_P8_LTO=thin-all, and THPS_P8_PGO=auto, which means
 # "use" when THPS_P8_PGO_PROFILE exists and no PGO (with a STATUS line) when it does not - the profile is derived from running the title,
-# so it lives in the build-container cache, not in git (its name and sha256 are in the plan doc; thp8_pgo.sh regenerates it). Set
+# so it lives in a build cache, not in git. Set
 # THPS_P8_PGO / THPS_P8_LTO to empty to get the plain build.
 #
 # THPS_P8_PGO=generate builds an IR-instrumented player (-fprofile-generate): it writes its counters when THPS_P8_PGO_DUMP_AT=<seconds>
 # has passed since start (src/pgo_dump.cpp; a Deck run ends in SIGKILL, so the at-exit write never happens) to LLVM_PROFILE_FILE.
-# THPS_P8_PGO=use rebuilds with -fprofile-use=THPS_P8_PGO_PROFILE (a merged .profdata). recomp/tools/thp8_pgo.sh does the whole cycle.
+# THPS_P8_PGO=use rebuilds with -fprofile-use=THPS_P8_PGO_PROFILE (a merged .profdata).
 set(_thps_pgo_default "")
 set(_thps_lto_default "")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
@@ -1118,7 +1118,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64
 endif()
 set(THPS_P8_PGO "${_thps_pgo_default}" CACHE STRING "Profile-guided optimisation: empty, auto, generate, or use")
 set_property(CACHE THPS_P8_PGO PROPERTY STRINGS "" auto generate use)
-# The build container mounts the cache at /cache; the profile of pg504-1 + pg504-2 (heavy route, 24 warps each) on 5c2101b5e (hot/cold DrawPacket).
+# The build container mounts the cache at /cache; the profile is from a heavy route of warps.
 set(THPS_P8_PGO_PROFILE "/cache/sdk-prefix-repro-scratch/pgo/thp8-5c2101b-pg504.profdata" CACHE FILEPATH
     "The merged .profdata that THPS_P8_PGO=use / auto reads")
 set(_thps_wp_targets thps_p8 ${THPS_P8_RECOMP_TARGET} thps_p8_native_renderer plume)
@@ -1127,7 +1127,7 @@ if(_thps_pgo_mode STREQUAL "auto")
     if(EXISTS "${THPS_P8_PGO_PROFILE}")
         set(_thps_pgo_mode use)
     else()
-        message(STATUS "THPS_P8_PGO=auto: no profile at '${THPS_P8_PGO_PROFILE}', building without PGO (recomp/tools/thp8_pgo.sh makes one)")
+        message(STATUS "THPS_P8_PGO=auto: no profile at '${THPS_P8_PGO_PROFILE}', building without PGO")
         set(_thps_pgo_mode "")
     endif()
 endif()
@@ -1185,8 +1185,7 @@ endif()
 
 # Measurement knob: extra compile options for the generated guest target only (e.g. "-O3;-march=x86-64-v3"), appended after the SDK's,
 # so a codegen arm differs from its control in the guest code alone. Empty (the default) changes nothing. The Deck's render walk is the
-# title's own code plus the draw hook, CPU-bound (notes/native-renderer/deck-presenter-plan.md), which makes guest codegen worth measuring
-# again; perf-experiments-report.md 5.6 lists what was never measured there.
+# title's own code plus the draw hook, CPU-bound, which makes guest codegen worth measuring.
 set(THPS_P8_GUEST_COMPILE_OPTIONS "" CACHE STRING
     "Extra compile options for the generated guest target (a ;-list), for codegen measurements")
 if(THPS_P8_GUEST_COMPILE_OPTIONS AND TARGET ${THPS_P8_RECOMP_TARGET})
@@ -1337,8 +1336,8 @@ if(BUILD_TESTING)
     # argv[1] (optional): a thps_p8_translate output directory; argv[2] (optional): the pair recipe. Both given: the census runs.
     add_test(NAME native_translation_dir COMMAND thps_p8_native_translation_dir_test)
 
-    # Self-recorded first-view seed (owner decision P3): trimmer, key / validator, atomic write. Game-free; --trim / --stream IN OUT MIN KEEP
-    # compare with first_view_seed.py trim byte for byte (tools/seed_selfrecord_equiv.sh).
+    # Self-recorded first-view seed: trimmer, key / validator, atomic write. Game-free; --trim / --stream IN OUT MIN KEEP
+    # match the reference trimmer byte for byte.
     add_executable(thps_p8_native_seed_selfrecord_test tests/native_seed_selfrecord_test.cpp)
     target_include_directories(thps_p8_native_seed_selfrecord_test PRIVATE src)
     target_compile_options(thps_p8_native_seed_selfrecord_test PRIVATE
@@ -1459,7 +1458,7 @@ if(BUILD_TESTING)
         $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG> $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>)
     add_test(NAME capture_pose_gate COMMAND thps_p8_capture_pose_gate_test)
 
-    # The fork SDK presenter's guest-output identity (rex/ui/presenter.h); upstream has no such presenter (merge doc 7.x row 10).
+    # The fork SDK presenter's guest-output identity (rex/ui/presenter.h); upstream has no such presenter.
     if(NOT THPS_P8_SDK_GENERATION STREQUAL "upstream")
     add_executable(thps_p8_native_guest_output_identity_test
         tests/native_guest_output_identity_test.cpp)

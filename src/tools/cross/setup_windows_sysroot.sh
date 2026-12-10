@@ -12,7 +12,7 @@
 # licence; it accepts that licence on your behalf when you pass --accept-license,
 # so read it if that matters to you.
 #
-#   recomp/tools/cross/setup_windows_sysroot.sh   (SYSROOT=<dir> overrides; default $THP8_PORT_ROOT/win/xwin-sysroot)
+#   src/tools/cross/setup_windows_sysroot.sh   (SYSROOT=<dir> overrides; default $THP8_PORT_ROOT/win/xwin-sysroot)
 
 set -euo pipefail
 
@@ -110,7 +110,7 @@ Sysroot ready: $SYSROOT
 
 Build with:
   cmake -S <dir> -B <build> -G Ninja \\
-    -DCMAKE_TOOLCHAIN_FILE=recomp/tools/cross/windows-clang.cmake \\
+    -DCMAKE_TOOLCHAIN_FILE=src/tools/cross/windows-clang.cmake \\
     -DTHP8_XWIN=$SYSROOT
 
 The cache ($CACHE) is about 1.7 GB; keep it if fetch_vc_redist.py may run again (it reads its manifest).

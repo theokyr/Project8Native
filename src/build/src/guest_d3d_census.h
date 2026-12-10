@@ -2,21 +2,19 @@
 //
 // WHY THIS EXISTS
 //
-// `risks.md` R5 records the port's foundational fork: *emulate* the Xenos
+// The port's foundational fork: *emulate* the Xenos
 // command processor (the path taken) or *hook* the statically-linked D3D9-X
-// code by address and drive a host backend. The frontier work has now measured
-// that the emulate path's command-processor thread is 95.5% of a busy frame,
-// memory-stalled at IPC 1.04, and that its cost is diffuse - 93 of 112 symbols
-// under 0.24 ms each. That shape is not reachable by leaf tuning, which is why
-// forty experiments have returned 0.5-3%.
+// code by address and drive a host backend. On the emulate path the
+// command-processor thread dominates a busy frame, is memory-stalled, and its
+// cost is diffuse across many small symbols. That shape is not reachable by
+// leaf tuning.
 //
 // Before anyone spends weeks on the hook path, one question decides whether it
 // exists at all: **does the title's geometry actually flow through D3D9-X draw
 // entry points, or does it write PM4 into the ring itself?** 360 titles do the
 // latter on hot paths often enough that this cannot be assumed. If a hooked
-// entry point fires about once per host draw - `draw_calls` is ~2,665/frame on
-// `funpark-probe` - the lane is real. If it fires a small fraction of that, the
-// game bypasses D3D9-X and the lane dies here, for the cost of one bench run.
+// entry point fires about once per host draw, the lane is real. If it fires a
+// small fraction of that, the game bypasses D3D9-X and the lane dies here.
 //
 // WHAT THIS DOES, AND WHAT IT DOES NOT
 //
@@ -24,18 +22,18 @@
 // the generated body; no argument is interpreted, no guest state is read or
 // written, and nothing is skipped. With `guest_d3d_census` off (the default)
 // each hook is one cvar load. This is deliberately not a step toward a
-// renderer - it is the cheap falsification R5 never had.
+// renderer - it is a cheap falsification.
 //
 // CANDIDATE SELECTION
 //
-// D3D9-X is statically linked (`xex-facts.md`), so there are no import names to
+// D3D9-X is statically linked, so there are no import names to
 // key on; candidates come from address neighbourhood plus profile weight. The
 // library is anchored by three functions this port already hooks for other
 // reasons - the ring wait `sub_8235DF50` (guest_ring_wait.h) and the swap pair
 // `sub_82397688` / `sub_823975B8` (guest_swap_wait.h) - placing D3D9-X across
 // roughly 0x82350000-0x823C0000. The candidates below are the guest functions
-// in that span carrying the most `cycles:u` weight on the guest threads in the
-// accepted p0p16 profile. `sub_82351338` is listed first because it appears at
+// in that span carrying the most `cycles:u` weight on the guest threads in a
+// profile. `sub_82351338` is listed first because it appears at
 // four separate sample sites, which is what a low-level packet writer called
 // from many entry points looks like.
 //
@@ -117,7 +115,7 @@ enum Slot : uint32_t {
   // different and much smaller job.
   kSub8235A8F8,
   kSub82358D50,
-  // M31 partitions the direct children of the remaining M28 monolith,
+  // The direct children of the render monolith
   // sub_8235CBC0. Keep these semantic-free until the runtime draw/time census
   // proves which branches actually own work.
   kSub821E6928,
@@ -192,7 +190,7 @@ inline void RenderGateProbe(PPCContext &ctx, uint8_t *base) {
   }
 }
 
-// M28 starts above the D3D9-X draw boundary. These functions form the observed
+// The scope census starts above the D3D9-X draw boundary. These functions form the observed
 // outer render chain and its four recurring child paths:
 //
 //   8234EA58 -> 8234E680 -> 8235CBC0
@@ -221,8 +219,8 @@ inline std::atomic<uint64_t> g_scope_last_report_ns{0};
 inline std::atomic<uint64_t> g_scope_last_guest_frame{0};
 inline thread_local uint64_t g_scope_thread_draws = 0;
 
-// M31 localized virtually all remaining draw submission to six calls of
-// sub_8235AA00 inside one sub_8235CBC0 callback. M32 keeps those calls
+// Virtually all remaining draw submission goes through six calls of
+// sub_8235AA00 inside one sub_8235CBC0 callback. These slots keep those calls
 // separate by invocation order. Eight slots leave room for non-Funpark paths
 // without allocating or logging per draw.
 inline constexpr uint32_t kAaOrdinalCount = 8;

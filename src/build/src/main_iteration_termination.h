@@ -37,7 +37,7 @@ inline void CheckCurrentThreadTermination(const ProcessStopRequest &stop) {
 }
 
 // Exact dispatcher/group-completion backedges are supplied by the manifest
-// mid-assembly hooks (82376208 and 821E6968; shutdown-job-drain.md).
+// mid-assembly hooks (82376208 and 821E6968).
 // There are no guest register arguments, and the SDK's non-terminating path
 // only reads thread/title state. In particular, preserve the preceding cmp's
 // CR6 so the original conditional backedge remains authoritative.

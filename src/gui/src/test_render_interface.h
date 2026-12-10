@@ -81,7 +81,7 @@ class StraightAlphaTestRenderInterface final : public RenderInterface_SDL {
     // RenderGeometry reinterpretation) and gets RmlUi's rounded boxes wrong:
     // the top band of every rounded background, border and chip came out with
     // stepped dark gaps along the band's diagonal, which read as clipped text
-    // in the goldens (owner report 2026-11-26). GPU renderers, and so the real
+    // in the goldens. GPU renderers, and so the real
     // launcher, draw the same mesh cleanly. A lone triangle cannot be paired,
     // so it takes SDL's plain triangle fill. Colours are already straight
     // (CompileGeometry above).

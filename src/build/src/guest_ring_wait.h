@@ -153,7 +153,7 @@ REXCVAR_DEFINE_BOOL(guest_ring_wait_trace, false, "Guest",
 inline std::uint32_t g_released = 0;
 
 // The main thread left the wait because the worker pulsed the ring (the guest's own condition, at the worker's adoption of the published
-// frame), not because this handshake released it. That release consumes the worker's completions too. Run 96 (flight recorder): main
+// frame), not because this handshake released it. That release consumes the worker's completions too. Seen in a flight recorder: main
 // was released by the pulse of iteration j with `completed` = c, and at its next wait the handshake still saw `completed` (c) as new
 // against its stale `released` (c - 1), so it released main at once while the worker was still walking the frame it had just adopted.
 // Main then built and published two frames ahead, into the arena slot the worker was walking, and the walk read a job and a list
@@ -164,7 +164,7 @@ inline void NoteMainReleasedByPulse() {
 }
 
 REXCVAR_DEFINE_BOOL(guest_ring_wait_await_take, false, "Guest",
-    "Fault B's root cause (fault-b-untaken-list-2026-11-06.md): the retirement handshake also waits until the render worker has taken "
+    "Fault B's root cause: the retirement handshake also waits until the render worker has taken "
     "the render list main last published (manager+96 zero again: sub_8235A888 at the worker's frame start, or the discard "
     "sub_8235A878). That is the guest's own release condition: sub_8235DF50 waits for the worker's pulse sub_8235E068, which "
     "sub_8234E020 sends just before that take. Without it, completions of iterations that had nothing to walk (main slower than a "

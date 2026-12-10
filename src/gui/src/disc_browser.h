@@ -1,4 +1,4 @@
-// The in-app disc browser's listing logic (plan §2.5 "Setup, step 2", M5).
+// The in-app disc browser's listing logic (Setup, step 2).
 //
 // Pure with respect to the UI: it reads directories and returns rows, so a
 // controller-only screen can show "pick the file you made from your disc"

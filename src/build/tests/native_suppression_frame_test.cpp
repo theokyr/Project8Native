@@ -13,14 +13,14 @@ int main() {
         catch(const Error&){rejected=true;}
         check(rejected,"ambiguous reference output flag rejected");
     }
-    // V1050 rendered frame1050 through UI order1568; frame1052 suppressed
+    // A capture rendered frame1050 through UI order1568; frame1052 suppressed
     // order26 despite different shaders and order103 without a rendered packet
     // at that order. Range overlap must never authorize another frame.
     const TakeoverMarker captured{26,1568,1050,false};
     for(auto order:{26u,103u,1568u}) {
         check(captured.contains(1050,order),"same-frame range membership is retained");
         check(!captured.contains(1051,order) && !captured.contains(1052,order),
-              "V1050 stale marker must not suppress subsequent frames");
+              "a stale marker must not suppress subsequent frames");
     }
     check(!captured.contains(1049,26),"a future marker does not own an earlier frame");
     check(!captured.contains(1050,25) && !captured.contains(1050,1569),"range bounds remain strict");
@@ -43,7 +43,7 @@ int main() {
     SuppressionFrame frame;frame.frame=1051;
     for(int i=0;i<29;++i)frame.record(SuppressionRole::scene,true);
     frame.finish(1700,marker,marker);
-    check(!frame.covered(),"V1011 scene-only evidence cannot masquerade as UI through high orders");
+    check(!frame.covered(),"scene-only evidence cannot masquerade as UI through high orders");
     frame.record(SuppressionRole::postfx,true);frame.record(SuppressionRole::ui,true);
     check(frame.covered(),"actual scene/postfx/UI roles qualify independently of order188");
     auto missing=frame;missing.record(SuppressionRole::ui,false);
@@ -57,8 +57,8 @@ int main() {
     check(exact.covered_exact_frame(1050,true),"exact rendered frame accepts independently covered UI callbacks");
     auto exact_missing=exact;exact_missing.record(SuppressionRole::scene,false);
     check(!exact_missing.covered_exact_frame(1050,true),"an unsuppressed exact-frame callback rejects coverage");
-    // V2039 ordinary execution retained more scene packets than the narrower
-    // suppression eligibility whitelist: 1367 scene packets, 393 eligible.
+    // Ordinary execution retains more scene packets than the narrower
+    // suppression eligibility whitelist admits.
     SuppressionFrame reference;reference.frame=2244;reference.last_order=1700;
     reference.eligible={393,22,13,0};
     const std::array<std::uint64_t,3> packets{1367,22,13};

@@ -19,7 +19,7 @@
 //
 //     A flag with no value is NOT emitted as `--flag=`. It is omitted.
 //
-// The Makefile records what the alternative costs, having paid it: a recording
+// The alternative has a known cost: a recording
 // ended up with a mark literally named `--debug_panel_true`, because an empty
 // `--flag=` consumed the next argv entry as its value. Every renderer that
 // builds a command line from optional fields has to make this choice, and it is
@@ -69,9 +69,8 @@ struct Settings {
   // they have an opinion about is "make it faster" and, if something looks
   // wrong, "stop doing that".
   //
-  // Measured on a Steam Deck LCD 2026-08-21: 17.62 us/draw at the runtime's own
-  // defaults against 11.78 with these on, and in play the heavy-draw areas move
-  // from about 27 fps to about 40 in the busy Deck fixture.
+  // On a Steam Deck LCD these cut the per-draw cost by about a third against the
+  // runtime's own defaults, and the heavy-draw areas run markedly faster.
   //
   // Unset means ON, which is the one place this file breaks its own
   // omit-empty symmetry, and it does so on purpose: the runtime's defaults are
@@ -111,8 +110,7 @@ struct Settings {
 //                      working.
 //   --gpu_plugin=xenos without it the game starts, opens a window, runs, and
 //                      draws nothing. A black screen reads as a broken port
-//                      rather than a missing flag - this is the defect the
-//                      owner's first walkthrough found.
+//                      rather than a missing flag.
 //
 // Plus two fixed profile-owned diagnostic destinations: the supervisor owns
 // the launch breadcrumb, while the game publishes the active graphics setup.

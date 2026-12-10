@@ -46,7 +46,7 @@ class ShellListener final : public Rml::EventListener {
   LauncherApp* app_;
 };
 
-// Left/Right on a Settings row change its value (plan M4). A key, the D-pad and a
+// Left/Right on a Settings row change its value. A key, the D-pad and a
 // stick pulse all arrive as the same RmlUi keydown, so one listener covers every
 // input. It runs before the document's own spatial navigation and stops the
 // event only when it handled it.
@@ -544,7 +544,7 @@ bool LauncherApp::EnableShell(Rml::ElementDocument* shell) {
   if (const char* rows = SDL_getenv("THPS_P8_GUI_TEST_SYNTHETIC_ROWS"))
     synthetic_rows_ = std::clamp(std::atoi(rows), 0, 60);
 #endif
-  // Profiles is a tab only when switching is possible (plan 2.5); otherwise it
+  // Profiles is a tab only when switching is possible; otherwise it
   // would lead to a dead-end note screen.
   nav_.SetSectionAvailable(NavSection::Profiles, ProfilesTabAvailable());
   LoadProfileCatalog();
@@ -824,8 +824,8 @@ void LauncherApp::UpdateShellPrompts() {
   std::string rml;
   for (const PromptItem& item : items) {
     // Compaction, not wrapping: at large text the tab strip already carries the LB / RB
-    // chips, so the "Sections" hint is dropped to keep the bar on one line (M8; the
-    // layout gate measures it).
+    // chips, so the "Sections" hint is dropped to keep the bar on one line (the layout
+    // gate measures it).
     if (big_layout_ && item.label_key == PromptLabelCatalogKey(PromptLabel::Sections))
       continue;
     rml += "<span class=\"prompt\">";
@@ -916,7 +916,7 @@ void LauncherApp::ApplyNavResult(const NavResult& result) {
       FocusShellElement(result.focus, nav_.section());
       return;
     case NavEvent::PageStep:
-      // LB/RB in a pushed text screen page its text (plan M6).
+      // LB/RB in a pushed text screen page its text.
       PageScrollTopPushed(result.page_delta);
       UpdateShellPrompts();
       return;
@@ -1025,8 +1025,8 @@ void LauncherApp::OnIntent(LauncherIntent intent) {
       last_intent_ = "help";
       break;
   }
-  // Reset/Help: the Settings section consumes them (M4); elsewhere they are
-  // one-shot semantic inputs, recorded and otherwise inert until M6.
+  // Reset/Help: the Settings section consumes them; elsewhere they are
+  // one-shot semantic inputs, recorded and otherwise inert.
   if (shell_ && nav_.mode() == NavMode::Recovery) {
     if (intent == LauncherIntent::Help) (void)OnRecoveryAction("rec_details");
     NoteOtherInput();
@@ -1081,7 +1081,7 @@ std::string LauncherApp::DebugNavSummary() const {
       out += " prep=none";
     }
   }
-  // M6: Profiles / Help / Support / toast / recovery, one token each.
+  // Profiles / Help / Support / toast / recovery, one token each.
   out += " prof=" + std::to_string(profile_entries_.size()) + ":" +
          std::to_string(profiles_selected_) + ":" +
          (profile_catalog_available_ ? "1" : "0") + ":" +
@@ -1791,7 +1791,7 @@ void LauncherApp::AfterInstall() {
   }
 }
 
-// --- v1 Play section (plan M3) ----------------------------------------------
+// --- v1 Play section ----------------------------------------------------------
 
 namespace {
 
@@ -1825,7 +1825,7 @@ void SetUsable(Rml::Element* button, bool usable) {
 
 }  // namespace
 
-// --- v1 Setup (plan M5) ------------------------------------------------------
+// --- v1 Setup -----------------------------------------------------------------
 
 namespace {
 
@@ -2287,7 +2287,7 @@ bool LauncherApp::OnSetupAction(const std::string& id) {
     }
   } else if (id == "setup_not_now") {
     // "Not now" leaves the launcher: ask first, so a stray press on the first
-    // screen of a first run is not a way out of it (plan M6).
+    // screen of a first run is not a way out of it.
     ApplyNavResult(nav_.OpenModal(NavModal::QuitLauncher, FocusedShellId()));
   } else if (id == "setup_stop") {
     if (setup_.phase() == SetupPhase::Copying)
@@ -2699,7 +2699,7 @@ void LauncherApp::PollStarting() {
   if (starting_polls_ >= 3 && NowMs() - starting_since_ms_ >= starting_hold_ms_) {
     should_launch_ = true;
     quit_requested_ = true;
-    // Measured, not assumed: the owner times this on the Deck.
+    // Measured, not assumed: the hold time is logged.
     std::printf("thps_p8_gui: starting screen held %lld ms over %d frames\n",
                 static_cast<long long>(NowMs() - starting_since_ms_),
                 starting_polls_);
@@ -2745,7 +2745,7 @@ void LauncherApp::OnPlayAction(const std::string& id) {
   }
 }
 
-// --- first-launch graphics preparation (native stage, plan M5) --------------
+// --- first-launch graphics preparation (native stage) -----------------------
 
 namespace {
 
@@ -2764,7 +2764,7 @@ NativeTranslationConfig MakeTranslationConfig(const ResolvedProfilePaths& paths)
   config.translator = platform::SiblingExe(paths.program_root() / "translator",
                                            "thps_p8_translate");
   config.sdk_identity = paths.program_version().sdk_rev().value_or("");
-  // Shader cooking (owner decision 2026-11-20): a stage that ships the pipeline
+  // Shader cooking: a stage that ships the pipeline
   // recipe and the cook tool also cooks this device's pipelines, stored beside
   // the sets and shared by every profile; Play waits for it.
   config.cook = pipeline_cook::DescribeCookInstall(paths.program_root());
@@ -2782,7 +2782,7 @@ void LauncherApp::InitTranslation() {
   setup_.SetGraphicsStep(translation_required_);
   if (!translation_required_) return;
   NativeTranslationConfig config = MakeTranslationConfig(paths_);
-  // A set written by the first M5 build lives inside the profile; adopt it.
+  // A set written by an earlier build lives inside the profile; adopt it.
   if (!paths_.runtime_user_data_root().empty())
     (void)AdoptLegacyTranslationStore(
         paths_.runtime_user_data_root() / native_translation::kStoreDirName,
@@ -3118,7 +3118,7 @@ void LauncherApp::OpenSettingsFolder() const {
   }
 }
 
-// --- v1 Settings section (plan M4) ------------------------------------------
+// --- v1 Settings section ------------------------------------------------------
 
 void LauncherApp::MountSettingsPartial() {
   if (!shell_ || settings_partial_mounted_) return;
@@ -3437,7 +3437,7 @@ void LauncherApp::CommitSettingsEdit(const ModelEditResult& edit,
 }
 
 
-// --- v1 Profiles / Help / Support / Recovery / toast (plan M6) ----------------
+// --- v1 Profiles / Help / Support / Recovery / toast ---------------------------
 
 namespace {
 
@@ -3522,7 +3522,7 @@ void LauncherApp::ApplyContentFit() {
     }
   }
   // RenderPrepare/RenderSetup decide "fit" for their own screens; this only adds
-  // the M6 ones, so it never clears what they set.
+  // the other ones, so it never clears what they set.
   if (fit)
     if (Rml::Element* content = shell_->GetElementById("shell_content"))
       content->SetClass("fit", true);

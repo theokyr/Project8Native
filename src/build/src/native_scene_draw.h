@@ -53,7 +53,7 @@ void PrewarmRecordPool();
 void StartPairPreload();
 // native_texture_preconvert: start the thread that records or replays the level entry's first-sight textures (presenter start).
 void StartTexturePreconvert();
-// native_first_view_seed (section 47): each present's conversion wait (take) and draw count, from the presenter.
+// native_first_view_seed: each present's conversion wait (take) and draw count, from the presenter.
 void NoteFirstViewTake(std::uint64_t take_ns, std::size_t draws) noexcept;
 // native_first_view_seed: stop the replay and residency-poll threads and wait (up to 3 s) for the records in flight - before guest memory
 // is unmapped at shutdown. Idempotent.
@@ -177,8 +177,8 @@ bool SceneCopyPage(std::uint32_t physical_page);
 // The resolve target a guest resource address names, when it is one.
 bool ResolvedTargetFor(std::uint32_t object, ResolvedTarget* out);
 // The resolve target whose destination is the given *physical* page. A guest address is not an identity: 0xA6734000 and 0xE6734000 are the same physical
-// page seen through the 64 KB and 4 KB page views, and the title uses one alias in one zone and the other in the next (2026-10-21: the inset composite
-// matched in funpark and missed in the factory, which read its sheet as unmapped guest memory and went black). Callers pass an address already masked with
+// page seen through the 64 KB and 4 KB page views, and the title uses one alias in one zone and the other in the next (keyed by address, the inset
+// composite matched in funpark and missed in the factory, which read its sheet as unmapped guest memory and went black). Callers pass an address already masked with
 // 0x1FFFFFFF.
 bool ResolvedTargetForPhysical(std::uint32_t physical, ResolvedTarget* out);
 struct SceneBatch;
@@ -245,7 +245,7 @@ SceneFrame ConvertFrame(SceneBatchPtr batch, std::vector<ResolveMarker>* resolve
 // RT0 is 1040x584 and the frame is the output's size: a scene packet is stretched to fill the frame by scaling its viewport and scissor (see the
 // definition). The presenter's ComposeSceneFrame applies it to every packet of the frame's view; native_convert_stretch moves that to the converter.
 void StretchRt0ToFrame(thps::native_renderer::DrawPacket& packet, std::uint32_t frame_width, std::uint32_t frame_height);
-// native_convert_stretch (presenter-investigation-6 #4): the converters apply StretchRt0ToFrame to a scene packet bound for the frame's view, for
+// native_convert_stretch: the converters apply StretchRt0ToFrame to a scene packet bound for the frame's view, for
 // the output size, as they build it (DrawPacket::convert_stretch). The presenter publishes the view's target and the output size it composed the
 // last frame with (none: the converters stretch nothing); a packet converted against an older pair is put back by the presenter, so a change in
 // flight costs the presenter's own stretch, never a wrong one. Set by the presenter at session creation.
@@ -337,7 +337,7 @@ std::string DropCensusText();
 std::string RefusalCensusText();
 std::string PairCensusText();
 
-// native_engine_mesh_carry & 16 (the stamp-aware page clock; scoping note section 34): whether the native SetIndices / SetStreamSource bodies
+// native_engine_mesh_carry & 16 (the stamp-aware page clock): whether the native SetIndices / SetStreamSource bodies
 // run (guest_d3d_census_hooks.h), and their fence stamp: stores `value` into the guest word at `address` through the physical mapping, a
 // write to the page clock only when the word lies in a proved range; false when not taken (the caller stores it as the title does).
 bool EngineMeshStampClock() noexcept;

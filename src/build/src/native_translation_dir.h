@@ -12,14 +12,14 @@
 
 namespace thps::native_translation {
 
-// native_translation_dir -> the directory to search first. Empty stays empty (today's behaviour); an absolute value is used as is; a
+// native_translation_dir -> the directory to search first. Empty stays empty (the default behaviour); an absolute value is used as is; a
 // relative one is taken under the user data root (empty when there is no root to take it under).
 std::filesystem::path ResolveDirectory(std::string_view setting, const std::filesystem::path& user_data_root);
 
 // The first of `roots` holding a regular file `name`, or empty. The caller passes the roots in search order.
 std::filesystem::path FindArtifact(const std::vector<std::filesystem::path>& roots, std::string_view name);
 
-// recomp/config/native-pair-recipe-v1.tsv: "vertex_hash<TAB>pixel_hash<TAB>param_gen" (16 hex digits, 16 hex digits, -1 or the register).
+// src/config/native-pair-recipe-v1.tsv: "vertex_hash<TAB>pixel_hash<TAB>param_gen" (16 hex digits, 16 hex digits, -1 or the register).
 // Lookup by pair first, then by pixel stage alone (a pair no recipe row names, translated on a miss, still has its pixel shader's
 // register). A pixel stage whose rows disagree on the register has none (-1), as native_pair_translate.py refuses an ambiguous one.
 class ParamGenTable {

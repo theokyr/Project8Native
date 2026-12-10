@@ -34,8 +34,8 @@
 // mid-run pair: capture frame N, flip gpu_native_residency, capture the first
 // frame that renders in the new mode. Driving that from outside the process is
 // impossible - synthetic keypresses never reach the bind path on an unfocused
-// XWayland window, which is what blocked the earlier keypress-driven
-// gate - so --parity_toggle_schedule drives it in-process. Each entry is a
+// XWayland window, which is what blocked driving it by keypress - so
+// --parity_toggle_schedule drives it in-process. Each entry is a
 // number of seconds after the first presented guest frame; at that time the
 // harness captures, waits --parity_toggle_lead_frames guest frames, writes the
 // cvar through the same rex::cvar::SetFlagByName path the F5 bind uses (the
@@ -43,10 +43,10 @@
 // the second half of the pair.
 //
 // A toggle run produces cross-mode pairs ONLY. The full protocol also needs
-// same-mode control pairs, and parity_diff.py reports INCOMPLETE without them:
+// same-mode control pairs, and the pair diff reports INCOMPLETE without them:
 // take those from a second run (or a second --parity_capture_dir) with
 // --parity_capture_frames=N,N+4 at the same scene point. They must not share a
-// directory with toggle captures - parity_diff.py chunks every capture in the
+// directory with toggle captures - the pair diff chunks every capture in the
 // directory into adjacent pairs, so one control capture landing between a
 // site's two halves would mispair every site after it.
 //
@@ -83,7 +83,7 @@
 //
 // Named captures go to their OWN directory (--mark_screenshot_dir, default
 // <run dir>/marks) and their own marks.csv, never into the parity directory.
-// That is not tidiness: parity_diff.py chunks every capture in a directory into
+// That is not tidiness: the pair diff chunks every capture in a directory into
 // adjacent pairs, so one mark screenshot landing between a toggle site's two
 // halves would mispair every site after it.
 //
@@ -96,7 +96,7 @@
 // so this header does not need the target patch to build or run - an absent
 // target reads as its off mode. Toggle-pair captures are named and manifested
 // exactly like scheduled ones - only the manifest's trigger column distinguishes
-// them (toggle_before / toggle_after) - because parity_diff.py forms its pairs
+// them (toggle_before / toggle_after) - because the pair diff forms its pairs
 // by chunking captures in frame order, so any decoration that changed the
 // parsed mode or the sort key would mispair the sites.
 //

@@ -1636,8 +1636,7 @@ OnGuestOutput(const rex::graphics::NativeGuestOutputProbeContext &context,
           ++ordered_texture_seeds_since_output;
           // One copy, not 192 indexed stores. The two arrays have identical layout, so this is a
           // flat 768-byte move; the nested loop it replaces defeated vectorisation (6 is not a
-          // power of two and the array is 2D). Measured before this change: 4,581 seeds per report
-          // window, 34% of all drained events, inside ~2.1 ms per frame of drain time.
+          // power of two and the array is 2D). Seeds are a large share of all drained events.
           std::memcpy(block.dwords, lane.fetch_dwords, sizeof(block.dwords));
         }
         std::copy(std::begin(event.dwords), std::end(event.dwords),

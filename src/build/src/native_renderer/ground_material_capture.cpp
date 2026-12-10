@@ -82,8 +82,8 @@ DrawPacket adapt_ground_material_capture(GroundMaterialCapture c,ShaderArtifact 
             // fetch that sees a 2D resource gets a zero null cube, and those bytes are never
             // reinterpreted as cube faces.
             //
-            // Refusing instead stopped the whole frame. Every candidate frame of the
-            // 2026-10-16 factory run died here on
+            // Refusing instead stopped the whole frame. Every candidate frame died
+            // here on
             // "Ground material texture dimension: slot=3 binding=6 got_cube=0 expected_cube=1",
             // the catch in title_constant_order_bridge.cpp logged it and returned, and because
             // a refused capture publishes no packet the coordinator never saw a candidate at

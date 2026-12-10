@@ -1,4 +1,4 @@
-// Which draw entry point paints the title's menu: the census step of slice 3, measured rather than assumed.
+// Which draw entry point paints the title's menu, measured rather than assumed.
 //
 // Every draw the title issues passes one of three entry points: DrawIndexedPrimitive (sub_823B4710), DrawPrimitive (sub_823B4308)
 // and DrawPrimitiveUP (sub_823B42A8). Each call is counted under its shape: the entry point, primitive type, the count argument,

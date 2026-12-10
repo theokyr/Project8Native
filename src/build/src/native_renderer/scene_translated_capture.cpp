@@ -109,7 +109,7 @@ std::shared_ptr<const SharedFetchBlock> shared_fetch_block(const std::array<uint
 DrawPacket adapt_scene_translated_capture(SceneTranslatedCapture&& c, ShaderArtifact vertex, ShaderArtifact pixel) {
     // The index sequence arrives already triangulated (title_scene_indices.cpp decodes lists, strips and quad lists, 16- or 32-bit, with the
     // guest's index offset and clamp applied), so the packet takes any of those; requiring a 16-bit strip at offset 0 refused list draws whose
-    // bridge used to draw them (5271E66C354355CE/63A4C3C42DD46336, run pad-xlate8).
+    // bridge used to draw them (5271E66C354355CE/63A4C3C42DD46336).
     if (!c.native_indices || !c.abi || !c.frame || !c.order || (c.primitive != 4 && c.primitive != 6 && c.primitive != 13) ||
         (c.index_element_size != 2 && c.index_element_size != 4))
         throw Error(ErrorCode::invalid_input, "Scene translated source shape");
@@ -178,9 +178,8 @@ DrawPacket adapt_scene_translated_capture(SceneTranslatedCapture&& c, ShaderArti
     uint32_t highest = 0;
     if (c.base_vertex == 0 && c.native_indices->span != 0) {
         // The captured inputs only admit base vertex 0 and the decode recorded the span: the triangles are the indices as they are, copied whole
-        // instead of an index at a time with a running maximum (~4 cpu-s of the Deck's stream workers, dk304-cpu).
-        // assign, not resize and copy: the resize zero-filled what the copy overwrote (~0.95 ms a heavy frame of the stream workers,
-        // converter-investigation-2026-10-28.md #5a).
+        // instead of an index at a time with a running maximum.
+        // assign, not resize and copy: the resize zero-filled what the copy overwrote.
         const uint32_t* first = triangles.empty() ? nullptr : triangles.front().data();
         if (RenderSession::indices_by_reference_setting()) {
             // native_indices_by_reference: the triangles live in c.native_indices, which the packet keeps as indices_source below.
@@ -233,7 +232,7 @@ DrawPacket adapt_scene_translated_capture(SceneTranslatedCapture&& c, ShaderArti
     packet.pixel_constants = std::move(c.pixel_constants);
     // A stage that reads no float constant (the atmosphere's pixel stage, a depth pass's) still gets one register: the packet validator and the
     // backend's constant buffers expect a non-empty bank, and the program indexes nothing, so a zero register is never read. Without it the sky
-    // pairs (BAFD836703B3EE5A/59F026591AE87B4B with B1D8A40AFFC1CE16) were refused as "Unsupported vertex layout" (run pad-xlate11).
+    // pairs (BAFD836703B3EE5A/59F026591AE87B4B with B1D8A40AFFC1CE16) were refused as "Unsupported vertex layout".
     if (packet.vertex_constants.empty()) packet.vertex_constants.push_back({0, 0, 0, 0});
     if (packet.pixel_constants.empty()) packet.pixel_constants.push_back({0, 0, 0, 0});
     if (RenderSession::shared_fetch_block_setting()) {
@@ -276,7 +275,7 @@ DrawPacket adapt_scene_translated_capture(SceneTranslatedCapture&& c, ShaderArti
     }
     if (c.depth_control & 1u) {
         // Measurement: the stencilled draws (STENCIL_ENABLE), once per pair and state. The backend has no stencil writes; a sun-glare overlay
-        // masked by stencil drew over the whole frame (owner, pad-ntt138 packs 3-4, run orange138-2).
+        // masked by stencil drew over the whole frame.
         static std::atomic<uint32_t> logged{0};
         if (log_once(logged, 48u))   // every stencilled draw of four threads added here; quiet, a full counter is only read
             std::fprintf(stderr, "native stencil draw: vs=%016llx ps=%016llx depth=%08x ref=%08x mask=%x prim=%u %ux%u\n",
@@ -353,7 +352,7 @@ DrawPacket adapt_scene_translated_capture(SceneTranslatedCapture&& c, ShaderArti
     // The translated vertex stage computes UClamp(index + vertex_base_index, vertex_index_min, vertex_index_max) (the SDK's
     // StartVertexOrTessEvalShaderInMain), and the pixel stage scales each colour output by color_exp_bias[rt]
     // (spirv_translator_rb.cpp). Left zero, the first collapsed every vertex onto vertex 0 and the second made every pixel black and
-    // transparent - which is why translated draws were admitted, recorded and invisible (runs pad-xlate1, xlate1-nodepth). The
+    // transparent - which is why translated draws were admitted, recorded and invisible. The
     // packet's indices are already the guest's absolute indices into its own stream, so the range is the whole 24-bit index space,
     // as the SDK sets it for a non-clamped draw; the index needs no swap (native 16-bit indices, endian 0). The exponent bias is
     // 2^bias of RB_COLOR_INFO bits 20:25 as the SDK computes it. The scene targets measured so far carry colour word 0 (bias 0), so it
@@ -384,7 +383,7 @@ DrawPacket adapt_scene_translated_capture(SceneTranslatedCapture&& c, ShaderArti
     if (unclipped) {
         // The 8192-square viewport's NDC re-expressed over the target's own extent, so the viewport is the target: pixel p of the 8192 frame is
         // pixel p of the target either way, but the host-convention Y flip (scale[1] < 0) is about the viewport's centre, and about 8192's centre
-        // it put the movie's 584 rows at 7608..8192 - below the framebuffer, nothing rasterised (run fmv106-1). With k = 8192 / extent the map is
+        // it put the movie's 584 rows at 7608..8192 - below the framebuffer, nothing rasterised. With k = 8192 / extent the map is
         // s' = s k, o' = o k + (k - 1) unflipped and o k - (k - 1) flipped.
         for (int axis = 0; axis < 2; ++axis) {
             const float k = 8192.f / float(axis == 0 ? c.scissor[2] : c.scissor[3]);
@@ -446,7 +445,7 @@ DrawPacket adapt_scene_translated_capture(SceneTranslatedCapture&& c, ShaderArti
     // raster words it was built from. The SDK's own filler is the spec for these
     // fields, so a field that is wrong here is visible in one line instead of
     // inferred from a wrong pixel.
-    // Measurement: the skater clothing pair's block on every change (its shirt flickers while the cascades are stable, dv49 bursts): a
+    // Measurement: the skater clothing pair's block on every change (its shirt flickers while the cascades are stable): a
     // per-frame field the receivers share (viewport, NDC scale/offset, flags) is the receiver-side input left to check.
     if (c.vertex_shader_hash == 0xA6C61FE21ED264EEull && c.pixel_shader_hash == 0x737360EDE3DFF6C4ull) {
         static std::mutex change_mutex;
@@ -468,10 +467,10 @@ DrawPacket adapt_scene_translated_capture(SceneTranslatedCapture&& c, ShaderArti
     struct PairHash {
         std::size_t operator()(const std::pair<uint64_t, uint64_t>& p) const { return std::size_t(p.first * 0x9E3779B97F4A7C15ull ^ p.second); }
     };
-    // Hashed, not ordered: the std::set's tree walk every draw was ~0.4 cpu-s of the stream workers (converter-investigation-2026-10-28.md).
+    // Hashed, not ordered: the std::set's tree walk every draw was a measurable cost on the stream workers.
     thread_local std::unordered_set<std::pair<uint64_t,uint64_t>, PairHash> seen_here;
     // Looked up before inserting: emplace builds (allocates) a node before it finds the pair present, and frees it again - every draw
-    // (~2.8 cpu-s of the Deck's stream workers, dk304-cpu).
+    // (a measurable cost on the Deck's stream workers).
     const std::pair<uint64_t, uint64_t> pair_key{c.vertex_shader_hash, c.pixel_shader_hash};
     if (!first_sight_quiet_setting() && !seen_here.contains(pair_key) && seen_here.insert(pair_key).second) {
         static std::mutex dump_mutex;

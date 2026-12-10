@@ -1,11 +1,10 @@
-# Single source of the launcher v1 design tokens (plan 2026-11-16, section 2.4).
+# Single source of the launcher v1 design tokens.
 # tools/gen_tokens.py turns this into assets/ui/tokens-default.rcss and
 # tokens-hc.rcss and refuses to write either if a declared pair misses its ratio.
 # Colours are opaque #rrggbb only: no alpha text, ever.
 
 [themes.default]
-# Direction A "Crimson Night" (docs/p8-native/branding/launcher-style.html,
-# the owner's pick for v1): cool near-black neutrals, the mark's crimson
+# "Crimson Night": cool near-black neutrals, the mark's crimson
 # reserved for the one primary action, progress and the selected-tab / focus bar.
 bg-0 = "#0a0c11"        # window
 bg-1 = "#12151c"        # surface (content card, tab at rest)

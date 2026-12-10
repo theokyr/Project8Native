@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""thps_p8_launch preflight for the native translated shader set (first-launch translation plan, M5).
+"""thps_p8_launch preflight for the native translated shader set.
 
 Update-path gap U1: besides being self-consistent the active set must belong to THIS install. The
 supervisor compares the receipt's recorded recipe, translator, game-data and SDK identities with the
@@ -207,7 +207,7 @@ def main() -> int:
         g = stage(root, "sdk-match", placeholder)
         assert run(launcher, g, user_arg, install_files(g, sdk="abc1234")).returncode == 0
 
-        # 9. shader cooking (2026-11-20): a stage shipping the pipeline recipe and the cook tool needs this device's pipelines
+        # 9. shader cooking: a stage shipping the pipeline recipe and the cook tool needs this device's pipelines
         # cooked for the set (<user>/native-pipelines/<cook key>), or 78; the cook key is pinned against a Python implementation.
         shutil.rmtree(store)
         key = make_set(store)

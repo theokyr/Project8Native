@@ -2,8 +2,8 @@
 //
 // The guest D3D9-X runtime shadows GPU state in its device object, and that block is packed rather than indexed by D3DRS_*
 // value, so reading a state out of it needs the hardware layout. These extractors are transcribed from Xenia's register
-// definitions (`src/xenia/gpu/registers.h`: RB_COLORCONTROL, RB_COLOR_MASK, RB_BLENDCONTROL). The transcription, its source
-// path, and the evidence from this title's own state dump are in `recomp/facts/xenos-register-state-layout.md`.
+// definitions (`src/xenia/gpu/registers.h`: RB_COLORCONTROL, RB_COLOR_MASK, RB_BLENDCONTROL), checked against this title's own
+// state dump.
 //
 // Field names and bit positions match the hardware so a reader can check them against that document. Nothing here assumes
 // *where* in the guest device a state is stored - that is what `ui_state_probe` measures.

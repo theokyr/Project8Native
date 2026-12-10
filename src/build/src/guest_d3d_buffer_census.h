@@ -2,20 +2,20 @@
 //
 // WHY THIS EXISTS
 //
-// L2 in perf-experiments-report-2.md replaces the first-consumer fingerprint -
-// a content oracle, ~9.4 MB/frame of DRAM streaming on the thread that is 95.5%
-// of the frame - with the provenance oracle D3D9 already has: a 360 title must
+// The idea is to replace the first-consumer fingerprint - a content oracle
+// that streams megabytes per frame on the frame's busiest thread - with the
+// provenance oracle D3D9 already has: a 360 title must
 // Lock a vertex or index buffer to write it and Unlock when it is done.
 // UnleashedRecomp hooks exactly that on the same statically-linked library and
-// never hashes. The floor is 1.66 ms.
+// never hashes.
 //
 // It dies if THP8 never Locks: titles often allocate once and stream into the
-// buffer from engine code without re-entering D3D9-X, which is how D35 died.
+// buffer from engine code without re-entering D3D9-X.
 // So the first question is not "which function is Lock" but "does anything in
 // this library get called at buffer-write rates from the title at all". That is
 // a counting question, and this counts.
 //
-// CANDIDATE SELECTION - see deck-perf.md, "D3D9-X buffer-lifetime candidates"
+// CANDIDATE SELECTION
 //
 // D3D9-X is statically linked, so there are no import names. UnleashedRecomp's
 // buffer family gives the shape rather than the addresses: Lock takes four
@@ -27,8 +27,8 @@
 //
 // Deliberately NOT filtered by caller count. D3D9 methods are reached through
 // the device or resource vtable and the generated sources are full of indirect
-// calls, so the real entry point can have zero direct callers. The ledger in
-// deck-perf.md ranks these 88 by title-side callers; this file does not.
+// calls, so the real entry point can have zero direct callers. This file does
+// not rank these 88 by title-side callers.
 //
 // WHAT DISCRIMINATES, WITHOUT DISASSEMBLING ANYTHING
 //

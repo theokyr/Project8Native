@@ -3,8 +3,8 @@
 // The missing-material checker in the surface's own parameterisation (`native_missing_material_checker`).
 //
 // The screen-space checker (missing_material.frag) is a sticker on the window: its cells are 16 pixels of the frame, so on a floor or a wall seen at an
-// angle the pattern does not follow the surface and reads as noise laid over it rather than as the surface's material (owner, 2026-10-21: "checkerboards,
-// but they don't align to their faces properly"). This variant declares the family's own vec2 output - its first smooth vec2 varying, which is almost
+// angle the pattern does not follow the surface and reads as noise laid over it rather than as the surface's material (checkerboards
+// not aligned to their faces). This variant declares the family's own vec2 output - its first smooth vec2 varying, which is almost
 // always the texture coordinate - and sizes the cells by that varying's screen-space derivative, so the pattern is attached to the face:
 // perspective-correct, foreshortened with it, and about the same size on screen at any distance.
 //

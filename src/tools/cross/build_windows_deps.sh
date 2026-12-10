@@ -5,7 +5,7 @@
 #               serves the launcher (needs SDL_Renderer for RmlUi) and the game (the SDK builds SDL with render OFF; a superset build
 #               of the same source is ABI-compatible). On Linux the two need separate copies (launcher-lib/); a Windows folder cannot
 #               hold two SDL3.dll, and nothing needs two.
-#   SDL3_image  release-3.2.4, shared, stb backend (the Linux recipe, tools/build-container/build.sh build_deps)
+#   SDL3_image  release-3.2.4, shared, stb backend (the Linux recipe)
 #   FreeType    VER-2-13-2 (the Linux launcher's Ubuntu 24.04 libfreetype 2.13.2), static, no external codecs
 #   zlib        v1.3.1, static (the player's native inflate; Linux links the container's libz.a, 1.3)
 #

@@ -2,10 +2,10 @@
 #
 # THIS CONFIGURATION REACHES IN-GAME: title screen, menus, FMV playback,
 # real-time 3D rendering and audio, with saves written to XDG data.
-# Verified 2026-07-30 against rexglue-sdk 0.8.0 prebuilt, clang 22.1.6, RTX 3060.
+# Verified against rexglue-sdk 0.8.0 prebuilt, clang 22.1.6.
 #
 # Substitute your own dump path for REPLACE_ME. The image and the extracted
-# disc are the owner's own material and live in ignored paths.
+# disc are your own material and live in ignored paths.
 #
 # Run it with:
 #   LD_LIBRARY_PATH=<sdk>/lib ./thps_p8 --game_data_root=<extracted disc> \
@@ -28,53 +28,50 @@ file_path = "REPLACE_ME/sources/install-media/derived/disc/default.xex"
 out_directory_path = "../generated/default"  # relative to THIS file; ../generated is gitignored
 includes = []
 
-# Register-localization codegen flags. In-game profiling (2026-07-30) showed
+# Register-localization codegen flags. In-game profiling showed
 # gameplay is bound by a single guest thread at 99% of one host core while all
 # GPU/audio threads idle near 10%, so keeping guest registers in C++ locals
 # instead of the guest context struct is the highest-leverage speedup lead.
 #
-# ALL CURRENTLY OFF. First attempt (2026-07-30) enabled ctr_as_local,
+# ALL CURRENTLY OFF. A first attempt enabled ctr_as_local,
 # xer_as_local, cr_as_local, reserved_as_local and non_argument_as_local
 # together and the build died with SIGBUS ~14 s after launch, right after
 # pipeline-cache warmup. Bisect one flag at a time before re-enabling any.
 # skip_lr, skip_msr and non_volatile_as_local are additionally gated on the
 # setjmp/longjmp question: longjmp restores non-volatile registers from the
 # jmp_buf, and localizing them desynchronizes that path. setjmp is
-# corroborated at 0x82630550; the longjmp lead (0x826307A0) is unverified -
-# see facts/upstream-p8-config-claims.md.
+# corroborated at 0x82630550; the longjmp lead (0x826307A0) is unverified.
 #ctr_as_local = true
 #xer_as_local = true
 #cr_as_local = true
 #reserved_as_local = true
 #non_argument_as_local = true
-# `non_volatile_as_local` alone was measured on corrected 0.9.0-dev codegen on
-# 2026-08-23. Its isolated flag-off control reproduced the accepted binary
+# `non_volatile_as_local` alone was measured on corrected 0.9.0-dev codegen.
+# Its isolated flag-off control reproduced the accepted binary
 # byte-for-byte, but the localized build froze after Vulkan swapchain creation
-# with zero frame rows and peak zero draws. See disproved.md D27; do not enable.
+# with zero frame rows and peak zero draws. Do not enable.
 #non_volatile_as_local = true
-# synced_locals (SDK fork thp8/codegen-locals 47a8935; plan doc "2026-11-02 SDK fork round"): cr0-cr7 / ctr / XER in
-# locals that are seeded from ctx and written back wherever a whole-image analysis says ctx can be read. Needs the
-# thp8-main-bd833a2-locals-portable prefix (the stock CLI ignores the keys). The pair declares 826307A0 (setjmp: mfcr)
-# and 82630550 (longjmp: mtcr). Off until the dv481pl A/B and marks finish.
+# synced_locals (SDK fork branch thp8/codegen-locals): cr0-cr7 / ctr / XER in
+# locals that are seeded from ctx and written back wherever a whole-image analysis says ctx can be read. Needs an
+# SDK prefix built from that branch (the stock CLI ignores the keys). The pair declares 826307A0 (setjmp: mfcr)
+# and 82630550 (longjmp: mtcr). Off.
 #synced_locals = true
 #synced_locals_cr_save = [[0x826307A0, 0x82630550]]
 
-# V956 Deck GDB: this material wrapper resolves target zero at its slot +4
-# call. Owner-image instruction 8235687C loads the slot; 82356880 moves it to
+# This material wrapper can resolve target zero at its slot +4
+# call. Retail instruction 8235687C loads the slot; 82356880 moves it to
 # CTR, and 82356884 calls it. Guard the loaded value before mtctr, independently
 # of diagnostic build flags. Retail 823E9700 is the measured single-blr no-op.
-# Evidence: tmp/v956-null-dispatch/stdio.log; mapped image SHA256
-# c42cb78144c2ef40d97615279525f71c746ad647124f1293eb962711ee27fb0f.
 [[entrypoint.midasm_hook]]
 address = 0x82356880
 name = "ThpsP8RetiredMaterialDispatch"
 registers = ["r11"]
 after_instruction = false
 
-# Owner-derived job-dispatch pending-work scan backedge. The enqueue critical
+# Job-dispatch pending-work scan backedge. The enqueue critical
 # section has been released before this edge. Poll SDK cancellation without
 # changing CR6, guest registers, the branch, or the 200 ms termination policy.
-# See main-iteration-update-chain.md; this is not a global prologue hook.
+# This is not a global prologue hook.
 [[entrypoint.midasm_hook]]
 address = 0x82376208
 name = "ThpsP8JobDrainTerminationSafePoint"
@@ -83,7 +80,7 @@ after_instruction = false
 
 # Separate leaf group-completion spin. Local callers release enqueue/render
 # critical sections before waiting (or acquire them only after completion).
-# Same bounded SDK cancellation contract; see shutdown-job-drain.md.
+# Same bounded SDK cancellation contract.
 [[entrypoint.midasm_hook]]
 address = 0x821E6968
 name = "ThpsP8JobDrainTerminationSafePoint"
@@ -92,7 +89,6 @@ after_instruction = false
 
 # Exact float32 scaled-delta loads; callbacks are default-off register-only
 # experiments qualified by actual component dispatch and restored core ticket.
-# See physics-component-clock-seams.md for identity, gates and remaining clocks.
 [[entrypoint.midasm_hook]]
 address = 0x820CDD48
 name = "ThpsP8AdjustmentLoadedDelta"
@@ -108,7 +104,7 @@ after_instruction = true
 # V305 passive rotation capture: C84 is before f13 overwrite/clamp/helper;
 # CCC returns the actual R, EAC is the last matrix store before the shared EB0
 # label. AFTER EAC excludes inactive-axis branches directly to EB0.
-# Owner-image words: EC2D0032 (C84), 480D6F05 (CCC), 7DA059CE (EAC).
+# Image words: EC2D0032 (C84), 480D6F05 (CCC), 7DA059CE (EAC).
 [[entrypoint.midasm_hook]]
 address = 0x82113C84
 name = "ThpsP8RotationMatrixScalar"
@@ -212,7 +208,7 @@ name = "ThpsP8TraversalFeedback"
 registers = ["r1", "r24", "r31", "r11"]
 after_instruction = true
 
-# V304 passive primitive IO. Exact owner words 397E0010 / 997B0000;
+# V304 passive primitive IO. Exact image words 397E0010 / 997B0000;
 # callbacks read only, and preserve actual host FP state independently.
 [[entrypoint.midasm_hook]]
 address = 0x82453C50
@@ -609,12 +605,12 @@ after_instruction = true
 0x8247A720 = {}
 0x826307A0 = {}
 
-# Parent-extent assertions (2026-07-31). 126 of the original 178 forced
+# Parent-extent assertions. 126 of the original 178 forced
 # entries were MID-FUNCTION addresses per the image's own .pdata unwind
 # table (exception scope-table / continuation pointers found by the batch
 # data scan). Forcing them split ~70 parent functions, turning internal
 # branches into cross-function jumps - survivable with context-struct
-# registers, fatal under register localization (disproved.md D14). Assert
+# registers, fatal under register localization. Assert
 # the pdata extents instead so every such block stays internal. If any of
 # these addresses is ever truly entered indirectly at runtime, the runtime
 # FATAL will name it - re-add that one specifically.

@@ -45,7 +45,7 @@ struct RenderSessionOptions {
     bool pair_texture_trace=false;
     // The application's own native window (X11 window id on Linux) to present into. Non-null: the presenter creates no window of its own, so the title has exactly one window, with the
     // SDK's title bar and focus. Null: nothing to present into - refused unless allow_own_window is set, because a run that silently opened a second window looked exactly like a healthy
-    // run in the log (run trace2, 2026-10-20: two windows, a 1280x720 swapchain of its own, and no line saying so).
+    // run in the log (two windows, a 1280x720 swapchain of its own, and no line saying so).
     void* native_window=nullptr;
     // A Wayland application window (the SDK's SDL window on the wayland video driver): its wl_display and wl_surface, and how to read its size in pixels
     // (a Wayland surface has none to query). Set instead of native_window; the presenter then makes a VK_KHR_wayland_surface and opens no X display.
@@ -63,7 +63,7 @@ struct RenderSessionOptions {
     uint32_t inject_failure_every=0;
     // Measurement (native_gpu_draw_profile): every pass of each frame whose id is a multiple of this records a GPU timestamp after each draw
     // and the draw's samples passed (an occlusion query), and appends one line a draw to gpu_draw_profile_file
-    // (recomp/tools/gpu_draw_profile_report.py). Answers where the GPU time goes and how much each draw overdraws. 0 is off.
+    // Answers where the GPU time goes and how much each draw overdraws. 0 is off.
     uint32_t gpu_draw_profile_every=0;
     std::string gpu_draw_profile_file;
     // Measurement (native_batch_gpu_time_file): a timestamp before and after each submission batch (begin_submit_batch), read once the
@@ -106,7 +106,7 @@ struct RenderSessionOptions {
     // copy the block's slot names, and a draw without shader_controls binds one zero bool/loop block; 2 verifies every hit.
     uint32_t fetch_resident=0;
     // native_template_fetch_blocks (with lean_resident_memory): the draw templates' shared fetch blocks are bound from native_fetch_resident's
-    // resident copies (without its zero bool/loop block, and without turning native_shared_fetch_block on); 2 verifies (today's ring copy draws).
+    // resident copies (without its zero bool/loop block, and without turning native_shared_fetch_block on); 2 verifies (the ring copy draws).
     uint32_t template_fetch=0;
     // native_resident_table (with lean_resident_memory): the resident regions' identity lookups in flat open-addressed tables, not
     // std::unordered_map; 2 keeps both, compares every lookup and binds the map's answer.
@@ -149,7 +149,7 @@ struct RenderSessionOptions {
     uint32_t parallel_validate_helpers=0;
     // native_parallel_arena: helper threads that do the pass's packet-owned upload copies after recording (0: copied in each draw's turn).
     uint32_t parallel_arena_helpers=0;
-    // native_texture_dormant (transition-textures-2026-10-30.md): a resident texture image idle past the limit is kept, unpinned, under a weak
+    // native_texture_dormant: a resident texture image idle past the limit is kept, unpinned, under a weak
     // reference to its snapshot payload instead of destroyed; the same payload bound again while the snapshot lives revives it (no create,
     // upload or copy). 0 off, 1 on, 2 on and every revival checks the payload's hash against the one taken when the image went dormant.
     uint32_t texture_dormant=0;
@@ -160,19 +160,19 @@ struct RenderSessionOptions {
     bool payload_array_cache=false;
     // native_texture_upload_batch: a pass's new images are transitioned in one barrier each way and each image's levels copied in one call.
     bool texture_upload_batch=false;
-    // native_texture_upload_helper (last-mile-2026-10-30.md): a helper thread copies each new image's payload into its staging buffer and
+    // native_texture_upload_helper: a helper thread copies each new image's payload into its staging buffer and
     // records its barriers and copy into its own command buffer, submitted ahead of the pass's. 0 off, 1 on, 2 on and every copy checks the
     // payload's hash against the one taken at the bind.
     uint32_t texture_upload_helper=0;
-    // native_memo_preclear (entry-loss round, 2026-11-05): the translated binding memo table is cleared during a load screen (a pass of under
+    // native_memo_preclear: the translated binding memo table is cleared during a load screen (a pass of under
     // 64 packets after >= 1 s with no pass of 64+) once it holds at least this many memos, instead of at its 16,384 cap inside a level
     // entry's first present; every clear (the cap's too) hands the old table to a nice-19 thread to destroy. 0 off.
     uint32_t memo_preclear=0;
-    // native_texture_block_pool (entry-loss round, 2026-11-05): scene texture images come from a VMA pool that keeps this many blocks
+    // native_texture_block_pool: scene texture images come from a VMA pool that keeps this many blocks
     // allocated from the session's start, so a level entry's new images do not make (and a level change does not free) device memory
     // blocks. 0 off (the default heap).
     uint32_t texture_block_pool=0;
-    // native_texture_preupload (entry first-sight round, 2026-11-06): the textures native_texture_preconvert's replay prepares during a load
+    // native_texture_preupload: the textures native_texture_preconvert's replay prepares during a load
     // screen are offered here (offer_texture_preupload); in load-screen passes (under 64 packets, no pass of 64+ for 250 ms) the presenter makes
     // and uploads up to this many of their images a pass (the helper uploads them, as a bind's new image), held apart under the payload's
     // identity (a weak reference, so the CPU cache is not pinned) until a draw binds that payload: the bind then takes the image as its
@@ -181,57 +181,57 @@ struct RenderSessionOptions {
     // native_texture_preupload_mb: the held (not yet bound) images' payload budget; native_texture_preupload_keep_ms: how long after the last
     // upload unbound images are kept.
     uint32_t texture_preupload_mb=128,texture_preupload_keep_ms=5000;
-    // native_template_presenter_state (design B1, abstract-pipeline-coherence-2026-10-29.md section 14): the lean plan of a draw template's
+    // native_template_presenter_state: the lean plan of a draw template's
     // packet takes its binding memo and pipeline bundle from the template's presenter state when its stamps still hold, and (1, 2) binds the
-    // template's resident system block. 0 off, 1 on, 2 verify (today's path draws; the state's memo, bundle and resident bytes are compared
+    // template's resident system block. 0 off, 1 on, 2 verify (the plain path draws; the state's memo, bundle and resident bytes are compared
     // with it), 3 the lookups only (no resident system blocks).
     uint32_t template_presenter_state=0;
-    // native_sweep_candidates (losing-frames-2026-10-30.md): the per-pass session sweeps (the resident and payload idle scans, persistent-set
+    // native_sweep_candidates: the per-pass session sweeps (the resident and payload idle scans, persistent-set
     // retirement) walk only the entries a periodic full scan found old enough to go before the next full scan, and the dormant expiry scan
     // runs every fourth sweep (always when the dormant budget is exceeded). The same entries go at the same sweeps. 0 off, 1 on, 2 on and
-    // every sweep also runs today's full scan and counts (and removes) anything the candidate pass missed.
+    // every sweep also runs the full scan and counts (and removes) anything the candidate pass missed.
     uint32_t sweep_candidates=0;
-    // native_pipeline_prewarm (losing-frames-2026-10-30.md section 9): every pipeline the presenter creates is appended to
+    // native_pipeline_prewarm: every pipeline the presenter creates is appended to
     // pipeline_prewarm_file; a later session re-creates the file's pipelines on a nice-19 thread at session start, and a miss of the presenter's
     // own cache takes a ready one whose key (every creation input) and layout kind are equal. 0 off, 1 on, 2 verify (record and replay, but every
-    // miss still creates its pipeline as today; the prewarmed shader words are compared with the draw's).
+    // miss still creates its pipeline as without it; the prewarmed shader words are compared with the draw's).
     uint32_t pipeline_prewarm=0;
     std::string pipeline_prewarm_file;
     // Threads that re-create the file's pipelines at session start: 1 in a game session; the pipeline cook (thps_p8_pipeline_cook) uses
     // the machine's cores, since nothing else runs then.
     uint32_t pipeline_prewarm_threads=1;
-    // native_vk_pipeline_cache (pipeline-stall round, 2026-11-03): a VkPipelineCache every pipeline goes through, loaded from
+    // native_vk_pipeline_cache: a VkPipelineCache every pipeline goes through, loaded from
     // vk_pipeline_cache_file at session start and saved back by a nice-19 thread when it grew (and at session end). The driver checks the
     // file's header (vendor, device, cache UUID) and ignores data it cannot use, so a pipeline is the one the driver would make anyway.
     // 0 off, 1 on.
     uint32_t vk_pipeline_cache=0;
     std::string vk_pipeline_cache_file;
-    // native_seed_dir (seed round, 2026-11-04): a pipeline cache shipped with the stage, loaded read-only when vk_pipeline_cache_file does
+    // native_seed_dir: a pipeline cache shipped with the stage, loaded read-only when vk_pipeline_cache_file does
     // not exist yet (a fresh player). Its header must name this device and driver (vendor, device, pipelineCacheUUID), else it is ignored and
     // logged once. The first save writes the player's own file. Empty: none.
     std::string vk_pipeline_cache_seed_file;
     // native_pipeline_slow_log_us (measurement): a pipeline creation taking at least this long logs its wall / thread CPU time, major faults,
     // block reads and context switches with its shaders' digests. 0 off.
     uint32_t pipeline_slow_log_us=0;
-    // native_parallel_record (losing-frames-2026-10-30.md section 10): a pass of 512+ packets records its draws into Vulkan secondary command
+    // native_parallel_record: a pass of 512+ packets records its draws into Vulkan secondary command
     // buffers in contiguous chunks (two per recording thread) on the pass helpers and the presenter, executed in draw order from the primary
-    // inside a render pass begun for secondary contents. 0 off, 1 on, 2 verify (the loop records as today; the chunks are recorded too, never
+    // inside a render pass begun for secondary contents. 0 off, 1 on, 2 verify (the loop records as without it; the chunks are recorded too, never
     // executed, and what each draw sees bound is compared with the loop's).
     uint32_t parallel_record=0;
-    // native_ring_copy_async (presenter-parallelism round, 2026-11-02): a lean draw's block copies into its own ring reservation are recorded in
+    // native_ring_copy_async: a lean draw's block copies into its own ring reservation are recorded in
     // the commit and run on the pass helpers, handed over every ring_copy_batch packets while the presenter goes on with the loop, and joined
     // before the record chunks start. 0 off, 1 on, 2 on and every 8th copy's destination is compared with its source after the join.
     uint32_t ring_copy_async=0;
     uint32_t ring_copy_batch=128;
-    // native_lean_pre (lean-commit round, 2026-11-02): the packet-only part of each lean commit made on the pass helpers with the plans;
+    // native_lean_pre: the packet-only part of each lean commit made on the pass helpers with the plans;
     // 0 off, 1 on, 2 verify (remade in the commit and compared; the remade one used).
     uint32_t lean_pre=0;
-    // native_index_heap (presenter serial-work round 2): MB of the translated ring buffer given to the decodes' GPU index copies, written by the
+    // native_index_heap: MB of the translated ring buffer given to the decodes' GPU index copies, written by the
     // decoding thread; a lean draw whose indices are a view of its decode binds that copy instead of copying the view into the pass arena.
     // 0 off. index_heap_verify: every Nth bound copy is compared with the view's bytes (0 off).
     uint32_t index_heap_mb=0;
     uint32_t index_heap_verify=0;
-    // native_block_heap (presenter serial-work round 3): MB of the translated ring buffer given to the packets' guest blocks, written by the
+    // native_block_heap: MB of the translated ring buffer given to the packets' guest blocks, written by the
     // converting thread; a lean draw binds them in place instead of copying them into the ring. 0 off. block_heap_verify: every Nth eligible
     // draw's in-place blocks are compared with the copy, and the copy is bound (0 off).
     uint32_t block_heap_mb=0;
@@ -275,7 +275,7 @@ struct RenderPerformance {
     uint64_t lean_blocks_reused=0;   // native_lean_block_reuse: blocks a lean draw bound from an identical earlier draw's copy
     // native_translated_set_cache: translated draws whose set this pass already had, and those that allocated and wrote one.
     uint64_t translated_set_hits=0,translated_set_misses=0;};
-// native_descriptor_trace (descriptor-path diagnostic, 2026-11-08): the presenter's descriptor work by part - descriptor pool creation, set
+// native_descriptor_trace (diagnostic): the presenter's descriptor work by part - descriptor pool creation, set
 // allocation, descriptor writes, image view creation, scene image creation - as time, minor faults (getrusage around each call, only while
 // the trace is on) and calls, run totals read by the present timings.
 struct DescriptorTrace {
@@ -284,7 +284,7 @@ struct DescriptorTrace {
 };
 DescriptorTrace& descriptor_trace();
 bool& descriptor_trace_setting();
-// native_corun_idle bit 4 (diagnostic, scoping note section 51): every scene draw is recorded with an index count of 0 (the GPU draws nothing).
+// native_corun_idle bit 4 (diagnostic): every scene draw is recorded with an index count of 0 (the GPU draws nothing).
 bool& corun_zero_draws_setting();
 // native_present_mode (window-stalls lever 2, evidence only): 0 FIFO (the default, unchanged), 1 MAILBOX on the same images when the surface
 // supports it (else FIFO, logged).
@@ -305,7 +305,7 @@ public:
     RenderSession& operator=(const RenderSession&)=delete;
     // Continuation omits initial bytes and loads the last completed GPU targets.
     Image render_pass(PacketRefs packets, bool continue_attachments=false);
-    // The A/B switch for an experiment under measurement (native_ab_alternate flips it per present): code under test consults it beside its
+    // The comparison switch for an experiment under measurement (native_ab_alternate flips it per present): code under test consults it beside its
     // own option. On unless something turns it off.
     void set_experiment(bool on);
     // native_pipeline_prewarm's progress (the pipeline cook, thps_p8_pipeline_cook, waits on it): the file's pipelines kept, made and
@@ -457,7 +457,7 @@ public:
     bool failed() const;
     // Leave the terminal state. Waits for the device, drops the frame-local targets, links and the ledger the failed pass left half-built, and
     // starts clean; the device, queue, shaders and pipeline cache stay. The window needs a completed target, so the next pass that completes
-    // supplies it. One refused draw used to freeze the window for the rest of the process (run 88), because nothing could clear the state.
+    // supplies it. One refused draw used to freeze the window for the rest of the process, because nothing could clear the state.
     void recover();
     // Seal after the validated title graph's gamma submission completes.
     // Any later draw or retirement invalidates its presentation evidence.
@@ -482,7 +482,7 @@ void set_display_gamma_ramp(const std::array<std::uint16_t,768>& ramp);
 bool& display_gamma_enabled();
 // The same ramp on a host copy of a frame (RGBA8), so captures (marks, packs) show what the window shows. A no-op when it is off or unknown.
 void apply_display_gamma(std::vector<std::uint8_t>& rgba);
-// WindowPresenter::present's parts, summed in nanoseconds since start (window-stalls-2026-10-30.md): the XSync before the acquire, the
+// WindowPresenter::present's parts, summed in nanoseconds since start: the XSync before the acquire, the
 // vkAcquireNextImageKHR call(s), the blit's recording and vkQueueSubmit, and vkQueuePresentKHR (with the fence wait and queue idle on the
 // non-overlap path). Always counted (four clock reads a present); native_window_timing writes them to present.csv.
 struct WindowPresentSplit { uint64_t xsync_ns=0,acquire_ns=0,build_ns=0,present_ns=0,presents=0; };

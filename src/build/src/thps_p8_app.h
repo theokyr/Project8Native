@@ -176,13 +176,13 @@ inline bool ThpsP8NativeGuestOutputProbe(
 }
 #endif
 
-// The recomp_ui_seed package (recomp/fixtures/thp8_assets/recomp_ui_seed.json) registers a title-native THP8 settings state and adds its
-// row to the title's options menus - the in-game settings plan (roadmap D-04 / B1). Player settings moved to the launcher (1.0.0), so the
-// row is stale: owner rc12 pass 2026-11-26, "THP8 Options appears in settings menus sometimes".
+// The recomp_ui_seed package registers a title-native THP8 settings state and adds its
+// row to the title's options menus. Player settings moved to the launcher (1.0.0), so the
+// row is stale ("THP8 Options appears in settings menus sometimes").
 REXCVAR_DEFINE_BOOL(thp8_ui_seed, false, "Guest",
                     "Load the recomp_ui_seed package at the title-state boundary: a THP8 settings row in the title's options menus. "
-                    "Off: the package is not enqueued and the menus are the title's own (settings live in the launcher). Off since pb719ui: "
-                    "host and Deck runs log 'recomp_ui_seed not loaded', 0 faults.");
+                    "Off: the package is not enqueued and the menus are the title's own (settings live in the launcher); "
+                    "the log says 'recomp_ui_seed not loaded'.");
 #if defined(THPS_TITLE_STATE_DIAGNOSTICS)
 REXCVAR_DEFINE_BOOL(title_state_probe, false, "Guest",
                     "Diagnostic only: install the evidence-bound title-state "
@@ -504,7 +504,7 @@ class ThpsP8App : public rex::ReXApp {
     if (REXCVAR_GET(sdl_joystick_background_events)) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     // The X11 window id (upstream's NativeWindow::window for kX11 holds it as an integer, as the fork's handle did). A Wayland window (SDL's
     // wayland video driver, a desktop Wayland session) is a wl_surface instead and goes to the presenter's Wayland path: handing its pointer
-    // over as an X11 id was the rc5 desktop crash (BadWindow, resource id = the pointer's low bits, then SIGSEGV in libX11).
+    // over as an X11 id crashes the desktop build (BadWindow, resource id = the pointer's low bits, then SIGSEGV in libX11).
     void* native_window = nullptr;
     bool wayland_window = false, cocoa_window = false;
     if (auto window = GetUI().GetNativeWindow(); window) {
@@ -580,7 +580,7 @@ class ThpsP8App : public rex::ReXApp {
     // timer_queue_blocking_wait (SDK patch 0027) never took effect here: the TimerQueue thread starts at static
     // initialisation, before the command line is parsed, and enters its spin wait with an empty queue and no deadline. The
     // strategy is chosen per wait call, and the native build queues no guest timer, so that first call spins for the whole
-    // session (~0.16 CPUs, ~900 wakes/s; energy round 2026-11-01, ab459-x-1 perf). One no-op timer due now returns it from
+    // session. One no-op timer due now returns it from
     // that call; its next wait reads the cvar and blocks. Nothing else changes: the flag's default (false) keeps the spin.
 #if !defined(THPS_P8_SDK_UPSTREAM)
     if (REXCVAR_GET(timer_queue_blocking_wait)) {
@@ -774,9 +774,9 @@ class ThpsP8App : public rex::ReXApp {
 
     // The developer console layer. Entirely inert unless --dev_console is set:
     // no guest function is hooked, no launch command runs, and the run is
-    // byte-identical to one built without these headers. That is the standing
-    // rule for anything that can touch guest behaviour in this project, and it
-    // is what keeps the existing perf gates valid across this change.
+    // byte-identical to one built without these headers. That is the rule for
+    // anything that can touch guest behaviour in this project, and it keeps
+    // existing performance measurements valid across this change.
     if (REXCVAR_GET(dev_console)) {
       thps::probe::SetRuntime(runtime());
       // OnPreSetup appended a disconnected driver to the title's input system.
@@ -1113,8 +1113,8 @@ class ThpsP8App : public rex::ReXApp {
     if (auto set = settings.SetText(rex::SettingLayer::kTitle, "gpu.driver", "none"); !set) {
       REXLOG_WARN("thps_p8: gpu.driver not set: {}", set.error().GetDescription());
     }
-    // The fork's log line, "[YYYY-MM-DD HH:MM:SS.mmm] [level] [logger] [tNNN] msg", so recomp/tools (late_census, product_metric,
-    // ...) read an upstream run.log without upstream_log_to_fork.py. Title layer: a config file or --log.pattern still overrides.
+    // The fork's log line, "[YYYY-MM-DD HH:MM:SS.mmm] [level] [logger] [tNNN] msg", so log-reading tools
+    // read an upstream run.log without conversion. Title layer: a config file or --log.pattern still overrides.
     // Applied with the other startup-only log settings after OnConfigure (App::Init -> ApplySettled, before the file opens).
     if (auto set = settings.SetText(rex::SettingLayer::kTitle, "log.pattern", "[%Y-%m-%d %H:%M:%S.%e] [%l] [%n] [%j] %v"); !set) {
       REXLOG_WARN("thps_p8: log.pattern not set: {}", set.error().GetDescription());
@@ -1174,7 +1174,7 @@ class ThpsP8App : public rex::ReXApp {
 
   // Shutdown, before the SDK unloads the title runtime (TitleApp::OnStop -> Unload, ahead of OnShutdown). Detached host threads of the
   // native renderer read guest memory (the seed residency poll, the texture preconvert's source hashes, ...); Unload unmaps it under them,
-  // and every cp-route exit of the ported build faulted (q625/q627/q628, 2 crash reports a run - a crash dialog on a player's quit). The
+  // and every exit of the ported build faulted (a crash dialog on a player's quit). The
   // fork never unmapped guest memory before the process ended, so the process ends here, as it effectively did there: logs and the
   // measurement files flushed, then _Exit - the kernel takes the mappings, the threads, the Vulkan device and the window. Nothing is
   // persisted later in the SDK's teardown (settings are not written back; the pipeline cache saves as it goes). A launch that never
@@ -1197,7 +1197,7 @@ class ThpsP8App : public rex::ReXApp {
     // The fork's app ended with the title's main thread; so does this one (no restart prompt).
     try { REXLOG_INFO("title-state shutdown lifecycle: guest_exit_hook_entered reason={}", static_cast<int>(reason)); }
     catch (...) {}
-    // Guest memory goes away in the teardown that follows: the detached first-view seed threads stop reading it first (q625/q627 exit fault).
+    // Guest memory goes away in the teardown that follows: the detached first-view seed threads stop reading it first (else the exit faults).
 #if defined(THPS_NATIVE_REPLACEMENT)
     thps::native_scene_draw::QuiesceFirstViewSeed();
 #endif
@@ -2097,7 +2097,7 @@ class ThpsP8App : public rex::ReXApp {
         });
   }
 
-  // Tier 2 of the fallback contract (native-renderer/design.md section 4):
+  // Tier 2 of the fallback contract:
   // F5 flips the master residency cvar mid-run, so one run can produce the
   // toggle pairs the parity protocol grades against. The cvar is latched once
   // per frame at IssueSwap on the CP thread inside rexgpu-xenos - this bind
@@ -2111,8 +2111,8 @@ class ThpsP8App : public rex::ReXApp {
   // worker thread, so a scripted residency toggle and a human F5 press are
   // byte-for-byte the same event. --parity_toggle_cvar may instead name another
   // boolean cvar for an isolated sub-lever gate. This matters because synthetic
-  // keypresses cannot reach the F5 bind at all on an unfocused window
-  // (m2-results.md "Anomalies"). The bind stays for humans.
+  // keypresses cannot reach the F5 bind at all on an unfocused window.
+  // The bind stays for humans.
   //
   // The lambda is deliberately captureless: a gdb-driven fallback calls it by
   // its mangled name when neither a keypress nor a schedule is available. The

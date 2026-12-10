@@ -87,17 +87,15 @@ REX_EXTERN(sub_823C1378);
 REXCVAR_DEFINE_BOOL(native_d3d_binder, true, "Native",
                     "With native_d3d_draw: the shader binder (sub_823C28D8) natively - its device writes, the default-constant observers, "
                     "the guest's in-place check and patch, copy load and Hi-Z evaluation - without the default-constant and microcode "
-                    "packets. The two-bin-group mode (+10808 & 0x40) keeps the guest's binder. See notes/native-renderer/d3d-binder-spec.md.");
+                    "packets. The two-bin-group mode (+10808 & 0x40) keeps the guest's binder.");
 
 REXCVAR_DEFINE_BOOL(native_d3d_draw, true, "Native",
                     "The draws' bodies (sub_823B4710 indexed, sub_823B4308 not) without their command-ring work: the dirty masks are consumed as the title's commit "
                     "does - the observers fed directly, the shader binder and the Hi-Z/tiling emitter run as the guest's - and no draw packet "
-                    "is written (nothing reads the ring without GPU emulation). The tiling path keeps the guest's body. See "
-                    "notes/native-renderer/d3d-api-inventory.md.");
+                    "is written (nothing reads the ring without GPU emulation). The tiling path keeps the guest's body.");
 REXCVAR_DEFINE_BOOL(native_walk_run_census, false, "Native",
                     "Measurement: at each native draw commit, which dirty groups are clean and whether the program pair equals the walk's "
-                    "previous draw's (the ceiling of capturing per-draw state once per run of draws sharing it); a log line every 2^20 draws. "
-                    "Walk round 2026-11-01.");
+                    "previous draw's (the ceiling of capturing per-draw state once per run of draws sharing it); a log line every 2^20 draws.");
 
 namespace {
 // rldicr rA,rS,sh,me: rotate left, keep bits 0..me (big-endian bit numbering, bit 0 the most significant).
@@ -115,7 +113,7 @@ void GuestCall(PPCContext& ctx, std::uint8_t* base, void (*function)(PPCContext&
   thps::native_scene_draw::ResumeDrawHold();
   ctx.r1.u32 = sp;
 }
-// The shader binder sub_823C28D8 (d3d-binder-spec.md, section 2) without its command-ring packets: the LOAD_ALU_CONSTANT runs of the
+// The shader binder sub_823C28D8 without its command-ring packets: the LOAD_ALU_CONSTANT runs of the
 // default constants (their observer, ObserveDefaults, still runs: it is what the hook on 823C26D8 did), the PS and VS IM_LOADs and the
 // kicks. The in-place check and patch (823C2790), the ring-copy load (823C2578, which also patches the copy the capture reads) and the
 // Hi-Z evaluation (823C1378) run as the guest's. Returns false, having written nothing, when the guest binder must run (the two-bin-group
@@ -290,54 +288,53 @@ bool NativeDrawCommit(PPCContext& ctx, std::uint8_t* base) {
 REXCVAR_DEFINE_BOOL(guest_job_pulse_async, true, "Native",
                     "The job system's submit pulse (sub_821E6590: PulseEvent on the job workers' manual-reset event, inside the queue lock) "
                     "sets the event at once and a helper resets it 10 us after the latest set, instead of the SDK's Pulse yielding and "
-                    "sleeping ~65 us with the lock held (main-thread-investigation-2026-10-28.md).");
+                    "sleeping with the lock held.");
 REXCVAR_DEFINE_BOOL(guest_job_wake_one, true, "Native",
                     "The job workers' idle wait (sub_821E63F0: while the queue is empty, a 5 ms wait on the workers' manual-reset event) waits on "
-                    "a native count that each submit (sub_821E6590) raises by one, so a submit wakes one worker, not all four "
-                    "(main-thread-pinned-2026-10-28.md fix 6). The title's 5 ms loop, its queue test and its stop flag are kept.");
+                    "a native count that each submit (sub_821E6590) raises by one, so a submit wakes one worker, not all four. "
+                    "The title's 5 ms loop, its queue test and its stop flag are kept.");
 REXCVAR_DEFINE_BOOL(guest_anim_inline, false, "Native",
                     "The anim dispatcher (sub_823760D0) runs every task on the main thread: its script-global lookup of 0x4A8E6BFC (the title's "
-                    "threaded-anim switch) answers 0. The few tasks it queued were ~0.02 ms of worker work that main spun ~1-1.4 ms a heavy frame "
-                    "waiting for (decomp-speed-leads-2026-10-28.md L2).");
+                    "threaded-anim switch) answers 0. The few tasks it queued were little worker work that main spun far longer a heavy frame "
+                    "waiting for.");
 REXCVAR_DEFINE_BOOL(guest_cull_inline, false, "Native",
                     "The main view's cull (sub_82365858) runs its helper's share on the main thread: the title's switch at 0x826E5F90 is set to 0 "
-                    "before each call, so sub_82365788 calls the helper's body directly and main does not wait for a worker (L1).");
+                    "before each call, so sub_82365788 calls the helper's body directly and main does not wait for a worker.");
 REXCVAR_DEFINE_BOOL(guest_cull_census, false, "Native",
                     "Counts what the title's view cull (sub_82365858) hands the walk, per view kind: the five visible lists' lengths, the "
                     "occluders the view kept (+520) against the script cap max_occluders (0x826E5E84, read by sub_82361030), and the "
-                    "screen-size threshold in effect (0x826E5F94, radius / distance, 0.015 in the image). Logs only, every 600 main-view culls "
-                    "(abstract-workload-platform-2026-10-29.md).");
+                    "screen-size threshold in effect (0x826E5F94, radius / distance, 0.015 in the image). Logs only, every 600 main-view culls.");
 REXCVAR_DEFINE_DOUBLE(guest_cull_size_scale, 0.0, "Native",
-                      "VISUAL, owner decision: multiplies the title's own screen-size cull threshold (0x826E5F94: an item whose bounding radius / "
+                      "VISUAL: multiplies the title's own screen-size cull threshold (0x826E5F94: an item whose bounding radius / "
                       "eye distance is below it is not drawn; read by sub_82365858 and its helper sub_82363E98, every view) before each cull. "
                       "1.5 culls items up to 1.5x as large on screen as the title does. Items flagged 0x48 are exempt in the title. 0: the "
                       "title's value, untouched.");
 REXCVAR_DEFINE_UINT32(guest_max_occluders, 80, "Native",
-                      "Owner-approved default 80 (ab411: heavy views 57.0 -> 58.1 fps, marks clean). The answer to sub_82361030's lookup of the script global max_occluders (0x01E400EF, returning to "
+                      "Default 80 (faster heavy views, no visible change). The answer to sub_82361030's lookup of the script global max_occluders (0x01E400EF, returning to "
                       "0x82361068), i.e. how many of the level designers' occluder quads a view keeps (the title's table holds 80). More quads "
                       "hide more items that lie wholly behind one. 0: the title's script value.");
 REXCVAR_DEFINE_UINT32(guest_async_poll_block_ms, 2, "Native",
                       "The async file poller thread (sub_823A4700: poll the request queue, then test its stop event with a 0 ms wait, forever) waits "
-                      "this many ms on the stop event after a poll that found the queue empty, instead of spinning (~0.085 CPUs always runnable, "
-                      "decomp-speed-leads-2026-10-28.md L4). 0 keeps the title's loop.");
+                      "this many ms on the stop event after a poll that found the queue empty, instead of spinning (a CPU share always runnable). "
+                      "0 keeps the title's loop.");
 REXCVAR_DEFINE_UINT32(guest_job_wait_block, 20, "Native",
                       "The job-group wait (sub_821E6928: spin until a job's busy count is 0) spins this many us, then sleeps until a job worker "
                       "leaves the queue lock (sub_821E5880, after its busy-count decrements) or 1 ms passes, and tests again; the safe point runs "
-                      "after every test. The render worker and the all-jobs form (-1) keep the title's spin. ~1.1 ms of the main thread's CPU a "
-                      "heavy frame held a shared CPU for no work (walk-investigation-7 #5). 0: off.");
+                      "after every test. The render worker and the all-jobs form (-1) keep the title's spin. The spin held a "
+                      "shared CPU for no work. 0: off.");
 REXCVAR_DEFINE_UINT32(guest_job_idle_block, 0, "Native",
                       "The job workers' idle test (sub_821E63F0) after a pass that ran no job while the pool still holds jobs (taken by another "
                       "worker, or waiting on a group): the title returns at once and the worker re-takes the queue lock and re-scans, a hot loop "
-                      "(at a level entry two workers inflate the level's streamed files while the other two spin ~0.3 CPU-s on the lock in the "
-                      "first 500 ms, engine-render-hook-scoping section 35). With this, such a worker sleeps until a submit (sub_821E6590) or a "
+                      "(at a level entry two workers inflate the level's streamed files while the other two spin on the lock in the "
+                      "first 500 ms). With this, such a worker sleeps until a submit (sub_821E6590) or a "
                       "retire (the queue-lock leave after a pass that ran jobs) changes the queue, or this many us pass, then tests as the title "
                       "does. 0: off.");
 REXCVAR_DEFINE_UINT32(guest_job_lock_spin, 0, "Native",
                     "The job queue's critical section (sub_821E5818: RtlInitializeCriticalSectionAndSpinCount(cs, 4096)) spins this many "
                     "locked compare-exchanges before it waits in the kernel, rounded up to 256 (the SDK packs it /256 into the header); 0 "
-                    "keeps the title's 4096. The four job workers spin ~3.3 ms a heavy frame on it (walk-investigation-4).");
+                    "keeps the title's 4096. The four job workers spin measurably on it a heavy frame.");
 REXCVAR_DEFINE_UINT32(native_draw_caller_census, 0, "Native",
-                      "Engine-render-hook scoping (2026-11-05): per guest draw, the return-address chain, the walk item and its mesh / matrix / light "
+                      "Per guest draw, the return-address chain, the walk item and its mesh / matrix / light "
                       "words, the stream override and the world-matrix hash (draw_caller_census.h), for frames of at least "
                       "native_draw_caller_census_min_draws draws, in bursts; the number of frames to write. 0 = off.");
 REXCVAR_DEFINE_UINT32(native_draw_caller_census_min_draws, 1500, "Native", "native_draw_caller_census: the fewest draws a written frame has.");
@@ -731,7 +728,7 @@ extern "C" REX_FUNC(sub_823B4710) {
   thps::draw_caller_census::Note(thps::draw_caller_census::kIndexed, ctx, base, ctx.r7.u32);
   thps::menu_census::NoteDraw(thps::menu_census::kIndexed, ctx, base, ctx.r4.u32, ctx.r7.u32, ctx.r5.u32);
   thps::native_scene_draw::TraceIndexed(ctx.r3.u32, ctx.r4.u32, ctx.r5.u32, ctx.r6.u32, ctx.r7.u32);
-  // The V1696 contract diff's dump (native_texture_dump_family). It sits above the native_scene_path gate on purpose: the emulated build
+  // The contract diff's dump (native_texture_dump_family). It sits above the native_scene_path gate on purpose: the emulated build
   // declares the same family and the same draw, and the two dumps are the same measurement at the same boundary.
   thps::native_scene_draw::DumpDrawInputs(ctx.r3.u32, ctx.r4.u32, ctx.r5.u32, ctx.r6.u32, ctx.r7.u32);
   {
@@ -740,7 +737,7 @@ extern "C" REX_FUNC(sub_823B4710) {
     if (ctx.r3.u32 != 0u) std::memcpy(&raw, base + ctx.r3.u32 + 12168u, sizeof(raw));
     const std::uint32_t rt0 = __builtin_bswap32(raw);
     // native_draw_hook_census off: none of this hook's counting (the rt draw census, the rt census interval's indexed counts, the logged
-    // first draws) - shared atomics on every draw of the walk, feeding logs only (walk-investigation-3 #4).
+    // first draws) - shared atomics on every draw of the walk, feeding logs only.
     static const bool census = REXCVAR_GET(native_draw_hook_census);
     auto& interval = thps::native_rt_census::Current();
     if (census) {
@@ -835,7 +832,7 @@ extern "C" REX_FUNC(sub_823B4308) {
 // The job system's submit pulse (sub_821E6590 -> sub_823A9E68 -> NtPulseEvent(*0x82732038)), called for every job submit with the queue's
 // critical section held. The event is the workers' (CreateEvent manual reset, sub_821E6498); they wait on it with a 5 ms timeout while the
 // queue is empty. The SDK's Pulse is Signal, sched_yield, nanosleep(10 us), Reset - ~65 us of the main thread asleep with the lock held at
-// every submit, with the woken workers spinning on that lock (main-thread-investigation-2026-10-28.md). guest_job_pulse_async: the event is
+// every submit, with the woken workers spinning on that lock. guest_job_pulse_async: the event is
 // set here (the waiters wake at once) and a helper resets it at least 10 us after the latest set, so it stays signalled as long as the SDK's
 // window; a worker that reaches its wait inside it passes and finds the queue as it would after a wake.
 namespace {
@@ -1108,7 +1105,7 @@ extern "C" REX_FUNC(sub_82216E58) {
 }
 // guest_cull_inline: only sub_82365858 and sub_82365788 read the switch; it is stored before each cull, so nothing else that sets it wins.
 namespace {
-// guest_cull_census: sub_82365858(r3 = cull tree, r4 = view). The view (cand_c1_c1b_82365858.cpp's view_block): +520 occluder_count (-1 for a
+// guest_cull_census: sub_82365858(r3 = cull tree, r4 = view). The view block: +520 occluder_count (-1 for a
 // view that takes none), +548 heads[5] (output_cell {object, next}; the list is heads[i].next ...), +588 kind (3 = the main view, which may
 // share its nodes with the helper; its lists are complete when the call returns).
 struct CullCensus {
@@ -1166,7 +1163,7 @@ void CountCull(std::uint8_t* base, std::uint32_t view) {
 // view, *(r3) of sub_8235A6C0, is one of the main walks' views). The object being drawn at such a filing is one of the arguments of the render calls
 // above it (sub_823526A0, sub_8235DD48, sub_8235D948/D748/D4A0/D200), kept per thread; each is remembered as a water candidate. After
 // each main-view cull (sub_82365858, view kind 3) the whole cull tree is walked again, read-only, and every cull entry whose object is a
-// water candidate is put through the title's per-entry tests (cand_c1_c1b_82365858.cpp): the node visit (sub_82363A00's list),
+// water candidate is put through the title's per-entry tests: the node visit (sub_82363A00's list),
 // the layer mask, the screen-size threshold, the view planes (the title's own sub_82363AC8, with the view's planes in v64-v69 as the cull
 // keeps them) and the occluders, and looked up in the view's visible list for its kind. A line is logged whenever an entry's outcome changes.
 REXCVAR_DEFINE_BOOL(native_water_cull_log, false, "Native",
@@ -1664,7 +1661,7 @@ extern "C" REX_FUNC(sub_822163F0) {
 
 // guest_async_poll_block_ms: the title's loop, `do sub_823A3228(mgr) while (sub_823A9DE8(stop, 0) != 0); sub_823AA258();`, with the stop wait
 // given a timeout when the poll found the queue empty ([[mgr+560]+12] == 0, the test sub_823A3228 returns on at once). A request queued while
-// the thread waits is polled at most that late; a busy queue polls as before. 2 by default (ab389, ab390: +0.7 fps on the heavy views).
+// the thread waits is polled at most that late; a busy queue polls as before. 2 by default (slightly faster heavy views).
 extern "C" REX_FUNC(sub_823A4700) {
   static const std::uint32_t block_ms = REXCVAR_GET(guest_async_poll_block_ms);
   if (block_ms == 0u) {
@@ -1744,7 +1741,7 @@ extern "C" REX_FUNC(sub_821E5818) {
   REXLOG_INFO("job queue lock: spin byte {} (was 16, the title's 4096)", packed);
 }
 
-// guest_native_inflate (engine-render-hook-scoping section 36): the title's raw-deflate inflate natively.
+// guest_native_inflate: the title's raw-deflate inflate natively.
 //
 // sub_821E5410(src r3, src_len r4, dst r5, dst_size r6) -> r3 = bytes written, or the block decoder's error (1 / 2) - its one caller,
 // the inflate job sub_8239F020 (src / dst / sizes from the archive directory entry, sub_8239F170), discards it. It takes a 0x24440-byte
@@ -1755,8 +1752,8 @@ extern "C" REX_FUNC(sub_821E5818) {
 // never read by a later call except through a distance past the output, which zlib refuses. native_inflate.h has the decoder side.
 REXCVAR_DEFINE_UINT32(guest_native_inflate, 0, "Native",
                       "The title's raw-deflate inflate (sub_821E5410: gzip 1.2.4's inflate on a pooled state; the job workers inflate a level's "
-                      "streamed files with it at the load screen and in the first 500 ms after a zone entry, engine-render-hook-scoping sections "
-                      "35-36) natively with zlib. 1: native, and the title's function for any stream zlib rejects or where the title's own "
+                      "streamed files with it at the load screen and in the first 500 ms after a zone entry) "
+                      "natively with zlib. 1: native, and the title's function for any stream zlib rejects or where the title's own "
                       "decoder would differ (huft area overrun, an in-place source tail past its 72 KB copy buffer, an overlap it would clobber). 2: "
                       "check - both run, the title's result is kept, output bytes, return values and the title's table offsets are compared "
                       "and logged. 0: off.");

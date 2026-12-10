@@ -95,7 +95,7 @@ inline bool fill_pipeline_cache_key(
     stencil(p.stencilFrontFace);stencil(p.stencilBackFace);
     u32(p.multisampling.sampleCount);u32(p.multisampling.sampleLocationsEnabled);
     // The locations only when they are in effect, and the targets only up to the count (both counts are in the key): every draw wrote all of
-    // them, most of a kilobyte key, rebuilt and hashed a draw (fill_pipeline_cache_key 9% of the presenter, cpuprof158-1).
+    // them, most of a kilobyte key, rebuilt and hashed a draw (fill_pipeline_cache_key was a visible share of the presenter).
     if(p.multisampling.sampleLocationsEnabled)for(const auto& xy:p.multisampling.sampleLocations) {u32(xy.x);u32(xy.y);}
     u32(p.alphaToCoverageEnabled);u32(p.primitiveTopology);u32(p.cullMode);u32(p.fillMode);u32(p.frontFace);
     u32(p.renderTargetCount);
@@ -165,7 +165,7 @@ inline uint64_t pipeline_cache_key_hash(const PipelineCacheKey& key) noexcept {
     return hash;
 }
 
-// native_pipeline_prewarm (losing-frames-2026-10-30.md section 9): a key read back into the descriptors it spells out, so a pipeline seen in an
+// native_pipeline_prewarm: a key read back into the descriptors it spells out, so a pipeline seen in an
 // earlier session can be created again before a draw asks for it. Schema 2 only, and only keys whose shader code is named by its digest (the
 // words themselves come from the prewarm file, looked up by that digest). The arrays the descriptors point at live in this object: it moves (every
 // container keeps its storage on a move) but does not copy. decode_pipeline_cache_key returns false for anything it cannot read; a caller re-encodes

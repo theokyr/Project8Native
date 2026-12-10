@@ -122,18 +122,16 @@ const std::vector<std::pair<std::string, std::string>>& Settings::PerformanceFla
       {"gpu_native_prefetch", "true"},
       {"gpu_native_prefetch_reuse", "true"},
       {"gpu_native_prefetch_hash_async", "true"},
-      // REVOKED 2026-08-25. gpu_deferred_submit_async records and submits the
+      // REVOKED. gpu_deferred_submit_async records and submits the
       // deferred Vulkan stream on a helper thread while the command processor
       // parses the next submission. IssueSwap hands the swap texture view to
       // the presenter without joining that helper, so a frame can be presented
       // while the command buffer that writes it is still being recorded - the
       // presented image is assembled from two frames, with a horizontal seam.
-      // Localized by single-lever bisection on the development PC under vsync ON:
-      // stock PASSES, stock plus this flag FAILS, and the same pair with the
-      // six residency levers present behaves identically. Every gate that ever
-      // measured this flag ran --vsync=false, which is not the path players
-      // execute. See deck-perf.md, "Deferred Vulkan submission tears the
-      // presented frame".
+      // Localized by single-lever bisection under vsync ON: stock passes,
+      // stock plus this flag fails, and the same pair with the six residency
+      // levers present behaves identically. Measurements of this flag had run
+      // --vsync=false, which is not the path players execute.
       // The revoked entry was gpu_deferred_submit_async = true.
       {"gpu_texture_key_compact_hash", "true"},
       {"gpu_native_index", "true"},
@@ -160,17 +158,14 @@ const std::vector<std::pair<std::string, std::string>>& Settings::PerformanceFla
       // unconditionally. Correct by construction - the bytes copied are the
       // bytes the emulated path would have uploaded - and it removes the
       // mid-frame dedup-miss uploads that were breaking render passes.
-      // Measured -0.143 ms (-0.78%) on the Funpark gate, with
-      // render_pass_begins -26% and vk_pipeline_barriers -28%.
+      // It cuts render pass begins and pipeline barriers by about a quarter.
       {"gpu_native_hash_min_bytes", "99999999"},
       // Splits the frame-ahead snapshot fingerprint into two waves: a prefix
       // handed to the hash helper mid-frame, the remainder posted at swap. The
-      // job used to be posted at swap with about 818 us of cover for 1,490 us
-      // of work, so the first draw of the next frame idled ~672 us joining it
-      // - on the thread that is 95.5% of the frame. Nothing is skipped and
-      // mandatory first-consumer validation is untouched. Measured
-      // -0.375 ms (-1.98%) over eight runs an arm with CPU per frame flat, and
-      // S17 whole-window parity passed on Funpark and Houses.
+      // job used to be posted at swap with less cover than its work, so the
+      // first draw of the next frame idled joining it - on the thread that is
+      // nearly all of the frame. Nothing is skipped and mandatory
+      // first-consumer validation is untouched; whole-window parity holds.
       {"gpu_native_prefetch_hash_early", "true"},
       {"gpu_native_range_head_prefetch", "true"},
       // Constant uploads retain their existing byte packing, but descriptor

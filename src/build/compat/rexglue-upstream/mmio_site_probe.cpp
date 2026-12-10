@@ -1,5 +1,5 @@
 // The four accesses the fork's codegen dispatched at run time (REX_MM_*) that upstream's MMIO analysis emits as plain
-// loads/stores (recomp/config/upstream-mmio-site-probe.toml; merge doc section 7.6). Upstream generation only.
+// loads/stores (config/upstream-mmio-site-probe.toml). Upstream generation only.
 //
 // What differs between the generations is only the effective address range:
 //   - below 0x7F000000: both do the same plain access;

@@ -51,12 +51,12 @@ struct TitleTextureSnapshot {
     // native_engine_mesh_carry & 4 (native_scene_draw): the frame epoch a carried hit last proved this snapshot under the kept map's rule
     // and touched its recency; later carried hits of the frame take it without the proof (the frame texture table's once-a-frame answer).
     mutable WatchStamp carry_checked;
-    // native_engine_mesh_carry & 4, section 32: the kept map's state for this snapshot, mirrored on it so a carried hit proves the kept
+    // native_engine_mesh_carry & 4: the kept map's state for this snapshot, mirrored on it so a carried hit proves the kept
     // rule without the kept shard's lock. kept_prepared: the verification epoch of the kept entry that names this snapshot (0: no kept entry
     // names it), written under that shard's lock wherever the entry is set, replaced or erased; kept_used: the frame epoch a carried hit last
     // used it in (the kept entry's `used`, which Take expires by, is the larger of the two).
     mutable WatchStamp kept_prepared,kept_used;
-    // TitleTextureCache::mark_used (section 32): the cache's recency as a stamp. recency_marked is stored without the cache's lock (relaxed);
+    // TitleTextureCache::mark_used: the cache's recency as a stamp. recency_marked is stored without the cache's lock (relaxed);
     // recency_placed is the cache's placement count when it last put the entry at the most recent end (under its mutex). An eviction that
     // reaches an entry marked after its placement moves it to the most recent end instead of evicting it.
     mutable WatchStamp recency_marked;
@@ -71,7 +71,7 @@ struct TitleTextureSnapshot {
 };
 // The hash TitleTextureCache::prepare checks a candidate's sources with, when guest memory can be viewed in place: the guest's bytes are hashed
 // once and compared with each candidate's stored hash, instead of compared byte for byte with each stored copy (that read the cold copy as well,
-// twice the memory traffic: 17% of the conversion pool's CPU on the Deck, dk174-cpu). Unset (the tests, tools), every check compares the bytes.
+// twice the memory traffic: a large share of the conversion pool's CPU on the Deck). Unset (the tests, tools), every check compares the bytes.
 using TextureSourceHash=uint64_t(*)(const uint8_t* bytes,size_t size);
 inline std::atomic<TextureSourceHash>& title_texture_source_hash() {static std::atomic<TextureSourceHash> hash{nullptr};return hash;}
 // native_texture_watch: write notifications over a texture's physical source, so an unchanged texture is found without reading it. `arm` watches
@@ -96,7 +96,7 @@ class TitleTextureCache {
 public:
     explicit TitleTextureCache(size_t budget=128*1024*1024,size_t entries=8192);
     // `view`, when given, maps guest bytes in place (null when it cannot): a lookup then compares a cached entry with guest memory directly instead of
-    // copying it through `read` first. The copy was half of every hit's cost (8% of the conversion pool's CPU on the centre roam, ctr-prof2).
+    // copying it through `read` first. The copy was half of every hit's cost.
     using ViewBytes=const uint8_t* (*)(void*,uint32_t,size_t);
     std::shared_ptr<const TitleTextureSnapshot> prepare(const std::array<uint32_t,6>&,
         ReadUiBytes,void*,ViewBytes view=nullptr);
@@ -104,13 +104,13 @@ public:
     // native_engine_mesh_carry & 4: the recency a hit gives an entry (most recently used, in the list and in its descriptor's vector) without
     // the lookup, for a snapshot a caller proved unchanged by other means (the kept map's rule). False when the entry is not cached.
     bool touch(const std::array<uint32_t,6>& fetch,const TitleTextureSnapshot* snapshot);
-    // native_engine_mesh_carry & 4 (scoping note section 32): touch() without the lock - a relaxed store of the cache's placement count into
+    // native_engine_mesh_carry & 4: touch() without the lock - a relaxed store of the cache's placement count into
     // the entry. The eviction reads it: an unreferenced entry marked since it was last placed goes to the most recent end (as touch() would
     // have put it) and is passed over, so a marked entry outlives every entry that was neither used nor marked since its own placement.
     void mark_used(const TitleTextureSnapshot& snapshot) const {
         snapshot.recency_marked.store(placements_seen_.load(std::memory_order_relaxed)+1,std::memory_order_relaxed);
     }
-    // native_engine_mesh_carry & 4 (section 32): prepare()'s watch hit for `snapshot`, without the lookup's candidate copies. True when
+    // native_engine_mesh_carry & 4: prepare()'s watch hit for `snapshot`, without the lookup's candidate copies. True when
     // prepare(fetch,...,view) would answer `snapshot` from its watch loop at this instant (it is the newest of the descriptor's entries whose
     // sizes match and whose sources are unwritten since its stamp; mode 0 / 1 only) - with that hit's effects (the recency, the counters).
     // False changes nothing: the caller takes prepare().
@@ -120,7 +120,7 @@ public:
     static inline thread_local bool last_prepare_missed=false;
     uint64_t hits() const {return hits_;}
     uint64_t misses() const {return misses_;}
-    // native_texture_source_free (losing-frames-2026-10-30.md section 8), set once before the first prepare(); 0 = today's entries.
+    // native_texture_source_free, set once before the first prepare(); 0 = today's entries.
     //  1: an entry keeps no copy of its guest source. Hits are found as today's live path finds them (the watch, or the XXH3 of the guest
     //     bytes against the entry's stored hash); only the byte-compare fallback (no hash or no in-place view) needs the copy, and a
     //     source-free entry is then skipped (the lookup converts afresh). The cache charges the normalized texels alone, so the same budget
@@ -151,7 +151,7 @@ private:
     size_t reserved_=0;
     uint64_t hits_=0,misses_=0;
     std::mutex mutex_;
-    // mark_used (section 32): placements_ counts every move of an entry to the most recent end (insert, hit, touch, promotion; under mutex_),
+    // mark_used: placements_ counts every move of an entry to the most recent end (insert, hit, touch, promotion; under mutex_),
     // stamped into the entry's recency_placed; placements_seen_ mirrors it for the lock-free mark.
     uint64_t placements_=0;
     std::atomic<uint64_t> marked_promotions_{0};   // read by the carry's log without the lock

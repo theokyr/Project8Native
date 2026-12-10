@@ -592,12 +592,12 @@ DrawPacket adapt_scene_depth_capture(SceneDepthCapture capture,ShaderArtifact ve
     indices.reserve(triangles.size()*3);
     if(capture.textured)textured_vertices.reserve(triangles.size()*3);else plain_vertices.reserve(triangles.size()*3);
     // Measurement (native_caster_area_log): the cascade area each caster draw covers after clip and face test, to name the draw that lays a
-    // plane over the near cascade (tutorial, pad-f24: 80-95% coverage where the emulator's cascade holds only the skater).
+    // plane over the near cascade (tutorial: most of the cascade covered where the emulator's cascade holds only the skater).
     float covered_area=0.f,z_low=1e30f,z_high=-1e30f;std::size_t emitted=0,culled=0,behind=0;
     for(const auto& triangle:triangles){std::vector<SkyVertex> polygon{source[triangle[0]],source[triangle[1]],source[triangle[2]]};
         // A caster triangle in front of the projection (w > 0 at every vertex) goes to the GPU whole: the rasterizer clips it to the cascade and its
         // depth range. The CPU clip below turned the warehouse's walls and roof - large triangles reaching far outside the cascade - into fans over
-        // the whole map (pad-dv11 cascade0/1.png; native_scene_clip_off removed them, pad-clipoff, owner). Only a triangle with a vertex behind the
+        // the whole map (native_scene_clip_off removed them). Only a triangle with a vertex behind the
         // projection still needs the CPU clip, since its divided position would be meaningless.
         const bool in_front=polygon[0][3]>0.f && polygon[1][3]>0.f && polygon[2][3]>0.f;
         if(!in_front || !thps::scene_clip::CasterGpuClip())
@@ -610,8 +610,7 @@ DrawPacket adapt_scene_depth_capture(SceneDepthCapture capture,ShaderArtifact ve
             const auto a=point(polygon[0]),b=point(polygon[1]),c=point(polygon[2]);
             const float area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
             // Measurement (native_caster_cull_flip): the winding sign of the casters' CPU face test. A single-sided roof (the tutorial warehouse's) is
-            // back-facing from the sun; with the sign wrong it stays in the cascade and covers the floor, turning on and off with the camera (owner,
-            // pad-dv16 packs 6-9).
+            // back-facing from the sun; with the sign wrong it stays in the cascade and covers the floor, turning on and off with the camera.
             const bool front=((capture.raster_control&4u)?area<0.f:area>0.f)!=thps::scene_clip::CasterCullFlip();
             if(area==0.f || (front?(capture.raster_control&1u):(capture.raster_control&2u))){++culled;continue;}
         }
@@ -798,8 +797,8 @@ static DrawPacket adapt_scene_material_capture_untransformed(SceneMaterialCaptur
        capture.guest_attributes.empty()||capture.guest_attributes.size()%capture.attribute_stride||capture.guest_positions.empty()||capture.guest_positions.size()%24||
        capture.guest_attributes.size()/capture.attribute_stride!=capture.guest_positions.size()/24||
        vertex_shader.spirv.empty()||pixel_shader.spirv.empty())throw Error(ErrorCode::invalid_input,"Scene material capture shape");
-    // Split out of the shape condition above so this one names itself. It is the whole of what
-    // remains in the factory sweep - 171 refusals, one class - and the question it asks is a
+    // Split out of the shape condition above so this one names itself. It is one class of
+    // refusal on its own, and the question it asks is a
     // routing one: scene_material_7410 declares fetches 0..6 plus the two native shadow
     // cascades, so its seven maps do not fit the six descriptor slots this staging admits. A
     // bare "capture shape" cannot say whether that or a vertex count is the term that fired.
@@ -1375,8 +1374,8 @@ static std::optional<DrawPacket> prepare_scene_environment_capture_untransformed
     // bit-for-bit, so what changes is only the draws that previously fell through to the
     // environment branch and were refused there.
     // The four vertices of the third family, named rather than "any vertex in the stride
-    // table": the wider form was tried and cost 56 presented scene draws on the base gate
-    // (607 -> 551), because the table also covers vertices whose pairs belong to other
+    // table": the wider form was tried and cost presented scene draws,
+    // because the table also covers vertices whose pairs belong to other
     // branches and were being handled better there. Narrowing to the four is the change
     // that was measured, and it is vertex-keyed like the stride table itself.
     const bool gameplay_shape_lit=capture.vertex_shader_hash==0x9D204F4DF91FAB64ull ||
@@ -1437,8 +1436,8 @@ static std::optional<DrawPacket> prepare_scene_environment_capture_untransformed
             gameplay_five_uv_lit?five_uv_textures:
             gameplay_four_uv_lit?four_uv_material_texture_count(capture.vertex_shader_hash,capture.pixel_shader_hash):
             gameplay_five_layer?7u:gameplay_vertex_lit?4u:5u;
-        // Twelve conditions, one message, and a coverage sweep that reads it
-        // four hundred times without learning which one fired.
+        // Twelve conditions and one message that cannot say
+        // which one fired.
         const auto requires_shape=[&](bool ok,const std::string& term) {
             if(!ok)throw Error(ErrorCode::invalid_input,
                 (std::string("Gameplay lit capture shape: ")+term+
@@ -1553,7 +1552,7 @@ static std::optional<DrawPacket> prepare_scene_environment_capture_untransformed
         // null-view path is what happens generally, which two observations support and do
         // not prove. What makes it checkable rather than a guess is that the refusal is
         // gone: a wrong substitution renders as black where a refusal would have stopped
-        // the frame, and a sweep's frame image shows it.
+        // the frame, and the frame image shows it.
         const auto descriptors=shader_descriptors(pixel_shader.spirv);
         if(gameplay_wide_material)for(size_t slot=0;slot<capture.textures.size();++slot) {
             const auto binding=uint32_t(slot*2);
@@ -1873,14 +1872,14 @@ static std::optional<DrawPacket> prepare_scene_environment_capture_untransformed
     // *vertex* is one of the two the environment path handles - not whether the pair
     // matches, which is what it used to ask. The six numbers that vary between them
     // are vertex-side layout facts, so keying on the vertex lets a new pixel shader
-    // on a known vertex through instead of needing a hand-added row. In sweep 5 that
-    // was 43% of the refusals reaching this branch.
+    // on a known vertex through instead of needing a hand-added row. That was
+    // a large share of the refusals reaching this branch.
     //
     // It comes first because it is the dispatch, and it must not be reported by the
     // helper below that prefixes every term with "shape": this is an identity test and
     // no wording inside that helper could say so. It read "no environment variant
-    // matched" - a shape claim over an identity test - and a sweep spent 2441 refusals
-    // interpreting it as a shape problem that did not exist. gameplay_environment is
+    // matched" - a shape claim over an identity test - and it was read
+    // as a shape problem that did not exist. gameplay_environment is
     // deliberately not tested here: the block at 1391 handles it and returns on every
     // path, so testing it was dead.
     EnvironmentVertexLayout environment_layout{};
@@ -1890,10 +1889,10 @@ static std::optional<DrawPacket> prepare_scene_environment_capture_untransformed
              refused_pair(capture.vertex_shader_hash,capture.pixel_shader_hash)).c_str());
     const size_t guest_stride=environment_layout.stride;
     // One message for twelve conditions means a run can only say "shape", and
-    // twelve guesses is how a coverage sweep stalls. Each term names itself.
+    // twelve guesses stall a diagnosis. Each term names itself.
     // std::string, not const char*, so a term can carry its own numbers - the
     // gameplay-lit block already does this, and a shape refusal that cannot say
-    // "textures=5 expected=3" is one a sweep has to guess at.
+    // "textures=5 expected=3" has to be guessed at.
     const auto requires_shape=[&](bool ok,const std::string& term) {
         if(!ok)throw Error(ErrorCode::invalid_input,
             ("Scene environment capture shape: "+term+
@@ -1911,8 +1910,8 @@ static std::optional<DrawPacket> prepare_scene_environment_capture_untransformed
     // first. The compact descriptor layout reserves binding 20 for the pixel constants
     // and puts textures at `index * 2`, so it serves at most ten; `--wide` exists for
     // programs past that and says so in its own words. Three registered pairs reached
-    // this check with masks of 5, 4 and 2 assets and stopped here - 197 refusals in one
-    // sweep, reported as a shape failure.
+    // this check with masks of 5, 4 and 2 assets and stopped here,
+    // reported as a shape failure.
     //
     // `==3` was never about the packet: this branch passes the capture's textures
     // through unchanged and appends nothing. It was a description of the two pairs the

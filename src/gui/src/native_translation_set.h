@@ -1,5 +1,5 @@
 // The per-user native translated shader set: where it lives, what names it, and
-// how a reader decides it can be trusted (first-launch translation plan, M5).
+// how a reader decides it can be trusted.
 //
 // Standard library only, so the launcher GUI and the process supervisor
 // (thps_p8_launch, which links no UI and no SDK) compile the same file and

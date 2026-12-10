@@ -2,10 +2,10 @@
 //
 // The Deck's /home is ext4 with the default 5 s journal commit. Each commit briefly locks the running transaction, and a write()
 // that has to start a journal handle then (an append grows the file: i_size and mtime are journalled) sleeps until the commit lets
-// go - 15-35 ms on the Deck. The measurement files were written straight from the frame threads: the presenter's per-present
+// go - tens of ms on the Deck. The measurement files were written straight from the frame threads: the presenter's per-present
 // "native Vulkan presentation" line with an fflush (stdout is the run's stdio.log), shown.csv's stdio buffer, present.csv's fflush every
 // 32 presents and the walk thread's worker.csv fflush every 64 rows. So once a commit (every ~5.016 s: 5 s plus the commit) one of
-// them slept inside a frame: a 25-45 ms window step, compose or walk, the periodic stall of scoping note sections 37 / 38.
+// them slept inside a frame: a long window step, compose or walk, a periodic stall.
 //
 // With the switch on, those streams are stdio FILEs over fopencookie whose write callback only appends to a memory buffer; one
 // background thread (thps-measureio) hands the buffers to write() every 250 ms or at 256 KiB. The frame threads take a short mutex and

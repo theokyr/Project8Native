@@ -89,10 +89,10 @@ REXCVAR_DEFINE_BOOL(guest_native_job_arena, true, "Guest",
                     "buffers from that pool cannot overwrite a job the render list still walks.");
 
 // The 2D rect-list panels drawn through the UI batch path. Off by default: a panel sampling an 8888 sheet stalls the
-// presenter after its first upload (recomp/facts/native-rgba8-upload-stall.md), so the path is opt-in until that is
+// presenter after its first upload, so the path is opt-in until that is
 // fixed.
 // The user-pointer quads that are scene content, not UI: a four-vertex triangle strip into RT0 (primitive 6, count 4). The Bink movie frame is one
-// (vs=226DF0E42B9B86CD with the YCrCb pixel programs 1BEE3C3A96D0A59B / 8793138ADBB66987, 1040x584, run fmv97-1): Bink decodes on the guest CPU and
+// (vs=226DF0E42B9B86CD with the YCrCb pixel programs 1BEE3C3A96D0A59B / 8793138ADBB66987, 1040x584): Bink decodes on the guest CPU and
 // draws its planes through this quad, which no native path took, so every FMV - the intro, the menu's background movie - was black.
 REXCVAR_DEFINE_BOOL(native_scene_user_pointer, true, "Native",
                     "Record DrawPrimitiveUP triangle-strip quads into RT0 (the Bink movie frame) as scene draws. The call's own stream binding is "
@@ -219,7 +219,7 @@ void AttachGpuMmio() {
     return;
   }
   if (REXCVAR_GET(native_gpu_mmio) == 0u) {
-    // The A/B arm: the null recipient (every read 0, writes dropped), not the SDK's null-graphics answers.
+    // The comparison setting: the null recipient (every read 0, writes dropped), not the SDK's null-graphics answers.
     if (current.context != nullptr) rex::ppc::DetachMMIO(rex::ppc::MMIOBlock::kGPU, current.context);
     REXLOG_WARN("gpu mmio: native_gpu_mmio=0 - no graphics driver; the GPU block has the null recipient (every read 0)");
     return;
@@ -296,10 +296,10 @@ extern "C" REX_FUNC(__imp__VdSetGraphicsInterruptCallback) {
 #ifdef THPS_TITLE_STATE_DIAGNOSTICS
   thps::native_runtime::ObserveGraphicsRegistrationBefore(ctx, base);
 #endif
-  // With a GPU plugin (the emulated reference run, emu_level_run.sh) the SDK's handler must get the callback too: the emulated
+  // With a GPU plugin (the emulated reference run) the SDK's handler must get the callback too: the emulated
   // command processor raises the title's interrupts through it, and the title clears the CPU->GPU gates in its render jobs from that
   // callback. Without it the emulated GPU blocked on WAIT_REG_MEM (memory 0x1FCA3000 == 0) after the first frames and presented
-  // nothing (runs emu1..emu3, and every emulated run since the override existed).
+  // nothing.
   if (auto* runtime = rex::Runtime::instance(); runtime != nullptr && runtime->graphics_system() != nullptr) {
     static_cast<rex::graphics::GraphicsSystem*>(runtime->graphics_system())->SetInterruptCallback(ctx.r3.u32, ctx.r4.u32);
     REXLOG_INFO("graphics interrupt: forwarded to the GPU plugin");
@@ -377,14 +377,14 @@ extern "C" REX_FUNC(sub_823C50B8) {
 }
 // The stale nested-state flag of a scene object's state block (sub_82359E88). With bit 0x200 of `[state+304]` set the title follows
 // `[[state+300]+4]+12`, and at a zone load that nested pointer can already be cleared while the flag is still set: the walk then reads
-// guest 0x0000000C and the run ends (Deck, centre zone load, dk181-* and dk183-memo: lr=0x82359E90, r3=0xB5D67308, deterministic once
+// guest 0x0000000C and the run ends (Deck, centre zone load: lr=0x82359E90, r3=0xB5D67308, deterministic once
 // the presenter's timing changes). The diagnostic build has carried this guard in title_constant_order_bridge.cpp, which the product
 // build does not compile, so the product never had it: a flag whose nested state is gone is cleared before the title reads through it.
 namespace {
 // native_walk_draw_prefetch_census: at the mesh draw, before the title's loads. The node is the one the item-test hook last tested
 // (8235A0F8 tail-calls 82359E88 right after it). Counts whether the walk-ahead chain derived this mesh's vertex buffer, pairs and
 // textures; mode 2 also times one load of each of the three lines (vb+24, pair+24, texture+32), which pulls them, so mode 2 is a census
-// run, never an A/B arm.
+// run, never a comparison setting.
 inline std::uint64_t DrawCensusTick() {
   unsigned aux;
   return __builtin_ia32_rdtscp(&aux);
@@ -662,47 +662,45 @@ void PeekGuest() {
 REXCVAR_DEFINE_INT32(native_walk_core, -2, "Native",
                      "The CPU the render worker (the guest walk) runs on alone: its SMT sibling is kept free and every other thread of the "
                      "process is moved off both (the Deck's four cores: the walk lost ~2 ms to the threads sharing its core). -1 is off; -2 "
-                     "(auto) is cpu 0 on a machine of 8 or fewer CPUs (the Deck: +3-5 points of one vblank at 1,500+ draws with the converter "
-                     "cuts, ab374) and off on a larger one.");
+                     "(auto) is cpu 0 on a machine of 8 or fewer CPUs (the Deck: more frames in one vblank on heavy views) and off on a larger one.");
 REXCVAR_DEFINE_BOOL(native_walk_core_shared_sibling, false, "Native",
                     "native_walk_core: leave the walk core's SMT sibling to the other threads (the walk keeps its CPU alone, the rest get seven "
                     "CPUs, not six).");
 REXCVAR_DEFINE_INT32(native_presenter_core, -1, "Native",
                      "native_walk_core: the presenter thread (thps-present) runs alone on this CPU, its SMT sibling is left to the threads with no "
-                     "frame deadline (thps-recycle, thps-discard), and every other thread gets the remaining cores (slip-investigation-2026-10-29.md: "
-                     "the presenter frame costs +37% while it shares a core during the walk). -1 is off.");
+                     "frame deadline (thps-recycle, thps-discard), and every other thread gets the remaining cores (the presenter frame costs "
+                     "more while it shares a core during the walk). -1 is off.");
 REXCVAR_DEFINE_BOOL(native_presenter_core_shared_sibling, false, "Native",
                     "native_presenter_core: the presenter keeps its CPU alone but its SMT sibling goes to every thread, not only the light ones "
-                    "(ab392: the presenter alone on a core ran 13.0 ms frames, but four CPUs were too few for the pool and main).");
+                    "(with the presenter alone on a core, four CPUs were too few for the pool and main).");
 REXCVAR_DEFINE_BOOL(native_s3_sibling, false, "Native",
                     "native_walk_core + native_layer_s3_sequencer: the S3 sequencer (thps-sequence) runs alone on the walk core's idle SMT "
                     "sibling, so the walk's constant interpretation and queueing (~1.3-1.7 ms of a heavy walk) leave it without taking a CPU from "
-                    "the main thread or the pool (walk-investigation-8 #2: S3 lost ab358s3 / ab364s3w only for want of a free CPU). Refused when "
+                    "the main thread or the pool (without a free CPU the S3 sequencer loses its gain). Refused when "
                     "the sibling is shared (native_walk_core_shared_sibling) or the presenter has it (native_presenter_core). Verify with "
                     "native_layer_s3_sequencer=2 (the sequencer shadows the guest path on the sibling and compares every lean draw).");
 REXCVAR_DEFINE_UINT32(native_stream_tail_helper, 0, "Native",
                       "native_stream_tail_async=1: a thread (thps-tailhelp) woken at each release converts the released frames' queued records "
-                      "until none is left, so the presenter, which completes a frame's tail when it reaches it, finds less of it (2026-11-01 "
-                      "tail-safety round). 1: alone on the walk core's idle SMT sibling (refused when the sibling is shared, the presenter's or "
+                      "until none is left, so the presenter, which completes a frame's tail when it reaches it, finds less of it. "
+                      "1: alone on the walk core's idle SMT sibling (refused when the sibling is shared, the presenter's or "
                       "the S3 sequencer's: it then runs on the shared CPUs); 2: on the shared CPUs. 0: off.");
 REXCVAR_DEFINE_STRING(native_thread_affinity, "", "Native",
-                      "native_walk_core: per-thread CPU sets by thread name, ahead of every other placement rule (2026-11-05 thread-topology "
-                      "round). Rules separated by '/', each <name prefix>=<cpus>, the CPUs separated by '.' with ranges as a-b; the first "
+                      "native_walk_core: per-thread CPU sets by thread name, ahead of every other placement rule. "
+                      "Rules separated by '/', each <name prefix>=<cpus>, the CPUs separated by '.' with ranges as a-b; the first "
                       "matching prefix wins and '*' matches any thread (it replaces the default 'every CPU but the walk core and its sibling'). "
                       "Example: thps-present=2/thps-recycle=3/thps-discard=3/*=1.4-7. Applied when the walk is pinned and when each of our "
                       "threads starts; guest threads made later inherit their creator's set. Empty: off.");
 REXCVAR_DEFINE_INT32(native_background_nice, 0, "Native",
-                     "The threads with no frame deadline (thps-recycle, thps-discard) run SCHED_BATCH at this nice (main-thread-pinned-2026-10-28.md "
-                     "fix 2). 0 is off.");
+                     "The threads with no frame deadline (thps-recycle, thps-discard) run SCHED_BATCH at this nice. "
+                     "0 is off.");
 REXCVAR_DEFINE_INT32(native_guest_slice_us, 0, "Native",
                      "native_walk_core: when the walk is pinned, the guest's threads (XThread*, the main thread and its job workers) and thps-jobpulse get this EEVDF "
                      "slice in microseconds, so a thread woken on the six shared CPUs waits less than a competitor's default ~3 ms slice "
-                     "(main-thread-pinned-2026-10-28.md fix 4). 0 leaves the kernel's default.");
+                     "0 leaves the kernel's default.");
 REXCVAR_DEFINE_UINT32(native_recycle_walk_gate, 0, "Native",
                       "native_walk_core: the record recycler (thps-recycle) waits while the render worker is walking and works in the walk's gaps "
                       "(the present, the post and frame-lock waits): with native_thread_affinity putting it on the walk core's SMT sibling it then "
-                      "co-runs with the walk's draws as little as it can (2026-11-05 thread-topology round: ungated there it adds ~0.7-0.9 ms of "
-                      "walk CPU; gated the walk is back to base, but neither moved inschool's losses beyond run spread, ab544 / ab547). The value is the backlog, in queued batches, past which it stops "
+                      "co-runs with the walk's draws as little as it can (ungated there it adds walk CPU; gated the walk is back to base). The value is the backlog, in queued batches, past which it stops "
                       "waiting; a wait also ends after 25 ms. 0 is off.");
 namespace {
 std::atomic<std::uint32_t> g_walk_word{0};      // 1 while the render worker walks (native_recycle_walk_gate)
@@ -831,7 +829,7 @@ void ClearSiblings(long cpu, long cpus, cpu_set_t& set) {
 }  // namespace
 bool thps::native_runtime::WalkPinned() { return g_walk_pinned.load(std::memory_order_acquire); }
 REXCVAR_DEFINE_UINT32(native_presenter_slice_us, 0, "Native",
-                      "Presenter compose round (2026-11-08, scoping note section 27): the presenter (thps-present) and its pass helpers "
+                      "The presenter (thps-present) and its pass helpers "
                       "(thps-passhelp) get this EEVDF slice in microseconds (sched_setattr, unprivileged on 6.12+), so on a full machine a woken "
                       "helper, or one preempted inside a chunk the presenter waits for, is picked again ahead of the throughput threads' default "
                       "~3 ms slices. Scheduling only: the same work in the same order. 0 is off.");
@@ -859,9 +857,9 @@ void thps::native_runtime::AvoidWalkCore() {
 }
 REXCVAR_DEFINE_UINT32(native_presenter_core_sched, 0, "Native",
                       "Linux core scheduling (prctl PR_SCHED_CORE, unprivileged, CONFIG_SCHED_CORE) for the presenter: while it runs, its SMT "
-                      "sibling runs only a thread of the same cookie or nothing, but the core is everyone's while it sleeps (2026-11-05 inschool "
-                      "round: its heavy compose is ~8.5-9.5 ms with an idle sibling and ~13.3 ms with a busy one, and every over-budget heavy frame "
-                      "there is late on the hand-over's wait for it; native_presenter_core's static core cost the pool and main two CPUs, ab392). "
+                      "sibling runs only a thread of the same cookie or nothing, but the core is everyone's while it sleeps (a heavy compose is "
+                      "markedly slower with a busy sibling, and over-budget heavy frames are late on the hand-over's wait for it; "
+                      "native_presenter_core's static core cost the pool and main two CPUs). "
                       "1: the presenter's own cookie; 2: shared with the pass helpers (thps-passhelp), which then may use that sibling. Set after "
                       "600 presents (the session and its helpers exist). 0 is off.");
 namespace {
@@ -948,7 +946,7 @@ void PinWalkOnce() {
   }
   if (const std::int32_t present = REXCVAR_GET(native_presenter_core);
       present >= 0 && present < cpus && present != core && !CPU_ISSET(present, &others)) {
-    // The walk core's idle SMT sibling (walk-investigation-8 #3): the presenter alone there, every other thread keeps the rest.
+    // The walk core's idle SMT sibling: the presenter alone there, every other thread keeps the rest.
     CPU_ZERO(&g_presenter_set);
     CPU_SET(present, &g_presenter_set);
     g_light_set = others;
@@ -1062,9 +1060,9 @@ void PinWalkOnce() {
 REXCVAR_DEFINE_UINT32(guest_main_publish_wait_us, 4000, "Guest",
                       "When the render worker finishes an iteration while the title's main thread is still building the frame the next "
                       "iteration walks, wait up to this many microseconds for main to publish it instead of running an empty iteration that "
-                      "idles a whole vblank (late-ticks-census-2026-10-30.md: main misses by p50 0.7 ms, p90 ~3 ms). 0 off");
+                      "idles a whole vblank (main often misses by a millisecond or a few). 0 off");
 REXCVAR_DEFINE_UINT32(guest_main_publish_wait_on, 1, "Guest",
-                      "What ends guest_main_publish_wait_us (window-stalls-2026-10-30.md). 0: main's ring-wait entry (sub_8235DF50), which comes "
+                      "What ends guest_main_publish_wait_us. 0: main's ring-wait entry (sub_8235DF50), which comes "
                       "after the publish and a post-publish tail, so most waits ran to the bound although the frame was already there. 1: the "
                       "render list's publish itself (sub_8235C798's store at 0x827EB090, the word the next iteration adopts): no wait when the "
                       "frame is already published, and the wait ends at the store");
@@ -1100,8 +1098,8 @@ void AwaitMainPublish(const std::uint8_t* base) {
   wait_ns.fetch_add(ns, std::memory_order_relaxed);
   if (ok) published.fetch_add(1, std::memory_order_relaxed);
   for (std::uint64_t m = max_ns.load(std::memory_order_relaxed); ns > m && !max_ns.compare_exchange_weak(m, ns);) {}
-  // Every wait is counted; the line is printed for the first 4 and then every 64th (it was every 600th, which a run never reached, so
-  // ab418's logs showed only the four load-time waits).
+  // Every wait is counted; the line is printed for the first 4 and then every 64th (every 600th was never reached in a run, so
+  // the logs showed only the four load-time waits).
   if (const std::uint64_t n = waits.fetch_add(1, std::memory_order_relaxed) + 1; n <= 4 || n % 64 == 0)
     REXLOG_INFO("main publish wait ({}): {} waits, {} ended in time ({} timed out at {} us), mean {:.2f} ms, max {:.2f} ms; {} skipped, "
                 "already published", on_list ? "list publish" : "ring-wait entry", n, published.load(std::memory_order_relaxed),
@@ -1116,9 +1114,9 @@ REXCVAR_DEFINE_BOOL(native_worker_timing, false, "Native",
                     "Measurement: the render worker's walk (draws and the draw hook) against its render body (the present and its waits), logged "
                     "every 600 iterations.");
 REXCVAR_DEFINE_BOOL(native_worker_schedstat, false, "Native",
-                    "Measurement (with native_worker_timing_file; last-mile-2026-10-30.md): worker.csv gains walk_run_delay_ms and walk_slices, the "
+                    "Measurement (with native_worker_timing_file): worker.csv gains walk_run_delay_ms and walk_slices, the "
                     "render worker's run-queue wait and times scheduled in over each walk (/proc/thread-self/schedstat). A walk's off-CPU time "
-                    "(walk_ms - walk_cpu_ms) is then preemption (the run delay) or blocking (the rest): ab421's 17-35 ms off-CPU walks that drop "
+                    "(walk_ms - walk_cpu_ms) is then preemption (the run delay) or blocking (the rest): off-CPU walks that drop "
                     "a vblank tick are one or the other.");
 namespace {
 // native_worker_schedstat: the calling thread's cumulative run-queue wait (ns) and timeslice count; false when unreadable.
@@ -1138,11 +1136,11 @@ bool ReadThreadSchedstat(std::uint64_t& run_delay_ns, std::uint64_t& slices) {
 }
 }  // namespace
 REXCVAR_DEFINE_BOOL(native_async_measure_io, true, "Native",
-                    "Measurement files off the frame threads (async_measure_io.h; scoping note section 38): worker.csv, present.csv, shown.csv "
+                    "Measurement files off the frame threads (async_measure_io.h): worker.csv, present.csv, shown.csv "
                     "and the presenter's per-present stdout line are appended to memory and written by a background thread (thps-measureio) "
                     "every 250 ms, so an ext4 journal commit (~every 5 s on the Deck's /home) never sleeps a walk, compose or window step. "
-                    "Same bytes, same order per file. Default on since 2026-11-10 (section 40): it only changes how measurement output is "
-                    "written; false is the old synchronous writes (a comparison against a stage older than pb588aw).");
+                    "Same bytes, same order per file. On by default: it only changes how measurement output is "
+                    "written; false is the old synchronous writes.");
 REXCVAR_DEFINE_STRING(native_worker_timing_file, "", "Native",
                       "Measurement: one CSV row per render worker iteration - the wall clock at its end, its walk, its body and the part of the body "
                       "the frame-rate lock spent blocked (frame_lock_wait.h) - to line up with native_present_timings_file by epoch_ms. Empty: off.");
@@ -1241,7 +1239,7 @@ extern "C" REX_FUNC(sub_8234E200) {
       // line is ended here (the fprintf above leaves it open when the columns are on).
       if (sched_on) std::fprintf(file, ",%.3f,%llu", double(g_walk_delay_begin - sched_delay_previous_end) / 1.0e6,
                                  (unsigned long long)(g_walk_slices_begin - sched_slices_previous_end));
-      // The frame lock's wake lag over the row's waits that ended on the counter (frame_lock_wait.h; spike-walk-2026-10-31), -1 when none.
+      // The frame lock's wake lag over the row's waits that ended on the counter (frame_lock_wait.h), -1 when none.
       const std::uint64_t wakes = thps::frame_lock::g_wakes.load(std::memory_order_relaxed) - wakes_before;
       std::fprintf(file, ",%.1f", wakes != 0u ? double(thps::frame_lock::g_wake_lag_ns.load(std::memory_order_relaxed) - wake_lag_before) /
                                                     1000.0 / double(wakes)
@@ -1647,7 +1645,7 @@ extern "C" REX_FUNC(sub_823B42A8) {
   }
   __imp__sub_823B42A8(ctx, base);
   // The blend and alpha test read above are the previous draw's: this draw's raster is flushed inside the call. After the movie's opaque
-  // strip, a faded HUD sprite drawn next took its one/zero blend and showed as a black box over every FMV (pad-fmvchain1 pack 1).
+  // strip, a faded HUD sprite drawn next took its one/zero blend and showed as a black box over every FMV.
   if (thps::ui_batch::Pending() > batches_before) {
     thps::ui_batch::AlphaState after;
     after.known = thps::native_scene_draw::AlphaControlFor(ctx.r3.u32, &after.color_control, &after.reference_bits);

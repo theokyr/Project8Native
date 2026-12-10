@@ -96,12 +96,12 @@ REX_EXTERN(__imp__sub_8235CBC0);
 
 REXCVAR_DEFINE_BOOL(guest_safe_point_fast, false, "Native",
                     "The job spins' termination safe point (every pass of sub_821E6928 and sub_823760D0) tests the two stop flags first "
-                    "and returns when neither is set, instead of resolving the current thread each pass (~1.6 ms of the main thread's CPU "
-                    "a heavy frame, main-thread-investigation-2026-10-28.md).");
+                    "and returns when neither is set, instead of resolving the current thread each pass (a measurable share of the main thread's CPU "
+                    "a heavy frame).");
 
 REXCVAR_DEFINE_BOOL(guest_safe_point_pause, true, "Native",
                     "The job spins' termination safe point pauses the core (_mm_pause) each pass, so a spinning main thread or job wait gives its "
-                    "SMT sibling (the presenter, a converter) the core's issue slots (presenter-investigation-6: the presenter's co-run cost is a "
+                    "SMT sibling (the presenter, a converter) the core's issue slots (the presenter's co-run cost is a "
                     "busy sibling).");
 
 // C++ linkage matches the declaration emitted by [[entrypoint.midasm_hook]].

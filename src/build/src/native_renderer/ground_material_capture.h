@@ -13,7 +13,7 @@ struct GroundMaterialSpec {
     const char* fragment;
 };
 inline constexpr GroundMaterialSpec ground_material_specs[]={
-    // Sweep 4, factory and outschool. Both are ground-shaped and neither had a
+    // Factory and outschool. Both are ground-shaped and neither had a
     // row, so 64 draws were refused with "CPU ground recipe unavailable".
     //
     // Evidence per field, because this table is decomp-derived and the gap that
@@ -27,7 +27,7 @@ inline constexpr GroundMaterialSpec ground_material_specs[]={
     //                   assets). Both then place the two shadow cascades at the
     //                   reserved bindings 28 and 30.
     //   normal_asset_mask
-    //                   **derived for every hand-authored row** (2026-10-16). The
+    //                   **derived for every hand-authored row**. The
     //                   `ground_*` fragments write their normal reconstruction out, and
     //                   the slot is legible in it: a two-channel sample fed to a call that
     //                   builds in the tangent frame. `tools/ground_material_normals.py
@@ -41,23 +41,17 @@ inline constexpr GroundMaterialSpec ground_material_specs[]={
     //                   the stride sibling's values, and cross-checked against the
     //                   fragment's own `OpTypeImage` dimension list at capture time.
     //   second_normal
-    //                   **the justification that used to be written here was false, and
-    //                   the sentence that replaced it was too.** The original claimed
-    //                   second_normal "tracks bit 4 of normal_asset_mask across every row
-    //                   above, which is what makes the sibling value meaningful rather
-    //                   than copied"; re-measured over all 24 rows agreement is 12 and
-    //                   disagreement 12 (17 rows true, 5 with bit 4). So the field is not
-    //                   a function of the normal mask. What it selects is the vertex colour
+    //                   not a function of normal_asset_mask: over all 24 rows it agrees
+    //                   with bit 4 in 12 and disagrees in 12 (17 rows true, 5 with bit 4).
+    //                   What it selects is the vertex colour
     //                   offset - `second_normal?24:20` at the use site - which makes it a
     //                   vertex-layout property, and its derivation from the layouts is not
     //                   established.
     //
-    // The invariants, re-measured over all 24 rows rather than the 13 that the previous
-    // version of this comment was written against:
+    // The invariants, over all 24 rows:
     //   * `normal_asset_mask` **always sets bit 1** (0x2). Holds, 24 of 24.
-    //   * the masks present are **{0x2, 0x3, 0x12, 0x22, 0x42}**. The previous sentence
-    //     claimed "0x2 plus any of bits 4, 5, 6", which is **false**: `ground_normal_blend`
-    //     is 0x3, setting bit 0. That is not an anomaly - it is the one row whose fragment
+    //   * the masks present are **{0x2, 0x3, 0x12, 0x22, 0x42}**. Not just "0x2 plus any
+    //     of bits 4, 5, 6": `ground_normal_blend` is 0x3, setting bit 0. That is not an anomaly - it is the one row whose fragment
     //     feeds **two** tangent-frame normals (slots 0 and 1, derived), so bit 0 is a second
     //     normal beside the first rather than a member of the 4/5/6 family, which names the
     //     dual material's second slot.

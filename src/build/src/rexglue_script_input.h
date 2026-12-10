@@ -152,7 +152,7 @@ REXCVAR_DEFINE_STRING(input_json, "", "Input",
 REXCVAR_DEFINE_BOOL(input_script_exclusive, false, "Input",
                     "Use only the scripted pad for a fixture run; requires a nonempty "
                     "script and excludes physical gamepad and keyboard input");
-// Every run accepts the user's pad (owner's standing rule, 2026-10-20): when the real gamepad shows activity, the script stops injecting and lets the player drive; after a few idle
+// Every run accepts the user's pad: when the real gamepad shows activity, the script stops injecting and lets the player drive; after a few idle
 // seconds the script resumes. Both transitions are logged, so a takeover is visible in the run log rather than inferred.
 REXCVAR_DEFINE_BOOL(input_script_yield_to_pad, true, "Input",
                     "Let the real gamepad take over from the input script: while a pad button is held or a stick is past the deadzone the script injects nothing (commands and marks "
@@ -209,9 +209,7 @@ REXCVAR_DEFINE_INT32(input_poll_clock_after_ms, 18000, "Input",
                      "over from wall time to poll time. Must be after the fixture reaches "
                      "gameplay: menus stay on the wall clock because the poll rate is not "
                      "frame-locked while loading, and handing over early stretches the menu "
-                     "inputs - at 12000 this fixture walked into the create-a-skater screen. "
-                     "freeskate-fast marks 'gameplay' at 17065 ms, hence 18000. Note the input "
-                     "timebase runs ~5.8 s ahead of the frames.csv clock");
+                     "inputs. Note the input timebase runs ahead of the frames.csv clock");
 REXCVAR_DEFINE_INT32(input_poll_hz, 120, "Input",
                      "Polls per virtual second for input_poll_clock. This title polls pad 0 "
                      "twice per rendered frame, so 120 makes the virtual clock match wall time "

@@ -47,8 +47,8 @@ assignments, no `cd` - and this launch needs all three:
 - It starts **gamescope only when not already inside one**. Game Mode provides
   one; Desktop Mode does not, and the bundled SDL3 is built without an X11
   backend, so on KWin it otherwise exits with `x11 not available`. It is also
-  the configuration every number in `../../notes/deck-perf.md` was measured
-  under, so what you play is what was benchmarked.
+  the configuration the Deck measurements were taken under, so what you play
+  is what was benchmarked.
 
 ## Where your data lives
 

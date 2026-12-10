@@ -1,4 +1,4 @@
-// Observers for crash B (recomp/facts/roam-soak-crashes-2026-10-20.md), all behind `native_allocator_observer` and all read-only: nothing here changes an outcome.
+// Observers for crash B, all behind `native_allocator_observer` and all read-only: nothing here changes an outcome.
 //
 // The fault: the title's per-frame collector sweep `sub_82323190` deletes an object through its deleting destructor `sub_8234ADE8`, which frees it through the engine allocator
 // `sub_823990A0`; the allocator's small-block class lookup `sub_82398FE0` misses (the object is outside the pool's range), so `sub_82397D78` runs the generic heap path and reads
