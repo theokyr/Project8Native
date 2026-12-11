@@ -127,7 +127,8 @@ fs::path BrowseParent(const fs::path& dir) {
 
 std::vector<BrowseRoot> DiscBrowseRoots(const fs::path& program_root,
                                         const fs::path& home,
-                                        const std::vector<fs::path>& removable_media) {
+                                        const std::vector<fs::path>& removable_media,
+                                        const fs::path& beside) {
   std::vector<BrowseRoot> roots;
   const auto add = [&roots](const char* kind, std::string label, const fs::path& path) {
     if (path.empty() || roots.size() >= 24) return;
@@ -143,10 +144,16 @@ std::vector<BrowseRoot> DiscBrowseRoots(const fs::path& program_root,
     roots.push_back({kind, std::move(label), path});
   };
   // program_root often ends in a separator, which leaves filename() empty.
-  fs::path launcher_name = program_root;
-  if (!launcher_name.has_filename()) launcher_name = launcher_name.parent_path();
-  add("launcher", launcher_name.filename().string(), program_root);
-  add("disc", "disc", program_root / "disc");
+  const auto leaf = [](fs::path path) {
+    if (!path.has_filename()) path = path.parent_path();
+    return path.filename().string();
+  };
+  if (!beside.empty()) {
+    add("beside", leaf(beside), beside);
+  } else {
+    add("launcher", leaf(program_root), program_root);
+    add("disc", "disc", program_root / "disc");
+  }
   if (!home.empty()) add("downloads", "Downloads", home / "Downloads");
   for (const fs::path& media : removable_media)
     add("media", media.filename().string(), media);

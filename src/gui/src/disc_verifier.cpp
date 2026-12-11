@@ -181,8 +181,8 @@ bool DiscVerifier::RequestNearby(std::vector<std::string> candidates) {
                                  state->options.max_output_bytes, state->cancel);
       }
       if (ParseIdentifyOutput(probe).verdict == DiscVerdict::Exact) {
-        found.path = path;
-        break;
+        if (found.path.empty()) found.path = path;
+        found.paths.push_back(path);
       }
     }
     {

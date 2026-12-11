@@ -1,0 +1,17 @@
+{
+  "comment": "Pinned inputs of the AppImage (tools/make_appimage.py). Every file is verified against its sha256 before use.",
+  "runtime": {
+    "project": "AppImage/type2-runtime",
+    "release": "20251108",
+    "url": "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
+    "sha256": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
+    "notes": "static (libfuse3 built in): needs no libfuse2 on the host, only fusermount3 or fusermount"
+  },
+  "squashfs_tools": {
+    "project": "plougher/squashfs-tools",
+    "version": "4.6.1",
+    "url": "https://github.com/plougher/squashfs-tools/releases/download/4.6.1/squashfs-tools-4.6.1.tar.gz",
+    "sha256": "94201754b36121a9f022a190c75f718441df15402df32c2b520ca331a107511c",
+    "notes": "built on Ubuntu 24.04 (the portable-build image, or the CI runner) with libzstd 1.5.5 and zlib linked statically"
+  }
+}

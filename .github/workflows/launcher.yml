@@ -48,8 +48,15 @@ jobs:
       - name: Check release tools
         if: runner.os == 'Linux'
         run: |
-          shellcheck tools/*.sh tools/ci/*.sh src/tools/cross/*.sh
+          shellcheck tools/*.sh tools/ci/*.sh src/tools/cross/*.sh src/dist/appimage/AppRun
           python3 -m py_compile tools/*.py
+
+      - name: Test the AppImage builder
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends zstd libzstd-dev zlib1g-dev python3-pytest
+          tools/ci/squashfs_tools.sh "$RUNNER_TEMP/squashfs"
+          MKSQUASHFS="$RUNNER_TEMP/squashfs/bin/mksquashfs" python3 -m pytest -q tools/tests/test_make_appimage.py
 
       - name: Dependencies (macOS)
         if: runner.os == 'macOS'

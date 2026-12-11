@@ -46,7 +46,7 @@ CatalogEntries LauncherEnglishCatalog() {
       {"launcher.setup.need.space", "About {size} of free space."},
       {"launcher.setup.need.space_free", "About {size} of free space ({free} free on this drive)."},
       {"launcher.setup.privacy", "Your disc image is only read. It is never changed or sent anywhere. This port contains no game content and downloads none."},
-      {"launcher.setup.button.nearby", "Install \"{filename}\" from this folder"},
+      {"launcher.setup.button.nearby", "Install \"{filename}\" (found next to Project 8 Native)"},
       {"launcher.setup.button.browse", "Find a disc image…"},
       {"launcher.setup.button.not_now", "Not now"},
       {"launcher.setup.browser.where", "Where is your disc image?"},
@@ -60,6 +60,7 @@ CatalogEntries LauncherEnglishCatalog() {
       {"launcher.setup.browser.error.generic", "This folder could not be read."},
       {"launcher.setup.browser.picker", "Use the system file picker…"},
       {"launcher.setup.browser.root.launcher", "This folder ({name})"},
+      {"launcher.setup.browser.root.beside", "Next to Project 8 Native ({name})"},
       {"launcher.setup.browser.root.disc", "The disc folder"},
       {"launcher.setup.browser.root.downloads", "Downloads"},
       {"launcher.setup.browser.root.media", "Removable drive {name}"},
@@ -453,6 +454,7 @@ CatalogEntries LauncherEnglishCatalog() {
       {"launcher.rec.details.hide", "Hide technical details"},
       {"launcher.toast.choose_option", "Choose an option to continue."},
       {"launcher.toast.installed", "Game installed. You are ready to play."},
+      {"launcher.toast.no_file_picker", "No system file picker is available here. Choose your disc image from the list instead."},
       {"launcher.play.notice.action", "Review support report"},
   };
 }

@@ -126,6 +126,31 @@ int main() {
             adoption.adopt_user_data_root == "/home/deck/.local/share/thps_p8",
         "exact absolute adoption roots reach migration-only mode");
 
+  // The AppImage: a read-only program folder keeps config/install.toml in the
+  // user data, and adds the folder holding the .AppImage file to the disc scan.
+  const auto appimage = thps::ParseProfileCli(
+      Args{"--game-root=/home/deck/.local/opt/thps-p8/game",
+           "--profiles-root=/home/deck/.local/share/project8native/profiles",
+           "--install-metadata-root=/home/deck/.local/share/project8native",
+           "--disc-search-dir=/home/deck/Applications"}, "/tmp/.mount_Proj1");
+  Check(appimage.ok && appimage.disc_search_dir == "/home/deck/Applications" &&
+            appimage.child_arguments.empty(),
+        "install metadata root and disc search folder parse");
+  const auto appimage_paths = thps::ResolveProfilePaths(appimage.paths);
+  Check(appimage_paths.install_metadata_root() == "/home/deck/.local/share/project8native" &&
+            appimage_paths.program_root() == "/tmp/.mount_Proj1",
+        "install.toml moves out of the program folder; the program root stays");
+  Check(thps::ResolveProfilePaths({.program_root = "/opt/p8"}).install_metadata_root() == "/opt/p8",
+        "without the flag install.toml stays beside the program");
+  for (const Args args : {Args{"--install-metadata-root"}, Args{"--disc-search-dir"},
+                          Args{"--install-metadata-root=relative"},
+                          Args{"--disc-search-dir=relative"},
+                          Args{"--install-metadata-root=/a", "--install-metadata-root=/b"},
+                          Args{"--disc-search-dir=/a", "--disc-search-dir=/b"}}) {
+    Check(!thps::ParseProfileCli(args, "/opt/p8").ok,
+          "install metadata root and disc search folder: one absolute = value each");
+  }
+
   const auto portable = thps::ParseProfileCli(Args{"--portable", "--", "--portable"}, "/opt/p8");
   Check(portable.ok && portable.portable_layout && portable.child_arguments.size() == 1 &&
             portable.child_arguments[0] == "--portable",

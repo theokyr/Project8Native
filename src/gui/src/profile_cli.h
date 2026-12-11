@@ -30,6 +30,10 @@ struct ProfileCliResult {
   ProfilePathRequest paths;
   std::filesystem::path adopt_launcher_root;
   std::filesystem::path adopt_user_data_root;
+  // --disc-search-dir: one more folder scanned (not recursively, read only) for
+  // a disc image on first run, and offered as a browser root. The AppImage
+  // passes the folder that holds the .AppImage file.
+  std::filesystem::path disc_search_dir;
   PreparedShaderSelection prepared_shaders;
   // Parsed recipe authority is NOT approval or permission to invoke tools.
   // Only the explicit one-session review/confirmation may compose preparation.

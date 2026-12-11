@@ -85,9 +85,14 @@ struct BrowseRoot {
 // own folder, its ./disc, Downloads, each removable volume, then home. Only
 // directories that exist and can be listed are returned; duplicates (the same
 // directory reached two ways) are returned once. Bounded: at most 24 roots.
+//
+// `beside` (the folder holding the AppImage file, --disc-search-dir) comes first
+// when given, and replaces the program folder and its ./disc: inside an AppImage
+// the program folder is a read-only mount the player never put anything in.
 [[nodiscard]] std::vector<BrowseRoot> DiscBrowseRoots(
     const std::filesystem::path& program_root, const std::filesystem::path& home,
-    const std::vector<std::filesystem::path>& removable_media);
+    const std::vector<std::filesystem::path>& removable_media,
+    const std::filesystem::path& beside = {});
 
 [[nodiscard]] const char* BrowseErrorName(BrowseError error) noexcept;
 

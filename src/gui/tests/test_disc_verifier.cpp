@@ -105,16 +105,18 @@ int main() {
     Check(second && second->token == 9 && second->outcome.verdict == DiscVerdict::NotADisc,
           "second answer");
 
-    // Nearby: stops at the first supported image and reports it; a pick during the
-    // scan is not queued behind it.
+    // Nearby: probes every candidate and reports each supported image (the first
+    // one also as `path`); a pick during the scan is not queued behind it.
     calls = 0;
     Check(verifier.RequestNearby({"/n/a.iso", "/n/exact-1.iso", "/n/exact-2.iso"}), "scan");
     Check(verifier.RequestVerify("/x/exact-pick.iso", 11), "a pick can run beside the scan");
     const auto picked = WaitFor([&] { return verifier.TakeVerify(); });
     Check(picked && picked->token == 11, "pick answered");
     const auto nearby = WaitFor([&] { return verifier.TakeNearby(); });
-    Check(nearby && nearby->path == "/n/exact-1.iso", "the first supported image wins");
-    Check(calls == 3, "the scan stopped after its hit (2 probes); the pick made the third call");
+    Check(nearby && nearby->path == "/n/exact-1.iso", "the first supported image leads");
+    Check(nearby && nearby->paths == std::vector<std::string>{"/n/exact-1.iso", "/n/exact-2.iso"},
+          "every supported image is listed, in candidate order");
+    Check(calls == 4, "the scan probed all three candidates; the pick made the fourth call");
   }
 
   // --- the probe cap and an empty result ---------------------------------------
@@ -130,7 +132,7 @@ int main() {
     DiscVerifier verifier("tool", capped);
     Check(verifier.RequestNearby({"a", "b", "c", "d"}), "scan");
     const auto nothing = WaitFor([&] { return verifier.TakeNearby(); });
-    Check(nothing && nothing->path.empty() && probes == 2,
+    Check(nothing && nothing->path.empty() && nothing->paths.empty() && probes == 2,
           "at most max_nearby_probes candidates are probed, and an empty answer is still an answer");
   }
 

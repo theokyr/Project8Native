@@ -34,7 +34,31 @@ another release, open an issue with the SHA-256 and size of its `default.xex`.
 
 About 5 GB free: 4.7 GB of game data plus the program and prepared graphics.
 
-## Install on Steam Deck and Linux
+## Install on Steam Deck (AppImage)
+
+The AppImage is recommended on SteamOS. It is the same program as the Linux
+archive, in one file, with nothing to install.
+
+1. In Desktop Mode, download `Project8Native-<version>-linux-x86_64.AppImage`
+   (optionally `SHA256SUMS`, then `sha256sum -c --ignore-missing SHA256SUMS`).
+2. Keep it at a fixed path under a fixed name, for example
+   `~/Applications/Project8Native.AppImage`, and make it executable:
+   ```sh
+   mkdir -p ~/Applications
+   mv ~/Downloads/Project8Native-<version>-linux-x86_64.AppImage ~/Applications/Project8Native.AppImage
+   chmod +x ~/Applications/Project8Native.AppImage
+   ```
+3. In Steam, **Games > Add a Non-Steam Game to My Library > Browse**, pick the
+   AppImage, then play from Game Mode.
+
+A disc image (`.iso`) in the same folder as the AppImage is offered on the first
+start, so setup needs no file browser. The launcher's own list also browses
+Downloads, removable drives and your home folder.
+
+To update, replace the file with the new version under the same name. The Steam
+shortcut, disc copy, saves and settings are kept. There is no update check.
+
+## Install on Linux
 
 1. Download `Project8Native-<version>-linux-x86_64.tar.zst` and `SHA256SUMS`,
    then `sha256sum -c SHA256SUMS`. On a Deck, use Desktop Mode.
@@ -51,7 +75,9 @@ About 5 GB free: 4.7 GB of game data plus the program and prepared graphics.
 3. **Steam Deck:** in Steam, **Games > Add a Non-Steam Game to My Library**,
    add **Project 8 Native**, then play from Game Mode.
 
-To run without installing, start `./Project8Native` from the unpacked folder.
+To run without installing, start `./Project8Native` from the unpacked folder, or
+use the AppImage. The installed copy and the AppImage share one disc copy and
+one data folder.
 
 ## Install on Windows
 
@@ -115,7 +141,7 @@ From the unpacked folder of a version:
 
 | Platform | Program | Data (settings, profiles, saves, logs, prepared graphics) |
 | --- | --- | --- |
-| Linux | `~/.local/opt/thps-p8/<version>/` | `~/.local/share/project8native/` (or `$XDG_DATA_HOME/project8native`) |
+| Linux | `~/.local/opt/thps-p8/<version>/`, or the AppImage file | `~/.local/share/project8native/` (or `$XDG_DATA_HOME/project8native`) |
 | Windows | the unpacked folder | `%LOCALAPPDATA%\project8native` |
 | macOS | the unpacked folder | `~/Library/Application Support/project8native` |
 

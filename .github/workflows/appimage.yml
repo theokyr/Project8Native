@@ -1,0 +1,76 @@
+# Linux AppImage of a published release.
+#
+# The release's Linux archive is built from the tagged commit on a machine that
+# has a dump (see launcher.yml). The AppImage is made from that archive alone:
+# the same program files, packed by the pinned runtime and squashfs-tools
+# (src/dist/appimage/pins.json). The build is reproducible, so this job also
+# checks an AppImage that is already attached: it must be byte-identical.
+# One that is missing is attached here, with SHA256SUMS updated.
+
+name: AppImage
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (for example v1.0.0-beta4)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zstd libzstd-dev zlib1g-dev
+
+      - name: squashfs-tools (pinned)
+        run: tools/ci/squashfs_tools.sh "$RUNNER_TEMP/squashfs"
+
+      - name: Download the release
+        run: |
+          set -eu
+          mkdir -p rel
+          gh release download "$TAG" -D rel -p 'Project8Native-*-linux-x86_64.tar.zst' -p SHA256SUMS
+          gh release download "$TAG" -D rel -p 'Project8Native-*-linux-x86_64.AppImage' || true
+          ls -l rel
+          archive=$(ls rel/Project8Native-*-linux-x86_64.tar.zst)
+          (cd rel && grep "  $(basename "$archive")\$" SHA256SUMS | sha256sum -c -)
+
+      - name: Build
+        run: |
+          set -eu
+          python3 tools/make_appimage.py --archive rel/Project8Native-*-linux-x86_64.tar.zst --out out \
+            --mksquashfs "$RUNNER_TEMP/squashfs/bin/mksquashfs" --workdir "$RUNNER_TEMP/appimage" --no-sums
+          ls -l out
+
+      - name: Check or attach
+        run: |
+          set -eu
+          built=$(ls out/*.AppImage)
+          name=$(basename "$built")
+          if [ -f "rel/$name" ]; then
+            cmp "rel/$name" "$built"
+            (cd rel && grep "  $name\$" SHA256SUMS | sha256sum -c -)
+            echo "$name: attached copy is identical to this build"
+          else
+            cp rel/SHA256SUMS out/SHA256SUMS
+            digest=$(sha256sum "$built" | cut -d' ' -f1)
+            { grep -v "  $name\$" out/SHA256SUMS || true; echo "$digest  $name"; } | sort -k2 > out/SHA256SUMS.new
+            mv out/SHA256SUMS.new out/SHA256SUMS
+            gh release upload "$TAG" "$built" out/SHA256SUMS --clobber
+            echo "$name attached; SHA256SUMS updated"
+          fi

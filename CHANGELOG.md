@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Linux / Steam Deck: `Project8Native-<version>-linux-x86_64.AppImage`, one
+  file with nothing to install, beside the archive (#21). Recommended on
+  SteamOS. A disc image in the same folder as the AppImage is offered on the
+  first start. Update by replacing the file.
+- Setup offers every supported disc image it finds, not only the first.
+- When no system file picker is available, the launcher says so instead of
+  doing nothing.
+
 ## 1.0.0-beta3: fixes
 
 All platforms. Includes the 1.0.0-beta2 Windows fix.

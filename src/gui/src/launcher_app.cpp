@@ -83,6 +83,23 @@ std::string TabId(NavSection section) {
   return std::string("tab_") + NavSectionName(section);
 }
 
+// The setup page's "install the disc found here" buttons: setup_install_nearby,
+// then setup_install_nearby_1 .. _3 when several supported images sit there
+// (setup.rml). The first-run scan probes no more candidates than this.
+constexpr std::size_t kMaxNearbyDiscs = 4;
+
+std::string NearbyButtonId(std::size_t index) {
+  return index == 0 ? std::string("setup_install_nearby")
+                    : "setup_install_nearby_" + std::to_string(index);
+}
+
+// kMaxNearbyDiscs when `id` is not one of those buttons.
+std::size_t NearbyButtonIndex(std::string_view id) {
+  for (std::size_t i = 0; i < kMaxNearbyDiscs; ++i)
+    if (id == NearbyButtonId(i)) return i;
+  return kMaxNearbyDiscs;
+}
+
 // SDL's native dialog is asynchronous. One allocation owns every pointer SDL
 // receives, as well as a shared mailbox that remains valid if LauncherApp is
 // destroyed before the callback. PendingPick's single-flight gate prevents a
@@ -361,7 +378,12 @@ void LauncherApp::ScanForNearbyDisc() {
   if (!std::filesystem::exists(tool, ec)) return;
 
   std::vector<std::pair<std::uintmax_t, std::filesystem::path>> candidates;
-  for (const auto& dir : {paths_.program_root(), paths_.program_root() / "disc"}) {
+  // An AppImage adds the folder its file sits in (--disc-search-dir): the program
+  // folder is then a read-only mount nobody puts a disc in.
+  std::vector<std::filesystem::path> dirs = {paths_.program_root(),
+                                             paths_.program_root() / "disc"};
+  if (!disc_search_dir_.empty()) dirs.insert(dirs.begin(), disc_search_dir_);
+  for (const auto& dir : dirs) {
     if (!std::filesystem::is_directory(dir, ec)) continue;
     for (const auto& entry : std::filesystem::directory_iterator(
              dir, std::filesystem::directory_options::skip_permission_denied, ec)) {
@@ -381,6 +403,7 @@ void LauncherApp::ScanForNearbyDisc() {
   std::sort(candidates.begin(), candidates.end(),
             [](const auto& a, const auto& b) { return a.first > b.first; });
   if (candidates.empty()) return;
+  if (candidates.size() > kMaxNearbyDiscs) candidates.resize(kMaxNearbyDiscs);
 
   // The probes (about 58 ms each, at most four) run on the verifier's worker:
   // the first frame no longer waits for them (audit item 20). The result is
@@ -1190,7 +1213,17 @@ void LauncherApp::BeginPick() {
         // strings/array, while the copied shared_ptr protects the mailbox.
         std::unique_ptr<DialogRequest> request(
             static_cast<DialogRequest*>(userdata));
-        if (!filelist || !filelist[0]) {
+        // NULL is an error (no xdg-desktop-portal FileChooser and no zenity: an
+        // AppImage on a bare desktop, Game Mode); an empty list is a cancel.
+        if (!filelist) {
+          const char* why = SDL_GetError();
+          std::fprintf(stderr, "thps_p8_gui: the system file picker is not available: %s\n",
+                       why && *why ? why : "unknown error");
+          request->pending->Set({}, /*cancelled=*/true, /*unavailable=*/true);
+          return;
+        }
+        // zenity's backend can report a cancel as one empty name.
+        if (!filelist[0] || !*filelist[0]) {
           request->pending->Set({}, /*cancelled=*/true);
           return;
         }
@@ -1301,10 +1334,12 @@ void LauncherApp::PollVerifier() {
     (void)verifier_->RequestVerify(path, verify_token_);
   }
   if (const auto found = verifier_->TakeNearby()) {
-    if (!found->path.empty() && nearby_disc_.empty()) {
-      nearby_disc_ = found->path;
-      std::fprintf(stderr, "thps_p8_gui: found a supported disc image beside "
-                           "the launcher: %s\n", nearby_disc_.c_str());
+    if (!found->paths.empty() && nearby_discs_.empty()) {
+      nearby_discs_ = found->paths;
+      if (nearby_discs_.size() > kMaxNearbyDiscs) nearby_discs_.resize(kMaxNearbyDiscs);
+      for (const std::string& disc : nearby_discs_)
+        std::fprintf(stderr, "thps_p8_gui: found a supported disc image beside "
+                             "the launcher: %s\n", disc.c_str());
       if (shell_ && nav_.mode() == NavMode::Setup) {
         const bool at_welcome = setup_.phase() == SetupPhase::Welcome;
         const std::string focused = FocusedShellId();
@@ -1334,9 +1369,11 @@ void LauncherApp::Poll() {
     RenderSetup(/*progress_only=*/true);
   std::string path;
   bool cancelled = false;
-  if (pending_pick_->Take(&path, &cancelled)) {
-    if (cancelled) {
+  bool unavailable = false;
+  if (pending_pick_->Take(&path, &cancelled, &unavailable)) {
+    if (cancelled || path.empty()) {
       SetState(State::kWelcome);
+      if (unavailable) ShowToast("launcher.toast.no_file_picker");
     } else {
       VerifyPicked(path);
     }
@@ -1927,7 +1964,7 @@ void LauncherApp::FocusSetup(const std::string& remembered) {
   const char* wanted = "setup_browse";
   switch (setup_.phase()) {
     case SetupPhase::Welcome:
-      wanted = nearby_disc_.empty() ? "setup_browse" : "setup_install_nearby";
+      wanted = nearby_discs_.empty() ? "setup_browse" : "setup_install_nearby";
       break;
     case SetupPhase::Browse: wanted = "db_row_0"; break;
     case SetupPhase::Verifying: wanted = "setup_check_cancel"; break;
@@ -1978,7 +2015,8 @@ bool LauncherApp::HandleSetupBack() {
 }
 
 void LauncherApp::EnterBrowser() {
-  browser_roots_ = DiscBrowseRoots(paths_.program_root(), HomeDirectory(), MediaRoots());
+  browser_roots_ = DiscBrowseRoots(paths_.program_root(), HomeDirectory(), MediaRoots(),
+                                   disc_search_dir_);
   if (!browser_dir_.empty()) {
     // Coming back after a failed pick: reopen the folder it was in.
     ListBrowserDirectory(browser_dir_, {});
@@ -2047,6 +2085,9 @@ void LauncherApp::RenderBrowser() {
       std::string label;
       if (root.kind == "launcher")
         label = localization_.Format("launcher.setup.browser.root.launcher",
+                                     {{"name", root.label}});
+      else if (root.kind == "beside")
+        label = localization_.Format("launcher.setup.browser.root.beside",
                                      {{"name", root.label}});
       else if (root.kind == "disc") label = t("launcher.setup.browser.root.disc");
       else if (root.kind == "downloads") label = t("launcher.setup.browser.root.downloads");
@@ -2196,14 +2237,17 @@ void LauncherApp::RenderSetup(bool progress_only) {
       SetDocumentText(shell_, "setup_need_disc", view.need_disc);
       SetDocumentText(shell_, "setup_need_space", view.need_space);
       SetDocumentText(shell_, "setup_privacy", view.privacy);
-      const bool nearby = !nearby_disc_.empty();
-      SetVisible(shell_->GetElementById("setup_install_nearby"), nearby, "block");
-      if (nearby)
-        SetDocumentText(shell_, "setup_install_nearby",
-                        localization_.Format(
-                            "launcher.setup.button.nearby",
-                            {{"filename",
-                              std::filesystem::path(nearby_disc_).filename().string()}}));
+      for (std::size_t i = 0; i < kMaxNearbyDiscs; ++i) {
+        const std::string id = NearbyButtonId(i);
+        const bool shown = i < nearby_discs_.size();
+        SetVisible(shell_->GetElementById(id), shown, "block");
+        if (shown)
+          SetDocumentText(shell_, id.c_str(),
+                          localization_.Format(
+                              "launcher.setup.button.nearby",
+                              {{"filename",
+                                std::filesystem::path(nearby_discs_[i]).filename().string()}}));
+      }
       SetDocumentText(shell_, "setup_browse",
                       localization_.Translate("launcher.setup.button.browse"));
       SetDocumentText(shell_, "setup_not_now",
@@ -2277,9 +2321,9 @@ void LauncherApp::ApplySetupCommand(SetupCommand command) {
 }
 
 bool LauncherApp::OnSetupAction(const std::string& id) {
-  if (id == "setup_install_nearby") {
-    if (!nearby_disc_.empty() && setup_.phase() == SetupPhase::Welcome)
-      VerifyPicked(nearby_disc_);
+  if (const std::size_t nearby = NearbyButtonIndex(id); nearby != kMaxNearbyDiscs) {
+    if (nearby < nearby_discs_.size() && setup_.phase() == SetupPhase::Welcome)
+      VerifyPicked(nearby_discs_[nearby]);
   } else if (id == "setup_browse") {
     if (setup_.OpenBrowser()) {
       browser_dir_.clear();

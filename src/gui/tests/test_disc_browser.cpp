@@ -215,6 +215,15 @@ int main() {
     Check(disc_rows == 1, "duplicates collapse");
     const auto none = DiscBrowseRoots(root / "nope", "", {});
     Check(none.empty(), "roots that do not exist are not offered");
+    // An AppImage: the folder holding the .AppImage file leads and replaces the
+    // (read-only, mounted) program folder and its ./disc.
+    fs::create_directories(root / "Applications");
+    const auto beside = DiscBrowseRoots(program, home, {}, root / "Applications");
+    std::vector<std::string> beside_kinds;
+    for (const BrowseRoot& r : beside) beside_kinds.push_back(r.kind);
+    Check(beside_kinds == std::vector<std::string>{"beside", "downloads", "home"} &&
+              beside[0].label == "Applications",
+          "the AppImage's folder first, no program folder or ./disc");
   }
 
   fs::remove_all(root);

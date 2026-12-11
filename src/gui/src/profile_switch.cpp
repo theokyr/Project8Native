@@ -86,6 +86,13 @@ ProfileSwitchArgvResult BuildProfileSwitchArgv(
                  "--profiles-root=" + authority.original.paths.profiles_root.string(),
                  "--profile=" + std::string(selected_profile),
                  "--ui-locale=" + authority.developer_locale};
+  // A read-only program folder (the AppImage) keeps its install marker and disc
+  // search folder in the next session too.
+  if (!authority.original.paths.install_metadata_root.empty())
+    result.argv.push_back("--install-metadata-root=" +
+                          authority.original.paths.install_metadata_root.string());
+  if (!authority.original.disc_search_dir.empty())
+    result.argv.push_back("--disc-search-dir=" + authority.original.disc_search_dir.string());
   if (!authority.original.child_arguments.empty()) {
     result.argv.emplace_back("--");
     result.argv.insert(result.argv.end(), authority.original.child_arguments.begin(),

@@ -665,6 +665,7 @@ int main(int argc, char** argv) {
                         locale_cli.locale, std::move(profile_switch_authority));
   app.SetBaseDisplayScale(SDL_GetWindowDisplayScale(window));
   if (!adoption_from.empty()) app.SetAdoptionNotice(adoption_from, desktop_adoption.root);
+  if (!profile_cli.disc_search_dir.empty()) app.SetDiscSearchDir(profile_cli.disc_search_dir);
   if (!app.Initialise()) {
     std::fprintf(stderr, "thps_p8_gui: could not initialise the launcher\n");
     return 1;

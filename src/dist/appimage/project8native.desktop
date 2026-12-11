@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Project 8 Native
+Comment=Native port for Tony Hawk's Project 8 (Xbox 360, 2006)
+Exec=AppRun
+Icon=project8native
+Terminal=false
+Categories=Game;

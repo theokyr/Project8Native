@@ -103,7 +103,11 @@ ResolvedProfilePaths ResolveProfilePaths(const ProfilePathRequest& request) {
   // install.toml describes the installed owner-media tree, not a player's
   // settings or runtime user data. It remains shared when an explicit named
   // profile root is selected.
-  return ResolvedProfilePaths(program_root, program_version, program_root,
+  const std::filesystem::path install_metadata_root =
+      request.install_metadata_root.empty()
+          ? program_root
+          : Lexical(request.install_metadata_root);
+  return ResolvedProfilePaths(program_root, program_version, install_metadata_root,
                               game_root, profile_root, profile_name,
                               !request.profiles_root.empty());
 }

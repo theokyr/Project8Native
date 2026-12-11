@@ -1,0 +1,20 @@
+#!/bin/sh
+# Project 8 Native AppImage entry point. This folder is a read-only mount at a path that changes every
+# run; install/thps-p8-run (the installed copy's launch wrapper) runs against it with nothing written
+# here: the disc copy is ~/.local/opt/thps-p8/game, everything else ~/.local/share/project8native.
+#
+#   Project8Native.AppImage            the launcher (disc setup, settings, Play)
+#   Project8Native.AppImage game       straight into the game (as `thps-p8-run game`)
+HERE=$(dirname "$(readlink -f "$0")")
+THPS_P8_PROGRAM_DIR=$HERE
+export THPS_P8_PROGRAM_DIR
+# The folder holding the .AppImage file: the launcher's first run looks there for a disc image.
+if [ -n "${APPIMAGE:-}" ] && [ -f "$APPIMAGE" ]; then
+  THPS_P8_DISC_SEARCH_DIR=$(dirname "$APPIMAGE")
+  export THPS_P8_DISC_SEARCH_DIR
+fi
+mode=launcher
+case "${1:-}" in
+  game|launcher) mode=$1; shift ;;
+esac
+exec "$HERE/install/thps-p8-run" "$mode" "$@"

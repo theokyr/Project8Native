@@ -72,17 +72,20 @@ class PendingPick {
     busy_ = true;
     return true;
   }
-  void Set(std::string path, bool cancelled) {
+  // `unavailable`: the dialog never opened (SDL found no portal and no zenity);
+  // reported as a cancel the launcher explains.
+  void Set(std::string path, bool cancelled, bool unavailable = false) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!busy_ || result_) return;
-    result_ = Result{std::move(path), cancelled};
+    result_ = Result{std::move(path), cancelled || unavailable, unavailable};
   }
   // Returns true if a pick was waiting, and clears it.
-  bool Take(std::string* out_path, bool* out_cancelled) {
+  bool Take(std::string* out_path, bool* out_cancelled, bool* out_unavailable = nullptr) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!result_) return false;
     *out_path = std::move(result_->path);
     *out_cancelled = result_->cancelled;
+    if (out_unavailable) *out_unavailable = result_->unavailable;
     result_.reset();
     busy_ = false;
     return true;
@@ -92,6 +95,7 @@ class PendingPick {
   struct Result {
     std::string path;
     bool cancelled = false;
+    bool unavailable = false;
   };
   std::mutex mutex_;
   bool busy_ = false;
@@ -157,6 +161,9 @@ class LauncherApp {
   // start-up; the Play screen says so (the originals are left in place).
   void SetAdoptionNotice(const std::vector<std::filesystem::path>& from,
                          const std::filesystem::path& to);
+  // --disc-search-dir (before Initialise): one more folder the first-run scan
+  // looks in, and the first root of the disc browser. Read only.
+  void SetDiscSearchDir(std::filesystem::path dir) { disc_search_dir_ = std::move(dir); }
   int ui_scale_percent() const;
   bool high_contrast() const;
   bool reduce_motion() const;
@@ -471,8 +478,11 @@ class LauncherApp {
   std::vector<std::string> replacement_argv_;
   std::string disc_path_;
   std::uint64_t disc_bytes_ = 0;  // as reported by identity, before any copy
-  // A verified disc image found next to the launcher, if there was one.
-  std::string nearby_disc_;
+  // Verified disc images found next to the launcher (or in --disc-search-dir),
+  // in scan order; the setup page offers one button each (kMaxNearbyDiscs).
+  std::vector<std::string> nearby_discs_;
+  // --disc-search-dir: the folder holding the AppImage file (empty otherwise).
+  std::filesystem::path disc_search_dir_;
   LauncherInputSourceSnapshot input_prompt_source_;
   std::string last_run_note_key_;
   std::string adoption_from_;

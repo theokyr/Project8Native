@@ -29,30 +29,48 @@ files are closed without an answer.
   MoltenVK.
 - About **5 GB** free.
 
-## Install (Steam Deck and Linux)
+## Install on Steam Deck (AppImage)
+
+1. In Desktop Mode, download `Project8Native-<version>-linux-x86_64.AppImage`
+   from [Releases](../../releases). Optional: check it against `SHA256SUMS`.
+2. Move it to a fixed place under a fixed name, for example
+   `~/Applications/Project8Native.AppImage`, and make it executable
+   (Properties > Permissions > Is executable, or `chmod +x`).
+3. In Steam, **Games > Add a Non-Steam Game to My Library > Browse**, pick the
+   AppImage, then play from Game Mode.
+4. Select your disc image (one in the same folder as the AppImage is offered
+   directly) and let it copy the game.
+5. **Prepare graphics** (first launch only): shaders are translated from your
+   disc and pipelines built for your GPU.
+6. Press **Play**.
+
+To update, replace the file with the new version under the same name; the
+Steam shortcut, saves and settings are kept. There is no install step and no
+update check.
+
+## Install on Linux
 
 1. Download `Project8Native-<version>-linux-x86_64.tar.zst` and `SHA256SUMS`
-   from [Releases](../../releases) and run `sha256sum -c SHA256SUMS`. On a
-   Deck, use Desktop Mode.
+   from [Releases](../../releases) and run `sha256sum -c SHA256SUMS`.
 2. Unpack and install:
    ```sh
    tar --zstd -xf Project8Native-<version>-linux-x86_64.tar.zst
    cd Project8Native-<version>-linux-x86_64
    ./install.sh
    ```
-3. **Steam Deck:** in Steam, **Games > Add a Non-Steam Game to My Library**,
-   add **Project 8 Native**, then play from Game Mode.
-4. Open **Project 8 Native**, select your disc image, and let it copy the game.
-5. **Prepare graphics** (first launch only): shaders are translated from your
-   disc and pipelines built for your GPU.
-6. Press **Play**.
+3. Open **Project 8 Native**, select your disc image, let it copy the game and
+   prepare graphics, then press **Play**.
+
+The AppImage above also works on desktop Linux. Both share one disc copy and
+one data folder.
 
 <p align="center">
   <img src="docs/images/launcher-play.png" alt="The Project 8 Native launcher's Play screen" width="640">
 </p>
 
-To update, run the new version's `./install.sh`; saves and settings are kept.
-`./install.sh --rollback` returns to the previous version.
+To update the installed copy, run the new version's `./install.sh`; saves
+and settings are kept. `./install.sh --rollback` returns to the previous
+version.
 
 Windows and macOS: [docs/SETUP.md](docs/SETUP.md#install-on-windows),
 [docs/SETUP.md](docs/SETUP.md#install-on-macos).

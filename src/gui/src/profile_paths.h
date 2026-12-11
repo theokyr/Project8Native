@@ -27,6 +27,10 @@ struct ProfilePathRequest {
   std::filesystem::path game_root;
   std::filesystem::path profiles_root;
   std::string profile_name = std::string(kDefaultProfileName);
+  // Where config/install.toml lives. Empty: the program root (a writable
+  // install folder; the installed wrapper links its config/ to the user data).
+  // A read-only program folder (the AppImage) names the user-data root here.
+  std::filesystem::path install_metadata_root;
 };
 
 // A process receives this value once, before constructing the guest. The

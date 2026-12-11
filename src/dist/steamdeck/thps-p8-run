@@ -39,6 +39,16 @@ set -u
 
 ROOT="${THPS_P8_ROOT:-$HOME/.local/opt/thps-p8}"
 INSTALL="$ROOT/current"
+# A read-only program folder (the AppImage: its AppRun sets this to the mount). Nothing is
+# written into it: the launcher keeps config/install.toml in the user data instead of the
+# config/ link below, and the disc copy stays at $ROOT/game, shared with an installed copy.
+# THPS_P8_DISC_SEARCH_DIR (AppRun: the folder holding the .AppImage file) is one more folder
+# the launcher's first run looks in for a disc image.
+PROGRAM_READONLY=0
+if [ -n "${THPS_P8_PROGRAM_DIR:-}" ]; then
+  INSTALL="$THPS_P8_PROGRAM_DIR"
+  PROGRAM_READONLY=1
+fi
 # Disc tree: a sibling of the versioned installs so an update never re-copies or loses it.
 GAME_DATA="${THPS_P8_GAME_DATA:-$ROOT/game}"
 # Everything the player owns (settings, profiles, saves, logs, per-device caches) lives in
@@ -112,8 +122,10 @@ link_stable() {
     ln -s "$stable" "$target"
   fi
 }
-link_stable config
-link_stable logs
+if [ "$PROGRAM_READONLY" = 0 ]; then
+  link_stable config
+  link_stable logs
+fi
 
 # One-time COPY-ONLY adoption of the pre-XDG Deck layout, <install root>/userdata/. Guarded by
 # a marker written only after the copy succeeded; the source is never modified or deleted (a
@@ -150,6 +162,12 @@ PROFILE_ARGS=(
   "--adopt-launcher-root=$LAUNCHER_STATE"
   "--adopt-user-data-root=$LEGACY_USER_DATA"
 )
+# The read-only folder has no config/ link: name where install.toml lives (the same file the
+# link reaches in an installed copy, so both find one disc copy set up).
+[ "$PROGRAM_READONLY" = 0 ] || PROFILE_ARGS+=("--install-metadata-root=$LAUNCHER_STATE")
+if [ -n "${THPS_P8_DISC_SEARCH_DIR:-}" ] && [ -d "$THPS_P8_DISC_SEARCH_DIR" ]; then
+  PROFILE_ARGS+=("--disc-search-dir=$(cd "$THPS_P8_DISC_SEARCH_DIR" && pwd -P)")
+fi
 
 # ---------------------------------------------------------------- game data
 #
@@ -170,7 +188,7 @@ PROFILE_ARGS=(
 # The symlink is remade every launch because it lives inside the versioned
 # directory that the next deploy replaces. install.toml lands in config/, which
 # is already redirected to stable storage above, so it is written once.
-if [ ! -e "$INSTALL/game" ] && [ -d "$GAME_DATA" ]; then
+if [ "$PROGRAM_READONLY" = 0 ] && [ ! -e "$INSTALL/game" ] && [ -d "$GAME_DATA" ]; then
   ln -sfn "$GAME_DATA" "$INSTALL/game"
 fi
 # The install marker is NOT written here. The launcher adopts an already-extracted

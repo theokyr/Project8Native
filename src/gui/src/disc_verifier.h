@@ -86,14 +86,15 @@ class DiscVerifier final {
   [[nodiscard]] bool verify_busy() const { return verify_busy_.load(); }
   [[nodiscard]] std::optional<VerifyResult> TakeVerify();
 
-  // UI thread. Probes at most `max_nearby_probes` candidates, in order, and stops
-  // at the first EXACT. Returns false while a scan is in flight.
+  // UI thread. Probes at most `max_nearby_probes` candidates, in order, and keeps
+  // every EXACT. Returns false while a scan is in flight.
   bool RequestNearby(std::vector<std::string> candidates);
   [[nodiscard]] bool nearby_busy() const { return nearby_busy_.load(); }
   // Present once per scan, when it finishes: the supported image, or nullopt
   // inside the optional-optional (empty path) when none matched.
   struct NearbyResult {
-    std::string path;  // empty: nothing matched
+    std::string path;                // the first supported image; empty: nothing matched
+    std::vector<std::string> paths;  // every supported image, in candidate order
   };
   [[nodiscard]] std::optional<NearbyResult> TakeNearby();
 

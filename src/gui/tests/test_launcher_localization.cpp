@@ -62,7 +62,7 @@ int main() {
 
   LocalizationCatalog catalog(LauncherEnglishCatalog());
   const auto census = catalog.Census("en");
-  Check(census.keys.size() == 445,
+  Check(census.keys.size() == 447,
         "launcher catalog exact key census changes only with an audited copy change");
 
   for (std::uint8_t i = 0; i <= static_cast<std::uint8_t>(PromptLabel::Sections); ++i)

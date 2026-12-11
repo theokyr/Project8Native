@@ -240,6 +240,22 @@ def test_first_run_by_pad_reaches_ready_without_a_done_screen():
     assert phases[:5] == ['welcome', 'browse', 'verifying', 'copying', 'ready'], phases
 
 
+def test_discs_beside_the_appimage_are_each_offered():
+    # --disc-search-dir (the AppImage's folder): every supported image there gets a
+    # button, the first takes focus; an unsupported one is not offered.
+    big = 7_300_000_000
+    # Three probes run one after another on the worker: wait for all of them.
+    result = run('setup-beside', ['wait:120', 'nav:down', 'wait:2', 'nav:down', 'wait:2'],
+                 args=['--disc-search-dir=@CASE@/beside'], dirs=['beside'],
+                 sparse={'beside/THPS8-exact.iso': big, 'beside/THPS8-exact-2.iso': big,
+                         'beside/other-notdisc.iso': big})
+    focus = {s['action'] + str(i): s['focus'] for i, s in enumerate(result['steps'])}
+    assert focus['wait:1201'] == 'setup_install_nearby'
+    assert focus['wait:2' + '3'] == 'setup_install_nearby_1'
+    assert focus['wait:2' + '5'] == 'setup_browse'
+    assert result['stderr'].count('found a supported disc image beside the launcher') == 2
+
+
 def test_first_run_from_the_nearby_shortcut_reaches_ready():
     result = run('setup-nearby-full', ['wait:30', 'press:a', 'waitms:1500', 'wait:10'],
                  nearby=True, conf='COPY_SLEEP=0.02\n')

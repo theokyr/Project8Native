@@ -83,6 +83,8 @@ ProfileCliResult ParseProfileCli(const std::vector<std::string_view>& arguments,
   bool saw_profile = false;
   bool saw_adopt_launcher_root = false;
   bool saw_adopt_user_data_root = false;
+  bool saw_install_metadata_root = false;
+  bool saw_disc_search_dir = false;
   bool saw_show_profiles = false;
   bool saw_shader_store = false;
   bool saw_shader_request = false;
@@ -173,7 +175,8 @@ ProfileCliResult ParseProfileCli(const std::vector<std::string_view>& arguments,
     }
     if (argument == "--game-root" || argument == "--profiles-root" ||
         argument == "--profile" || argument == "--adopt-launcher-root" ||
-        argument == "--adopt-user-data-root") {
+        argument == "--adopt-user-data-root" ||
+        argument == "--install-metadata-root" || argument == "--disc-search-dir") {
       result.error = std::string(argument) + " requires an = value";
       return result;
     }
@@ -242,6 +245,28 @@ ProfileCliResult ParseProfileCli(const std::vector<std::string_view>& arguments,
         return result;
       }
       result.adopt_user_data_root = std::move(value);
+    } else if (TakeValue(argument, "--install-metadata-root=", &value)) {
+      if (saw_install_metadata_root) {
+        result.error = "--install-metadata-root may be specified only once";
+        return result;
+      }
+      saw_install_metadata_root = true;
+      if (value.empty() || !std::filesystem::path(value).is_absolute()) {
+        result.error = "--install-metadata-root requires an absolute path";
+        return result;
+      }
+      result.paths.install_metadata_root = std::move(value);
+    } else if (TakeValue(argument, "--disc-search-dir=", &value)) {
+      if (saw_disc_search_dir) {
+        result.error = "--disc-search-dir may be specified only once";
+        return result;
+      }
+      saw_disc_search_dir = true;
+      if (value.empty() || !std::filesystem::path(value).is_absolute()) {
+        result.error = "--disc-search-dir requires an absolute path";
+        return result;
+      }
+      result.disc_search_dir = std::move(value);
     } else {
       result.child_arguments.emplace_back(argument);
     }

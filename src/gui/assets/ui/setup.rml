@@ -23,6 +23,9 @@
 		<span id="setup_need_space" class="t-body fg-text-1"></span>
 		<span id="setup_privacy" class="t-caption fg-text-2"></span>
 		<button id="setup_install_nearby" class="btn primary t-label" data-role="button"></button>
+		<button id="setup_install_nearby_1" class="btn primary t-label" data-role="button"></button>
+		<button id="setup_install_nearby_2" class="btn primary t-label" data-role="button"></button>
+		<button id="setup_install_nearby_3" class="btn primary t-label" data-role="button"></button>
 		<button id="setup_browse" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
 		<button id="setup_not_now" class="btn t-label bg-2 fg-text-1" data-role="button"></button>
 	</div>

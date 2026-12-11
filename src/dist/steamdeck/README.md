@@ -34,6 +34,16 @@ stale after an update, supervisor exit 78), it opens the launcher instead.
 tree already staged by `deck_promote.sh` / `make deck-deploy` (those dev stages live in the same
 root and are never touched by `install.sh`).
 
+## AppImage
+
+`Project8Native-<version>-linux-x86_64.AppImage` (recommended on SteamOS) holds the archive's program
+files in one file (`tools/make_appimage.py`, `../appimage/`). Its `AppRun` runs this wrapper against the
+read-only mount (`THPS_P8_PROGRAM_DIR`): no `config/`, `logs/` or `game` links are made there; the
+launcher gets `--install-metadata-root=<user data>` and `--disc-search-dir=<folder holding the
+.AppImage>`, whose disc images the first run offers. Disc copy and data are shared with an installed
+copy. Nothing is installed and there is no update check: replace the file at the same path to update.
+`Project8Native.AppImage game` is `thps-p8-run game`.
+
 ## What the wrapper is for
 
 A `.desktop` `Exec` line does no shell expansion - no `$HOME`, no environment
@@ -72,6 +82,8 @@ keeps using it. Uninstall leaves all of this.
 | `THPS_P8_GAMESCOPE=0` / `=1` | force direct launch / force the wrapper |
 | `THPS_P8_ROOT` | install root (default `~/.local/opt/thps-p8`) |
 | `THPS_P8_USER_DATA` | user-data root (default `~/.local/share/project8native`); also disables the one-time adoption |
+| `THPS_P8_PROGRAM_DIR` | a read-only program folder to run instead of `current` (set by the AppImage's `AppRun`) |
+| `THPS_P8_DISC_SEARCH_DIR` | one more folder the launcher's first run looks in for a disc image (`AppRun`: the AppImage's folder) |
 
 Display and performance options are launcher settings now (Settings > Display, Graphics); the
 wrapper no longer carries its own copy of them.
