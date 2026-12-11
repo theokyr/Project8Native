@@ -41,8 +41,8 @@ archive, in one file, with nothing to install.
 
 1. In Desktop Mode, download `Project8Native-<version>-linux-x86_64.AppImage`
    (optionally `SHA256SUMS`, then `sha256sum -c --ignore-missing SHA256SUMS`).
-2. Keep it at a fixed path under a fixed name, for example
-   `~/Applications/Project8Native.AppImage`, and make it executable:
+2. Make it executable. A fixed path and name, for example
+   `~/Applications/Project8Native.AppImage`, keeps one Steam shortcut:
    ```sh
    mkdir -p ~/Applications
    mv ~/Downloads/Project8Native-<version>-linux-x86_64.AppImage ~/Applications/Project8Native.AppImage
@@ -57,6 +57,11 @@ Downloads, removable drives and your home folder.
 
 To update, replace the file with the new version under the same name. The Steam
 shortcut, disc copy, saves and settings are kept. There is no update check.
+
+You can also keep several versions, each its own file with its own Steam
+shortcut, and switch between them. They share the disc copy, saves and
+settings; a setting an older version does not know is left as it is. A version
+with new graphics files prepares its graphics once.
 
 ## Install on Linux
 

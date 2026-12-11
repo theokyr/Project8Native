@@ -33,9 +33,9 @@ files are closed without an answer.
 
 1. In Desktop Mode, download `Project8Native-<version>-linux-x86_64.AppImage`
    from [Releases](../../releases). Optional: check it against `SHA256SUMS`.
-2. Move it to a fixed place under a fixed name, for example
-   `~/Applications/Project8Native.AppImage`, and make it executable
-   (Properties > Permissions > Is executable, or `chmod +x`).
+2. Make it executable (Properties > Permissions > Is executable, or
+   `chmod +x`). A fixed place and name, for example
+   `~/Applications/Project8Native.AppImage`, keeps one Steam shortcut.
 3. In Steam, **Games > Add a Non-Steam Game to My Library > Browse**, pick the
    AppImage, then play from Game Mode.
 4. Select your disc image (one in the same folder as the AppImage is offered
@@ -45,8 +45,9 @@ files are closed without an answer.
 6. Press **Play**.
 
 To update, replace the file with the new version under the same name; the
-Steam shortcut, saves and settings are kept. There is no install step and no
-update check.
+Steam shortcut, saves and settings are kept. Keeping each version as its own
+file and shortcut also works: all versions share the disc copy, saves and
+settings. There is no install step and no update check.
 
 ## Install on Linux
 

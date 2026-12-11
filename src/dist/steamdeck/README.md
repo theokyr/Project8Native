@@ -41,7 +41,8 @@ files in one file (`tools/make_appimage.py`, `../appimage/`). Its `AppRun` runs 
 read-only mount (`THPS_P8_PROGRAM_DIR`): no `config/`, `logs/` or `game` links are made there; the
 launcher gets `--install-metadata-root=<user data>` and `--disc-search-dir=<folder holding the
 .AppImage>`, whose disc images the first run offers. Disc copy and data are shared with an installed
-copy. Nothing is installed and there is no update check: replace the file at the same path to update.
+copy. Nothing is installed and there is no update check: replace the file at the same path to update,
+or keep each version as its own file; nothing assumes one path.
 `Project8Native.AppImage game` is `thps-p8-run game`.
 
 ## What the wrapper is for
