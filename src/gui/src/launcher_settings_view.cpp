@@ -89,6 +89,8 @@ std::string ResolveDefaultLabel(LauncherSettingAdapter adapter,
       return catalog.Translate("launcher.value.frame_pacing_smooth");
     case LauncherSettingAdapter::Aspect:
       return catalog.Translate(AspectValueKey(model.AspectDefault()));
+    case LauncherSettingAdapter::MovieGapHold:
+      return catalog.Translate("launcher.value.on");
     case LauncherSettingAdapter::GamepadPromptLabels:
       return catalog.Translate("launcher.value.automatic");
     case LauncherSettingAdapter::UiScale:
@@ -138,6 +140,10 @@ std::string SettingChoiceLabel(LauncherSettingAdapter adapter,
     case LauncherSettingAdapter::Aspect:
       return catalog.Translate(
           AspectValueKey(stored ? *stored : model.AspectDefault()));
+    case LauncherSettingAdapter::MovieGapHold:
+      return catalog.Translate(stored && *stored == "false"
+                                   ? "launcher.value.off"
+                                   : "launcher.value.on");
     case LauncherSettingAdapter::GamepadPromptLabels:
       return PromptLabelValue(stored, catalog);
     case LauncherSettingAdapter::UiScale:

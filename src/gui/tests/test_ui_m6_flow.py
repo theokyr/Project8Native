@@ -1,5 +1,5 @@
 """Profiles, Help, Support report, About, Settings recovery, toast and the
-quit-launcher confirm, offscreen (plan M6).
+quit-launcher confirm, offscreen.
 
 Drives the real thps_p8_gui (THPS_P8_GUI_TEST_HOOKS, SDL_VIDEODRIVER=offscreen,
 the shell) through the scripted M0 driver against throwaway synthetic installs.
@@ -266,13 +266,16 @@ def test_files_screen_shows_the_resolved_paths_and_no_open_buttons_without_a_dis
     assert step['nav'] == 'files' and step['pushed'] == '1' and step['focus'] == 'files_body'
     assert step['prompts'].startswith('R')                  # only the text box to scroll
     rows, opens, opened = step['files'].split(':', 2)
-    assert rows == '9' and opens == '0' and opened == 'none'
+    assert rows == '10' and opens == '0' and opened == 'none'
     # Every path is the one the launcher resolved for this run, nothing typed in.
     data = result['case'] / 'xdata' / 'project8native'
     profile = data / 'profiles' / 'Profile 1'
     expected = {'data': data, 'saves': profile / 'saves',
                 'settings': profile / 'config' / 'settings.toml',
                 'graphics': data / 'native-translations', 'cache': data / 'cache',
+                # The game's own log folder: no THPS_P8_LOG_DIR here, so the SDK default beside the
+                # executable (the install folder); the launcher's per-profile logs are their own row.
+                'game_logs': result['case'] / 'logs',
                 'logs': profile / 'logs', 'reports': profile / 'logs' / 'support',
                 'game': result['case'] / 'game', 'install': result['case']}
     shown = dict(item.split('=', 1) for item in step['filepaths'].split(','))
@@ -292,6 +295,16 @@ def test_files_screen_shows_the_resolved_paths_and_no_open_buttons_without_a_dis
     # In this fixture the data root sits under the install folder (the case dir holds
     # both), so the install warning is shown; the unit test covers the other layouts.
     assert any(t.startswith('Your data is inside the install folder') for t in texts)
+
+
+def test_game_logs_row_follows_thps_p8_log_dir():
+    # thps-p8-run exports THPS_P8_LOG_DIR=<user data>/logs and the game honours it: that is the row's folder.
+    result = help_native('m6-files-logdir', TO_FILES,
+                         env={'THPS_P8_LOG_DIR': '@CASE@/xdata/project8native/logs'})
+    shown = dict(item.split('=', 1) for item in last(result)['filepaths'].split(','))
+    data = result['case'] / 'xdata' / 'project8native'
+    assert shown['game_logs'].replace('_', ' ') == str(data / 'logs')
+    assert shown['logs'].replace('_', ' ') == str(data / 'profiles' / 'Profile 1' / 'logs')
 
 
 def test_open_folder_exists_only_where_the_environment_allows_and_opens_the_resolved_folder():
@@ -316,6 +329,143 @@ def test_files_open_pressed_with_no_environment_support_does_nothing():
     result = help_native('m6-files-noopen', TO_FILES + ['press:a', 'wait:2'])
     step = last(result)
     assert step['nav'] == 'files' and step['files'].endswith(':none')
+
+
+# ----------------------------------------------------------- Old graphics files
+
+STALE = dict(env=driver.STALE_CLOCK, files=driver.stale_graphics_files())
+# Remove asks first; Cancel has the focus, so right then A confirms.
+CONFIRM = ['press:a', 'wait:2', 'nav:right', 'press:a', 'wait:3', 'wait:1']
+GRAPHICS = 'xdata/project8native/native-translations'
+PIPELINES = 'xdata/project8native/native-pipelines'
+
+
+def stale_on_disk(case: Path) -> list[str]:
+    names = []
+    for store in (GRAPHICS, PIPELINES):
+        if (case / store).is_dir():
+            names += sorted(p.name for p in (case / store).iterdir() if not p.name.startswith('.'))
+    return names
+
+
+def test_old_graphics_nothing_to_remove_keeps_remove_disabled():
+    result = help_native('m6-clean-none', TO_FILES + ['nav:down', 'wait:1'])
+    step = last(result)
+    assert step['clean'] == '0:0:none'
+    assert step['focus'] == 'files_body'                       # down scrolls; Remove is not a stop
+    shot = driver.run_screen('files_v1', '1280x800', None)
+    clean = [e for e in shot['report']['elements'] if e['id'] == 'files_clean']
+    assert clean and not clean[0]['focusable']
+    assert any(t == 'Nothing to remove.' for t in text_of(shot))
+    assert not any(t.startswith('Another version you keep') for t in text_of(shot))
+
+
+def test_old_graphics_are_found_on_their_own_and_shown_inline():
+    result = help_native('m6-clean-found', TO_FILES + ['wait:1'], **STALE)
+    step = last(result)
+    # A cancelled preparation's folder, a cook without its receipt, and a set nobody used for 30 days.
+    assert step['clean'].startswith('3:') and step['clean'].endswith(':none')
+    assert step['focus'] == 'files_body'                       # never lands on Remove
+    assert 'modal' not in step or step['modal'] == 'none'
+    shot = driver.run_screen('files_clean', '1280x800', None)
+    texts = text_of(shot)
+    assert any(t.startswith('About ') and 'no version has used in 30 days' in t for t in texts)
+    assert any(t.startswith('Another version you keep prepares its graphics again') for t in texts)
+    clean = [e for e in shot['report']['elements'] if e['id'] == 'files_clean']
+    assert clean and clean[0]['focusable']
+    # Without the clock moved the set is recent: only the two unfinished entries are offered.
+    recent = last(help_native('m6-clean-recent', TO_FILES + ['wait:1'], files=driver.stale_graphics_files()))
+    assert recent['clean'].startswith('2:')
+
+
+def test_remove_is_reachable_by_pad_and_keyboard_and_removes_inline():
+    result = help_native('m6-clean-pad', TO_FILES + ['nav:down', 'wait:1'], **STALE)
+    step = last(result)
+    assert step['focus'] == 'files_clean' and 'A>select' in step['prompts']
+    keys = help_native('m6-clean-keys', TO_FILES + ['key:down', 'wait:1', 'key:return', 'wait:2', 'key:right',
+                                                    'key:return', 'wait:3', 'wait:1'], **STALE)
+    assert last(keys)['clean'] == '0:0:removed', last(keys)['clean']
+    result = help_native('m6-clean-remove', TO_FILES + ['nav:down', 'wait:1'] + CONFIRM, **STALE)
+    step = last(result)
+    assert step['clean'] == '0:0:removed' and step['modal'] == 'none' and step['nav'] == 'files'
+    assert step['focus'] == 'files_body'                       # Remove went dim under the focus
+    assert stale_on_disk(result['case']) == []
+    profile = result['case'] / 'xdata' / 'project8native' / 'profiles' / 'Profile 1'
+    assert (profile / '.thp8-profile').exists()                # nothing outside the two stores
+
+
+def test_after_remove_the_row_says_what_was_freed():
+    actions = TO_FILES + ['nav:down', 'wait:1'] + CONFIRM + ['report:m6-clean-after']
+    result = help_native('m6-clean-after', actions, **STALE)
+    elements = result['report']['elements']
+    texts = [e['text'] for e in elements if e['text']]
+    assert any(t.startswith('Removed.') and t.endswith('freed.') for t in texts), texts
+    assert 'Nothing to remove.' in texts
+    clean = [e for e in elements if e['id'] == 'files_clean']
+    assert clean and not clean[0]['focusable']
+
+
+def test_nothing_is_removed_while_a_game_runs():
+    result = help_native('m6-clean-live', TO_FILES + ['nav:down', 'wait:1'] + CONFIRM, stub='live', **STALE)
+    step = last(result)
+    assert step['clean'].startswith('3:') and step['clean'].endswith(':running')
+    assert len(stale_on_disk(result['case'])) == 3
+    # A supervisor that cannot answer is treated the same: nothing removed.
+    silent = help_native('m6-clean-silent', TO_FILES + ['nav:down', 'wait:1'] + CONFIRM, stub='exit 0', **STALE)
+    assert last(silent)['clean'].endswith(':nocheck')
+    assert len(stale_on_disk(silent['case'])) == 3
+
+
+def test_remove_asks_first_with_cancel_focused_and_cancel_removes_nothing():
+    opened = help_native('m6-clean-ask', TO_FILES + ['nav:down', 'wait:1', 'press:a', 'wait:2'], **STALE)
+    step = last(opened)
+    assert step['modal'] == 'remove_old_graphics' and step['focus'] == 'shell_modal_safe'
+    assert step['clean'].startswith('3:') and step['clean'].endswith(':none')
+    assert len(stale_on_disk(opened['case'])) == 3                     # asking removed nothing
+    shot = driver.run_screen('files_clean_confirm', '1280x800', None)
+    texts = text_of(shot)
+    # The report keeps the first 80 characters of a text; the golden shows the size and the note.
+    assert 'To remove: prepared graphics not used in 30 days (1), unfinished preparations (2' in texts, texts
+    # B, Esc and Cancel each close it with nothing removed and the focus back on Remove.
+    for tag, way in (('b', ['press:b']), ('esc', ['key:escape']), ('cancel', ['press:a'])):
+        closed = help_native(f'm6-clean-no-{tag}', TO_FILES + ['nav:down', 'wait:1', 'press:a', 'wait:2'] + way
+                             + ['wait:2'], **STALE)
+        step = last(closed)
+        assert step['modal'] == 'none' and step['nav'] == 'files' and step['focus'] == 'files_clean', (tag, step)
+        assert step['clean'].endswith(':none') and len(stale_on_disk(closed['case'])) == 3, tag
+
+
+def test_after_remove_the_focus_stays_where_the_player_was():
+    # A desktop (Open folder buttons) with this version's own set damaged (one file short): Prepare graphics
+    # is needed, its folder has a button, and Remove sits right under it.
+    own = {k: v for k, v in driver.ready_set_files().items()
+           if not k.endswith('_0000000000000000.abi') or '/translated_0000000000000000_' not in k}
+    actions = TO_FILES + ['wait:1', 'nav:down', 'wait:1', 'nav:down', 'wait:1'] + CONFIRM
+    result = help_native('m6-clean-refocus', actions, env={**driver.STALE_CLOCK, 'THPS_P8_GUI_TEST_CAN_OPEN': '1'},
+                         files={**driver.stale_graphics_files(), **own})
+    steps = result['steps']
+    assert any(s['focus'] == 'files_clean' for s in steps)
+    step = last(result)
+    assert step['clean'] == '0:0:removed' and step['focus'] == 'files_open_graphics', step
+
+
+def test_ready_graphics_offer_nothing_even_with_old_files():
+    files = {**driver.stale_graphics_files(), **driver.ready_set_files()}
+    result = help_native('m6-clean-ready', TO_FILES + ['wait:1', 'nav:down', 'wait:1', 'report:m6-clean-ready'],
+                         env=driver.STALE_CLOCK, files=files)
+    step = last(result)
+    assert step['clean'] == 'ready', step['clean']
+    assert step['focus'] == 'files_body'                               # Remove is not a stop
+    elements = result['report']['elements']
+    assert "This version's graphics are ready. Nothing to remove." in [e['text'] for e in elements]
+    clean = [e for e in elements if e['id'] == 'files_clean']
+    assert clean and not clean[0]['focusable']
+    assert len(stale_on_disk(result['case'])) == 5                     # three old, the own set, its selector
+
+
+def test_an_emulated_stage_has_no_old_graphics_row():
+    step = last(run('m6-clean-emulated', TO_FILES))
+    assert step['clean'] == 'hidden'
 
 
 def test_troubleshooting_lists_the_problems_with_one_action_each_and_marks_the_current_one():

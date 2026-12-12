@@ -10078,6 +10078,19 @@ uint64_t split_now_ns() noexcept {
 }
 std::mutex g_present_timing_samples_mutex;
 std::deque<PresentTimingSample> g_present_timing_samples;
+// native_flicker_capture (request_present_capture): the frames the window showed, shrunk, read back a few presents later.
+std::atomic<uint32_t> g_present_capture_scale{0};
+std::atomic<uint64_t> g_present_capture_tag{0};
+std::mutex g_present_captures_mutex;
+std::deque<PresentCapture> g_present_captures;
+}
+void request_present_capture(uint32_t scale) noexcept {g_present_capture_scale.store(scale,std::memory_order_relaxed);}
+void set_present_capture_tag(uint64_t tag) noexcept {g_present_capture_tag.store(tag,std::memory_order_relaxed);}
+bool pop_present_capture(PresentCapture& out) {
+    std::lock_guard lock(g_present_captures_mutex);
+    if(g_present_captures.empty())return false;
+    out=std::move(g_present_captures.front());g_present_captures.pop_front();
+    return true;
 }
 void request_present_timing(bool on) noexcept {g_present_timing_requested.store(on,std::memory_order_relaxed);}
 void request_present_ready_per_image(bool on) noexcept {g_present_ready_per_image.store(on,std::memory_order_relaxed);}
@@ -10132,6 +10145,87 @@ struct WindowPresenter::Impl {
         std::thread thread;
     } waiter;
     bool present_timing=false;
+    // native_flicker_capture: a ring of readbacks of the frame each present blits (after the display ramp), shrunk on the GPU. Each is its own
+    // submission after the present's, with its own fence, read without waiting once it has signalled (or when its slot comes round again).
+    struct CaptureSlot {
+        std::unique_ptr<RenderCommandList> list;
+        std::unique_ptr<RenderCommandFence> fence;
+        std::unique_ptr<RenderBuffer> buffer;
+        uint64_t tag=0,bytes=0;
+        uint32_t width=0,height=0;
+        bool pending=false;
+    };
+    std::array<CaptureSlot,12> capture_slots;
+    size_t capture_next=0;
+    std::unique_ptr<RenderTexture> capture_small;
+    uint32_t capture_w=0,capture_h=0;
+    void collect_capture(VulkanDevice* device,CaptureSlot& slot,bool wait) {
+        if(!slot.pending)return;
+        auto* f=checked<VulkanCommandFence>(slot.fence);
+        const VkResult status=wait?vkWaitForFences(device->vk,1,&f->vk,VK_TRUE,5'000'000'000ULL):vkGetFenceStatus(device->vk,f->vk);
+        if(status!=VK_SUCCESS)return;
+        vkResetFences(device->vk,1,&f->vk);
+        slot.pending=false;
+        PresentCapture out;out.tag=slot.tag;out.width=slot.width;out.height=slot.height;out.rgba.resize(slot.bytes);
+        auto* rb=checked<VulkanBuffer>(slot.buffer);
+        void* mapped=nullptr;
+        if(vmaMapMemory(device->allocator,rb->allocation,&mapped)!=VK_SUCCESS)return;
+        if(vmaInvalidateAllocation(device->allocator,rb->allocation,0,VK_WHOLE_SIZE)==VK_SUCCESS)std::memcpy(out.rgba.data(),mapped,slot.bytes);
+        vmaUnmapMemory(device->allocator,rb->allocation);
+        std::lock_guard lock(g_present_captures_mutex);
+        if(g_present_captures.size()<512)g_present_captures.push_back(std::move(out));
+    }
+    // Oldest first, so captures leave in present order; stops at the first one not done yet.
+    void collect_captures(VulkanDevice* device,bool wait) {
+        for(size_t i=0;i<capture_slots.size();++i) {
+            auto& slot=capture_slots[(capture_next+i)%capture_slots.size()];
+            if(!slot.pending)continue;
+            collect_capture(device,slot,wait);
+            if(slot.pending)return;
+        }
+    }
+    void capture_frame(VulkanTexture* source,uint32_t frame_w,uint32_t frame_h) {
+        const uint32_t scale=g_present_capture_scale.load(std::memory_order_relaxed);
+        auto* device=checked<VulkanDevice>(render->device);
+        if(scale==0) {collect_captures(device,false);return;}
+        collect_captures(device,false);
+        const uint32_t w=std::max<uint32_t>(1,frame_w/scale),h=std::max<uint32_t>(1,frame_h/scale);
+        if(!capture_small || capture_w!=w || capture_h!=h) {
+            collect_captures(device,true);
+            capture_small=render->device->createTexture(RenderTextureDesc::Texture2D(w,h,1,RenderFormat::R8G8B8A8_UNORM,RenderTextureFlag::NONE));
+            if(!capture_small)return;
+            capture_w=w;capture_h=h;
+        }
+        auto& slot=capture_slots[capture_next];
+        collect_capture(device,slot,true);   // the ring came round: that one must be done before its buffer is reused
+        if(!slot.list)slot.list=render->queue->createCommandList();
+        if(!slot.fence)slot.fence=render->device->createCommandFence();
+        const uint64_t bytes=uint64_t(w)*h*4;
+        if(!slot.buffer || slot.bytes!=bytes) {slot.buffer=render->device->createBuffer(RenderBufferDesc::ReadbackBuffer(bytes));slot.bytes=bytes;}
+        if(!slot.list || !slot.fence || !slot.buffer)return;
+        auto* c=checked<VulkanCommandList>(slot.list);
+        auto* src=source;
+        auto* small=checked<VulkanTexture>(capture_small);
+        VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};begin.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        if(vkBeginCommandBuffer(c->vk,&begin)!=VK_SUCCESS)return;
+        slot.list->barriers(RenderBarrierStage::COPY,RenderTextureBarrier(source,RenderTextureLayout::COPY_SOURCE));
+        slot.list->barriers(RenderBarrierStage::COPY,RenderTextureBarrier(capture_small.get(),RenderTextureLayout::COPY_DEST));
+        VkImageBlit blit{};blit.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};blit.dstSubresource=blit.srcSubresource;
+        blit.srcOffsets[1]={int32_t(frame_w),int32_t(frame_h),1};blit.dstOffsets[1]={int32_t(w),int32_t(h),1};
+        vkCmdBlitImage(c->vk,src->vk,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,small->vk,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&blit,VK_FILTER_LINEAR);
+        slot.list->barriers(RenderBarrierStage::COPY,RenderTextureBarrier(capture_small.get(),RenderTextureLayout::COPY_SOURCE));
+        VkBufferImageCopy copy{};copy.imageSubresource.aspectMask=VK_IMAGE_ASPECT_COLOR_BIT;copy.imageSubresource.layerCount=1;copy.imageExtent={w,h,1};
+        vkCmdCopyImageToBuffer(c->vk,small->vk,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,checked<VulkanBuffer>(slot.buffer)->vk,1,&copy);
+        VkMemoryBarrier host{VK_STRUCTURE_TYPE_MEMORY_BARRIER};host.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;host.dstAccessMask=VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(c->vk,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,1,&host,0,nullptr,0,nullptr);
+        if(vkEndCommandBuffer(c->vk)!=VK_SUCCESS)return;
+        VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.commandBufferCount=1;submit.pCommandBuffers=&c->vk;
+        auto* queue=dynamic_cast<VulkanCommandQueue*>(render->queue.get());
+        {std::lock_guard lock(*queue->queue->mutex);
+         if(vkQueueSubmit(queue->queue->vk,1,&submit,checked<VulkanCommandFence>(slot.fence)->vk)!=VK_SUCCESS)return;}
+        slot.pending=true;slot.tag=g_present_capture_tag.load(std::memory_order_relaxed);slot.width=w;slot.height=h;
+        capture_next=(capture_next+1)%capture_slots.size();
+    }
     void start_waiter(VkDevice device) {
         waiter.thread=std::thread([this,device] {
             for(;;) {
@@ -10505,6 +10599,7 @@ void WindowPresenter::present() {
     VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.waitSemaphoreCount=1;submit.pWaitSemaphores=&acquire->vk;submit.pWaitDstStageMask=&stage;
     submit.commandBufferCount=1;submit.pCommandBuffers=&c->vk;submit.signalSemaphoreCount=1;submit.pSignalSemaphores=&signal->vk;
     {std::lock_guard lock(*queue->queue->mutex);check(vkQueueSubmit(queue->queue->vk,1,&submit,f->vk),ErrorCode::submit,"Native present submit");}
+    impl_->capture_frame(source,state.width,state.height);   // native_flicker_capture: what this blit read, after it in queue order
     {const uint64_t t=split_now_ns();g_split_build_ns.fetch_add(t-split_t,std::memory_order_relaxed);split_t=t;}
     if(state.pass_overlap) {
         // native_pass_overlap: the blit runs behind the frame's passes and the presenter goes on to the next frame. Its command list waits

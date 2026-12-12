@@ -21,6 +21,7 @@
 REXCVAR_DECLARE(bool, native_scene_probe);
 REXCVAR_DECLARE(bool, native_scene_path);
 REXCVAR_DECLARE(bool, native_shadow_passes);
+REXCVAR_DECLARE(bool, native_shadow_empty_cascades);
 REXCVAR_DECLARE(uint64_t, native_frame_trace);
 REXCVAR_DECLARE(bool, native_clear_census);
 
@@ -154,6 +155,10 @@ void NoteResolve(std::uint32_t atlas_base, std::uint32_t source = 0, std::uint32
 bool ChainOrdered();
 // Whether the vertex program bound now is the postfx chain's (11215C54F02E6FF6): its rect draws are the chain's ops.
 bool ChainRectProgramBound();
+// The title's water ripple pass (sub_82331008) is running on this thread: its DrawPrimitiveUP quad lists are the ripple sprites, drawn into
+// the quarter-size ripple target (40057350), not UI. native_ripple_quads records them as scene draws (issue #22).
+void SetRipplePass(bool active);
+bool RipplePass();
 // A render target the title resolved into a texture: the destination's physical base and its size. The picture-in-picture inset is composited from such a
 // texture, whose guest memory our own path never writes, so composition has to recognise it.
 struct ResolvedTarget {
@@ -241,6 +246,14 @@ SceneFrame TakeFrame(std::vector<ResolveMarker>* resolves = nullptr);
 SceneBatchPtr BeginFrame();
 // Whether the batch holds no draw and no resolve (a present with nothing new).
 bool BatchIsEmpty(const SceneBatchPtr& batch);
+// The Bink movie quads the title drew into the batch's frame, and how many of them native_movie_skip_open_draw left undrawn.
+struct BatchMovie {
+  std::uint32_t quads = 0;
+  std::uint32_t open_skips = 0;
+};
+BatchMovie BatchMovieDraws(const SceneBatchPtr& batch);
+// The postfx chain draws the title made in the batch's frame.
+std::uint32_t BatchChainDraws(const SceneBatchPtr& batch);
 SceneFrame ConvertFrame(SceneBatchPtr batch, std::vector<ResolveMarker>* resolves = nullptr);
 // RT0 is 1040x584 and the frame is the output's size: a scene packet is stretched to fill the frame by scaling its viewport and scissor (see the
 // definition). The presenter's ComposeSceneFrame applies it to every packet of the frame's view; native_convert_stretch moves that to the converter.

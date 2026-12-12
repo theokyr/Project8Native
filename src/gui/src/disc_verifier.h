@@ -1,9 +1,9 @@
-// "Is this file the supported disc?", asked off the UI thread (plan M5).
+// "Is this file the supported disc?", asked off the UI thread.
 //
 // `thps_p8_identify --identify_disc=<path> --json` is the only thing in the
 // launcher that reads a disc image (the GUI links no SDK, plan D17). It used to
 // run inline on the UI thread, so a slow USB stick or network share froze the
-// window with no frame drawn and no cursor feedback (audit item 20). Here it
+// window with no frame drawn and no cursor feedback. Here it
 // runs on a short-lived worker, bounded in bytes and time, and hands its verdict
 // to the loop through one mutex-guarded slot the loop drains once per frame:
 // the same shape as HomeStatus and the extraction worker, and the same rule, the

@@ -4,7 +4,7 @@ append the full text to this file). None declares a Reserved Font Name.
 
 Inter (Inter-Regular.ttf, Inter-SemiBold.ttf)
   Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
-  Version 4.001. UI face of the launcher (direction A "Crimson Night").
+  Version 4.001. UI face of the launcher.
 
 Space Grotesk (SpaceGrotesk-SemiBold.ttf, SpaceGrotesk-Bold.ttf)
   Copyright 2020 The Space Grotesk Project Authors
@@ -12,33 +12,20 @@ Space Grotesk (SpaceGrotesk-SemiBold.ttf, SpaceGrotesk-Bold.ttf)
   Version 2.000. Display face of the launcher (display, title, heading).
 
   Both are static instances (Inter wght 400/600 at opsz 14; Space Grotesk wght
-  600/700) cut on 2026-11-25 by recomp/gui/tools/make_fonts.py (fontTools
-  varLib.instancer) from the variable masters Inter[opsz,wght].ttf and
-  SpaceGrotesk[wght].ttf in this machine's ttf-google-fonts-typewolf package
-  (20260112-1). Instancing is a modification the OFL permits; the instances keep
-  the upstream family names, which the OFL allows because neither font has a
-  Reserved Font Name. The licence and copyright travel with them in this file.
+  600/700) cut with fontTools varLib.instancer from the upstream variable
+  masters Inter[opsz,wght].ttf and SpaceGrotesk[wght].ttf. Instancing is a
+  modification the OFL permits; the instances keep the upstream family names,
+  which the OFL allows because neither font has a Reserved Font Name. The
+  licence and copyright travel with them in this file.
 
 Noto Sans (NotoSans-Regular.ttf) and Noto Sans Mono (NotoSansMono-Regular.ttf)
   Copyright the Noto Project Authors.
   Upstream: https://github.com/notofonts/latin-greek-cyrillic
   Noto Sans Regular is the fallback face for glyphs Inter and Space Grotesk do
-  not carry; Noto Sans Mono is the t-mono token (paths, support preview).
+  not carry; Noto Sans Mono is used for paths and the support report preview.
 
-Noto provenance: taken from this machine's system font package on 2026-08-02. OFL-1.1 permits
-redistribution, including inside a bundled application, provided this notice
-travels with the font files and they are not sold on their own. Both conditions
-are met by shipping this file alongside the .ttf files in the same directory.
-
-Recorded in docs/policies/dependency-licences.md as shipped assets, not
-build-time dependencies: these files reach the user.
-
-NotoSansMono-Regular.ttf was added on 2026-11-16 (launcher v1 redesign, M1) for
-the t-mono type token (paths, support preview). Same upstream project, same
-licence (SIL OFL 1.1), taken from this machine's system font package
-(/usr/share/fonts/noto/); the same two redistribution conditions apply and are
-met by this notice travelling with the file.
-
-NotoSans-SemiBold.ttf and NotoSans-Bold.ttf were removed on 2026-11-25 with the
-direction A restyle: Inter and Space Grotesk carry every weighted role, and
-RmlUi only ever falls back to the one registered fallback face (Regular).
+  Taken unmodified from a distribution font package. OFL-1.1 permits
+  redistribution, including inside a bundled application, provided this notice
+  travels with the font files and they are not sold on their own. Both
+  conditions are met by shipping this file alongside the .ttf files in the
+  same directory.

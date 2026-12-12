@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "../src/environment.h"
 #include "../src/screen_helpers.h"
@@ -59,6 +60,95 @@ void OpenFolder() {
   (void)thps::CanOpenFolder(nullptr);  // an empty lookup must not crash
 }
 
+// The three places the launcher runs on Linux. The variables are the ones each
+// session really sets: Steam's Game Mode session exports
+// GAMESCOPE_WAYLAND_DISPLAY and XDG_CURRENT_DESKTOP=gamescope; a nested gamescope
+// gives its child DISPLAY=<its Xwayland>, no WAYLAND_DISPLAY, the same two
+// gamescope variables; thps-p8-run adds THPS_P8_DESKTOP_SESSION=1 only there.
+void OpenFolderSessions() {
+#if defined(__linux__)
+  const auto game_mode = Env({{"DISPLAY", ":0"},
+                              {"GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"},
+                              {"XDG_CURRENT_DESKTOP", "gamescope"}});
+  Check(!thps::CanOpenFolder(game_mode), "Game Mode's gamescope: no Open folder (it would open unseen)");
+  Check(!thps::InDesktopWrapper(game_mode), "Game Mode is not the desktop wrapper");
+
+  const auto desktop_wrapper = Env({{"DISPLAY", ":1"},
+                                    {"GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"},
+                                    {"XDG_CURRENT_DESKTOP", "gamescope"},
+                                    {"THPS_P8_DESKTOP_SESSION", "1"},
+                                    {"THPS_P8_OUTER_WAYLAND_DISPLAY", "wayland-0"}});
+  Check(thps::InDesktopWrapper(desktop_wrapper), "thps-p8-run's Desktop Mode gamescope says so");
+  Check(thps::CanOpenFolder(desktop_wrapper), "Desktop Mode under our own gamescope: Open folder shows");
+
+  const auto plain_desktop = Env({{"WAYLAND_DISPLAY", "wayland-0"}, {"XDG_CURRENT_DESKTOP", "KDE"}});
+  Check(thps::CanOpenFolder(plain_desktop), "a plain desktop: Open folder shows");
+
+  Check(!thps::CanOpenFolder(Env({{"GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"},
+                                  {"DISPLAY", ":1"},
+                                  {"THPS_P8_DESKTOP_SESSION", "0"}})),
+        "only the value 1 counts");
+  Check(!thps::CanOpenFolder(Env({{"THPS_P8_DESKTOP_SESSION", "1"}})),
+        "the wrapper flag does not invent a display");
+#endif
+}
+
+void OuterEnvironment() {
+  const std::vector<std::string> plain = {"DISPLAY=:0", "HOME=/home/deck", "WAYLAND_DISPLAY=wayland-0"};
+  Check(thps::OuterSessionEnvironment(plain) == plain,
+        "outside the wrapper the opener gets this process's environment unchanged");
+
+  const std::vector<std::string> inside = {
+      "DISPLAY=:1",
+      "GAMESCOPE_WAYLAND_DISPLAY=gamescope-0",
+      "XDG_CURRENT_DESKTOP=gamescope",
+      "XDG_SESSION_TYPE=x11",
+      "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+      "THPS_P8_DESKTOP_SESSION=1",
+      "THPS_P8_OUTER_DISPLAY=:0",
+      "THPS_P8_OUTER_WAYLAND_DISPLAY=wayland-0",
+      "THPS_P8_OUTER_XDG_CURRENT_DESKTOP=KDE",
+      "THPS_P8_OUTER_XDG_SESSION_TYPE=wayland",
+      "DISPLAYX=kept"};
+  const auto out = thps::OuterSessionEnvironment(inside);
+  auto has = [&out](const char* entry) {
+    for (const auto& e : out)
+      if (e == entry) return true;
+    return false;
+  };
+  auto named = [&out](const char* name) {
+    const std::string prefix = std::string(name) + "=";
+    int n = 0;
+    for (const auto& e : out) n += e.rfind(prefix, 0) == 0 ? 1 : 0;
+    return n;
+  };
+  Check(has("DISPLAY=:0") && named("DISPLAY") == 1, "DISPLAY is the desktop's, once");
+  Check(has("WAYLAND_DISPLAY=wayland-0"), "WAYLAND_DISPLAY is restored");
+  Check(has("XDG_CURRENT_DESKTOP=KDE") && named("XDG_CURRENT_DESKTOP") == 1,
+        "xdg-open sees the desktop's name, not gamescope");
+  Check(has("XDG_SESSION_TYPE=wayland"), "the session type is the desktop's");
+  Check(named("GAMESCOPE_WAYLAND_DISPLAY") == 0, "the gamescope socket is dropped");
+  Check(has("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"), "the session bus is kept");
+  Check(has("DISPLAYX=kept"), "only exact names are replaced");
+
+  const std::vector<std::string> no_outer_wayland = {"DISPLAY=:1", "THPS_P8_DESKTOP_SESSION=1",
+                                                     "THPS_P8_OUTER_DISPLAY=:0",
+                                                     "THPS_P8_OUTER_WAYLAND_DISPLAY="};
+  const auto x11 = thps::OuterSessionEnvironment(no_outer_wayland);
+  bool wayland = false;
+  for (const auto& e : x11) wayland = wayland || e.rfind("WAYLAND_DISPLAY=", 0) == 0;
+  Check(!wayland, "an empty saved value leaves the variable unset");
+}
+
+void Uri() {
+  Check(thps::FileUri("/home/deck/.local/share/project8native/logs") ==
+            "file:///home/deck/.local/share/project8native/logs",
+        "a plain path is its own URI");
+  Check(thps::FileUri("/a b/c,d%e") == "file:///a%20b/c%2Cd%25e",
+        "space, comma and percent are encoded");
+  Check(thps::FileUri("/\xc3\xa9") == "file:///%C3%A9", "UTF-8 bytes are encoded one by one");
+}
+
 void ToastLifetime() {
   thps::Toast toast;
   Check(!toast.VisibleAt(0) && toast.KeyAt(0).empty(), "nothing shows before a Show");
@@ -96,6 +186,9 @@ void Fingerprint() {
 int main() {
   Gamescope();
   OpenFolder();
+  OpenFolderSessions();
+  OuterEnvironment();
+  Uri();
   ToastLifetime();
   ScrollMeter();
   Fingerprint();

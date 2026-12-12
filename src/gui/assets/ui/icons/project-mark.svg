@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Project 8 Native mark: candidate 4a "Flat White Diamond 8" (docs/p8-native/branding/candidate-4a-diamond-flat.svg, approved by
-     the owner 2026-11-22). Generated with the PNGs and icon.bmp by recomp/tools/make_icons.sh; edit the branding source, not this copy. -->
+<!-- Project 8 Native mark. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title desc">
-  <title id="title">Project 8 Native — Candidate 4a (Flat White Diamond 8)</title>
+  <title id="title">Project 8 Native</title>
   <desc id="desc">A rounded rectangle badge in Signal Crimson (#E5000B) featuring a clean, flat Pure White (#FFFFFF) geometric diamond figure-8.</desc>
   <defs>
     <linearGradient id="crimsonBg" x1="0" y1="0" x2="0" y2="1">

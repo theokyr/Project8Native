@@ -1,5 +1,5 @@
 // Small pure helpers for the v1 Profiles / Help / Support / About screens
-// (plan M6). Header-only; no RmlUi, no SDL, no clock of their own.
+//. Header-only; no RmlUi, no SDL, no clock of their own.
 
 #pragma once
 

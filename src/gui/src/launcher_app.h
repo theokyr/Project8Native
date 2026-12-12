@@ -33,6 +33,7 @@
 #include "disc_verifier.h"
 #include "environment.h"
 #include "file_locations.h"
+#include "graphics_cleanup.h"
 #include "home_status.h"
 #include "launch_summary.h"
 #include "native_translation_session.h"
@@ -103,7 +104,7 @@ class PendingPick {
 };
 
 // Semantic inputs that must reach the app as one-shot intents rather than as
-// RmlUi keys (plan M2). Back in particular is never a direct action: it is a
+// RmlUi keys. Back in particular is never a direct action: it is a
 // question put to the navigation core.
 enum class LauncherIntent : std::uint8_t {
   Back = 0,
@@ -146,7 +147,7 @@ class LauncherApp {
   void OnAction(const Rml::String& id);
 
   bool quit_requested() const { return quit_requested_; }
-  // True when the loop's exit is a confirmed profile switch (plan M6): the
+  // True when the loop's exit is a confirmed profile switch: the
   // handoff argv replaces this launcher with itself under another profile.
   bool profile_switch_requested() const { return !replacement_argv_.empty(); }
 
@@ -217,7 +218,7 @@ class LauncherApp {
   void ConfirmStopCopyingFocus();
   void BeginPick();
   void VerifyPicked(const std::string& path);
-  // --- setup flow (plan M5) --------------------------------------------------
+  // --- setup flow --------------------------------------------------
   void PollVerifier();
   void OnVerifyResult(const VerifyResult& result);
   // Free-space gate between "this is the disc" and the first byte written;
@@ -256,7 +257,7 @@ class LauncherApp {
   // Re-runs --check on the status worker (kChecking first) and moves home to
   // ready / debris / blocked accordingly.
   void RefreshHomeState();
-  // --- v1 Play section (plan M3) --------------------------------------------
+  // --- v1 Play section --------------------------------------------
   void MountPlayPartial();
   void RenderPlay();
   void StartPlay();
@@ -304,7 +305,7 @@ class LauncherApp {
   bool RecomposeSettingsRows();
   bool PersistSettings(const settings_authority::Values& requested);
   void ApplyAuthoritativeSettings();
-  // Text size, high contrast and reduce motion (plan 2.8): re-applied after every
+  // Text size, high contrast and reduce motion: re-applied after every
   // verified settings change and when the shell attaches.
   void ApplyPresentationPrefs();
   void PresentSettingsRecovery(settings_authority::LoadResult result);
@@ -312,7 +313,7 @@ class LauncherApp {
   void RestorePreviousSettingsRecovery();
   void ContinueOrdinaryStartup();
 
-  // --- v1 Settings section (plan M4) -----------------------------------------
+  // --- v1 Settings section -----------------------------------------
   void MountSettingsPartial();
   void RenderSettings();
   void RenderSettingsDetail();
@@ -328,7 +329,7 @@ class LauncherApp {
   bool HandleSettingsIntent(LauncherIntent intent);
   bool SettingsKeysActive() const;
 
-  // --- v1 Profiles / Help / Support / Recovery / toast (plan M6) --------------
+  // --- v1 Profiles / Help / Support / Recovery / toast --------------
   bool MountPartialFile(const char* file, const char* mount_id);
   void MountM6Partials();
   void LoadProfileCatalog();
@@ -342,10 +343,20 @@ class LauncherApp {
   void RenderTopic();
   bool OnHelpAction(const std::string& id);
   bool HandleHelpIntent();
-  // Where are my files? / Troubleshooting (plan M6, the two screens M6 left).
+  // Where are my files? / Troubleshooting.
   void OpenFilesScreen();
   void RenderFiles();
   bool OnFilesAction(const std::string& id);
+  // Old graphics files (a row of Where are my files?): scanned off the UI thread
+  // when the screen opens, removed on the player's press (graphics_cleanup.h).
+  [[nodiscard]] graphics_cleanup::ScanInput CleanupInput() const;
+  void StartCleanupScan();
+  void StartCleanupRemove();  // after the confirmation: the guarded removal
+  void PollCleanup();
+  [[nodiscard]] bool CleanupUsable() const;
+  // Refreshes .last-used in this version's set and cook: the evidence other
+  // versions' "Old graphics files" go by. Called when a launch argv is handed out.
+  void RecordGraphicsUse() const;
   bool OpenFolderPath(const std::filesystem::path& path);
   void OpenTroubleshooting();
   void RenderTrouble();
@@ -378,7 +389,7 @@ class LauncherApp {
   void SaveSupportReport();
   void OpenSupportReportFolder();
 
-  // --- setup flow state (plan M5) --------------------------------------------
+  // --- setup flow state --------------------------------------------
   SetupFlow setup_;
   EtaEstimator eta_;
   std::unique_ptr<DiscVerifier> verifier_;
@@ -529,6 +540,14 @@ class LauncherApp {
   std::string files_signature_;
   std::string files_first_id_ = "files_body";
   std::string files_last_opened_;           // test hook only: the folder an Open press chose
+  graphics_cleanup::CleanupWorker cleanup_;
+  bool cleanup_shown_ = false;     // this build has a graphics step: the row exists
+  bool cleanup_checking_ = false;   // a scan is running and has not answered yet
+  bool cleanup_gate_open_ = false;  // this version still needs Prepare graphics
+  std::string files_clean_above_;   // the focus stop above Remove (where it goes when Remove dims)
+  bool cleanup_focus_seen_ = false;  // Remove had the focus at the last render
+  graphics_cleanup::ScanResult cleanup_scan_;
+  std::optional<graphics_cleanup::RemoveResult> cleanup_result_;
   std::vector<TroubleRow> trouble_rows_;
   std::string trouble_signature_;
   SupportReportPreview support_report_preview_;

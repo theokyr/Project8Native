@@ -1,4 +1,4 @@
-"""Offscreen layout gate for the launcher GUI (plan M0).
+"""Offscreen layout gate for the launcher GUI.
 
 Drives each reachable screen at 1280x800 and 1280x720 (plus a pseudo-locale
 pass at 1280x720), reads the layout report the GUI itself emits, and asserts:

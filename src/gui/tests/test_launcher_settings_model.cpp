@@ -69,6 +69,30 @@ void TestRefreshAndCycles() {
         "an explicit smooth folds onto the default");
 
   model.Refresh(Snapshot());
+  Check(model.movie_gap_hold(),
+        "absent movie gap hold resolves to the On product default");
+  Check(model.Choices("graphics.movie_gap_hold", {}).size() == 2 &&
+            !model.Choices("graphics.movie_gap_hold", {})[0] &&
+            *model.Choices("graphics.movie_gap_hold", {})[1] == "false",
+        "movie gap hold offers the sparse default and explicit Off");
+  auto gap = model.Step("graphics.movie_gap_hold", 1, {});
+  Check(gap.ok() && gap.values().at("graphics.movie_gap_hold") == "false",
+        "On steps to explicit Off (the original game)");
+  model.Refresh(Snapshot(gap.values()));
+  Check(!model.movie_gap_hold() && model.IsChanged("graphics.movie_gap_hold") &&
+            model.CurrentChoice("graphics.movie_gap_hold", {}) == 1,
+        "Off reads back and is a change");
+  gap = model.Step("graphics.movie_gap_hold", 1, {});
+  Check(gap.ok() && !gap.values().contains("graphics.movie_gap_hold"),
+        "Off steps back to the sparse default");
+  model.Refresh(Snapshot({{"graphics.movie_gap_hold", "true"}}));
+  Check(model.movie_gap_hold() && !model.IsChanged("graphics.movie_gap_hold") &&
+            model.CurrentChoice("graphics.movie_gap_hold", {}) == 0,
+        "an explicit true folds onto the default");
+  Check(model.Reset("graphics.movie_gap_hold").ok(),
+        "the gap hold is a resettable launcher row");
+
+  model.Refresh(Snapshot());
   const auto performance_definition =
       thps::setting_schema::LookupCurrentLauncherSetting(
           "graphics.performance_preset");
@@ -377,7 +401,8 @@ void TestV1StepResetAndChoices() {
   // Round trip through every choice of every row returns to the start.
   for (const char* id : {"display.window_size", "display.monitor", "display.mode",
                          "display.output_fit", "graphics.performance_preset",
-                         "graphics.frame_pacing", "controls.gamepad_prompt_labels"}) {
+                         "graphics.frame_pacing", "graphics.movie_gap_hold",
+                         "controls.gamepad_prompt_labels"}) {
     model.Refresh(Snapshot());
     const auto count = model.Choices(id, displays).size();
     thps::settings_authority::Values values;

@@ -1,5 +1,5 @@
 <partial>
-	<!-- Settings recovery (plan M6): a full-content incident screen, not a form.
+	<!-- Settings recovery: a full-content incident screen, not a form.
 	     Not a document: LauncherApp reads this file and mounts everything between
 	     the <partial> tags into #shell_recovery of shell.rml. One recommended
 	     action is focused; the file path and parser messages sit behind

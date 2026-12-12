@@ -1,4 +1,4 @@
-// Launcher-owned presentation data for settings rows (plan M4).
+// Launcher-owned presentation data for settings rows.
 //
 // settings/launcher-presentation.tsv is keyed by stable_id and says only how a
 // row is SHOWN: which catalog keys carry its label / help / detail / effect
@@ -26,7 +26,7 @@
 namespace thps {
 
 // Whether a setting changes anything when the stage runs the native renderer.
-// "Inert" rows are hidden by default (plan M4 / release gap B2): the player is
+// "Inert" rows are hidden by default: the player is
 // never shown a control that does nothing. Flip the TSV cell to `used` when a
 // native consumer lands.
 // "Only" rows exist solely for the native renderer and are hidden on the

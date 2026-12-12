@@ -6,7 +6,7 @@
 	<link type="text/rcss" href="layout.rcss"/>
 	<link type="text/rcss" href="components.rcss"/>
 </head>
-<!-- The launcher shell (plan M1 skeleton, M2 navigation). LauncherApp drives it from the navigation core: the tabs
+<!-- The launcher shell. LauncherApp drives it from the navigation core: the tabs
      (LB/RB or click), the content slot, the prompt bar (rebuilt from the
      focused element's data-role and the current input source) and the modal
      layer. Ids are stable; copy comes from the catalog at runtime. -->
@@ -48,7 +48,7 @@
 		<footer id="shell_prompts" class="promptbar t-caption fg-text-2"></footer>
 	</div>
 
-	<!-- Full-bleed "Starting" screen (plan 2.5): shown for at least 400 ms before
+	<!-- Full-bleed "Starting" screen: shown for at least 400 ms before
 	     the launcher hands off to the game, so the player sees it was heard. The
 	     quick-start splash (launcher.quick_start) reuses it with its own copy. -->
 	<div id="shell_starting" class="starting bg-0">
@@ -63,7 +63,7 @@
 		</div>
 	</div>
 
-	<!-- A one-line message that disappears by itself (plan M6). Never focusable. -->
+	<!-- A one-line message that disappears by itself. Never focusable. -->
 	<div id="shell_toast" class="toast bg-2 bd-line">
 		<span id="toast_text" class="t-body fg-text-1"></span>
 	</div>
@@ -79,7 +79,7 @@
 		</div>
 	</div>
 
-	<!-- Value picker (Settings, plan M4): one row's values as a list; A picks,
+	<!-- Value picker (Settings): one row's values as a list; A picks,
 	     B leaves the value as it was. Items are generated per row. -->
 	<div id="shell_picker" class="scrim">
 		<div class="modal picker bg-2 bd-line">

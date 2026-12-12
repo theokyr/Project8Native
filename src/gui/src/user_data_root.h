@@ -79,6 +79,15 @@ UserDataRoot ResolveDesktopUserDataRootFor(const UserDataEnvironment& environmen
 std::filesystem::path SelectLegacyRuntimeRoot(
     const std::vector<std::filesystem::path>& candidates, const std::filesystem::path& root);
 
+// Where a directly started program folder keeps the disc copy: <root>/game. On Linux, when that
+// holds no game but the installed copy's (and the AppImage's) shared disc copy does
+// (<install root>/game, install root = THPS_P8_ROOT or ~/.local/opt/thps-p8), that one: players
+// may run several versions both ways, and one disc copy serves them all.
+std::filesystem::path DesktopGameRoot(const std::filesystem::path& root,
+                                      const UserDataEnvironment& environment,
+                                      DesktopPlatform platform,
+                                      const std::string& install_root_override);
+
 // Creates the root and proves it can be written. On failure `error` is a
 // player-readable sentence naming the folder and the way out.
 bool EnsureUserDataRootWritable(const std::filesystem::path& root, std::string* error);

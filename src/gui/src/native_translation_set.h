@@ -11,7 +11,10 @@
 //   <set-key>/manifest.tsv      name<TAB>sha256 per file, sorted (the tool's --manifest)
 //   <set-key>/receipt.json      inputs, counts, manifest sha256; written LAST
 //   <set-key>.partial/          work directory; never selected, removed on any failure
-//   active.json                 selector: {"set_key": ...}; replaced by atomic rename
+//   active.json                 selector: {"set_key": ...}; replaced by atomic rename. Read by
+//                               launchers up to 1.0.0-beta3 and by the supervisor's
+//                               @TRANSLATIONS@ fallback; the launcher now finds its set by key and
+//                               writes this only when it names no valid set (side by side)
 //   .lock                       one preparation at a time (advisory, released by the OS)
 //
 // A set is "valid" when its receipt parses, names its own directory as its key,

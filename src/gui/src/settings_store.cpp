@@ -366,6 +366,15 @@ std::string ReplaceValueKeepTrivia(const std::string& line, const std::string& v
   return line.substr(0, eq + 1) + " " + value + suffix;
 }
 
+// A [requested] row whose value is a well-formed string this build does not offer: written by
+// another (newer) version. See the forward rule above LoadSettingsStoreImpl.
+bool IsForeignRequestedValue(std::string_view id, const std::string& text) {
+  const std::optional<std::string> raw = RawValue(Trim(text));
+  std::string scalar;
+  return raw && ParseString(*raw, &scalar) &&
+         !setting_schema::NormalizeCurrentLauncherScalar(id, scalar);
+}
+
 std::string RenderDocument(const settings_transaction::Values& values,
                            const SettingsStoreDocument* basis) {
   std::vector<Line> lines = basis ? SplitLines(basis->source_text) : std::vector<Line>{};
@@ -403,6 +412,12 @@ std::string RenderDocument(const settings_transaction::Values& values,
     std::string key = line.key;
     if (line.section == "requested") ParseString(key, &key);
     const auto lookup = setting_schema::LookupCurrentLauncherSetting(key);
+    if (lookup && line.section == "requested" && !lookup->matched_alias &&
+        !values.contains(std::string(lookup->canonical_id)) &&
+        IsForeignRequestedValue(lookup->canonical_id, line.text)) {
+      out << line.text << line.ending;  // another version's value: kept for it
+      continue;
+    }
     if (lookup && ((line.section == "display" && lookup->matched_alias) ||
                    (line.section == "requested" && !lookup->matched_alias)))
       continue;  // Replace every owned legacy/canonical row below.
@@ -428,6 +443,13 @@ std::string RenderDocument(const settings_transaction::Values& values,
 
 }  // namespace
 
+// Forward rule (players may keep several versions side by side, all reading this one file):
+//  - schema_version stays 2 (settings_store.h);
+//  - an unknown stable ID, section or comment is ignored and kept byte-for-byte on save;
+//  - a known ID with a well-formed value this build does not offer is ignored (default used)
+//    and kept on save unless the player changes that setting here (result.ignored);
+//  - a new setting gets a new stable ID. Never widen an existing ID's values: launchers up to
+//    1.0.0-beta3 quarantine the whole file over one unknown value (test_settings_store).
 SettingsLoadResult LoadSettingsStoreImpl(
     const std::filesystem::path& file, bool quarantine_invalid,
     const SettingsTransactionHooks* hooks = nullptr) {
@@ -544,7 +566,11 @@ SettingsLoadResult LoadSettingsStoreImpl(
         const auto normalized = decoded
             ? setting_schema::NormalizeCurrentLauncherScalar(canonical, scalar)
             : std::optional<std::string>{};
-        if (!normalized) {
+        if (!normalized && decoded && section == "requested") {
+          // Forward rule: a well-formed value this build does not offer is another version's
+          // choice, not damage. Use the default here and keep the line (RenderDocument).
+          result.ignored.push_back({canonical, number, "value not offered by this version"});
+        } else if (!normalized) {
           result.diagnostics.push_back({canonical, number,
                                         section == "requested"
                                             ? "expected a quoted canonical scalar"

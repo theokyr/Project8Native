@@ -496,6 +496,13 @@ void request_present_timing(bool on) noexcept;
 // (a ring reuse can signal a semaphore whose earlier present is still pending: VUID-vkQueueSubmit-pSignalSemaphores-00067). Set before
 // the WindowPresenter is created.
 void request_present_ready_per_image(bool on) noexcept;
+// native_flicker_capture (diagnostic): while the scale is not 0, each window present also copies the frame it blits (after the display ramp),
+// shrunk by the scale on the GPU, to a ring of host buffers that are read once their submission has completed. The tag is the present number
+// the caller sets before WindowPresenter::present; pop_present_capture returns the finished copies in present order.
+struct PresentCapture { uint64_t tag=0; uint32_t width=0,height=0; std::vector<uint8_t> rgba; };
+void request_present_capture(uint32_t scale) noexcept;
+void set_present_capture_tag(uint64_t tag) noexcept;
+bool pop_present_capture(PresentCapture& out);
 // native_clothing_draw_log: one stderr line per skater-clothing receiver draw (pixel 737360ED) as a pass records it - hashes of its vertex
 // bytes, constants, fetch words and textures, and the frame's cascades - so a dark burst frame can be told from its neighbours by its inputs.
 void request_clothing_draw_log(bool on) noexcept;

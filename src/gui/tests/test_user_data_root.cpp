@@ -305,7 +305,32 @@ void TestMacV03SaveAdopted() {
 
 }  // namespace
 
+// Side by side: a directly started archive shares the installed copy's / AppImage's disc copy
+// instead of asking for the disc again when that is the only copy there is.
+void TestDesktopGameRootSharesTheInstalledDiscCopy() {
+  TempTree tree;
+  const fs::path home = tree.path / "home";
+  const fs::path root = home / ".local/share/project8native";
+  const thps::UserDataEnvironment env{{}, home.string(), {}};
+  const auto linux_root = [&](const std::string& override_root = {}) {
+    return thps::DesktopGameRoot(root, env, thps::DesktopPlatform::kLinux, override_root);
+  };
+  Check(linux_root() == root / "game", "no copy anywhere: the user-data folder, as before");
+  Put(home / ".local/opt/thps-p8/game/default.xex", "xex");
+  Check(linux_root() == home / ".local/opt/thps-p8/game", "the installed copy's disc is used when it is the only one");
+  Check(thps::DesktopGameRoot(root, env, thps::DesktopPlatform::kMacOS, {}) == root / "game" &&
+            thps::DesktopGameRoot(root, env, thps::DesktopPlatform::kWindows, {}) == root / "game",
+        "only Linux has an installed copy to share");
+  Put(tree.path / "elsewhere/game/default.xex", "xex");
+  Check(linux_root((tree.path / "elsewhere").string()) == tree.path / "elsewhere/game",
+        "THPS_P8_ROOT names the install root, as for the wrapper");
+  Check(linux_root("relative/root") == home / ".local/opt/thps-p8/game", "a relative override is ignored");
+  Put(root / "game/default.xex", "xex");
+  Check(linux_root() == root / "game", "the folder's own copy always wins");
+}
+
 int main() {
+  TestDesktopGameRootSharesTheInstalledDiscCopy();
   TestResolution();
   TestLegacyCandidatesPerPlatform();
   TestSelectLegacyRuntimeRoot();

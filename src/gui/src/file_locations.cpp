@@ -71,8 +71,15 @@ FileLocation Make(const FileProbe& probe, bool env_can_open, std::string id,
 
 }  // namespace
 
+std::filesystem::path GameLogDir(const ResolvedProfilePaths& paths, const EnvLookup& env) {
+  const char* dir = env ? env("THPS_P8_LOG_DIR") : nullptr;
+  if (dir && *dir) return std::filesystem::path(dir);
+  return paths.program_root() / "logs";
+}
+
 std::vector<FileLocation> BuildFileLocations(const ResolvedProfilePaths& paths,
                                              const std::filesystem::path& graphics_set_dir,
+                                             const std::filesystem::path& game_log_dir,
                                              bool env_can_open, const FileProbe& probe) {
   std::vector<FileLocation> rows;
   FileLocation data = Make(probe, env_can_open, "data", paths.shared_user_data_root(),
@@ -94,7 +101,20 @@ std::vector<FileLocation> BuildFileLocations(const ResolvedProfilePaths& paths,
   if (paths.has_explicit_profile_root())
     rows.push_back(Make(probe, env_can_open, "cache", paths.shared_user_data_root() / "cache",
                         FileSafety::Safe));
-  rows.push_back(Make(probe, env_can_open, "logs", paths.diagnostics_root(), FileSafety::Safe));
+  // Lexically, with any trailing separator dropped, so ".../logs/" and ".../logs" are one folder.
+  auto same_folder = [](std::filesystem::path a, std::filesystem::path b) {
+    a = a.lexically_normal();
+    b = b.lexically_normal();
+    if (!a.has_filename() && a.has_parent_path()) a = a.parent_path();
+    if (!b.has_filename() && b.has_parent_path()) b = b.parent_path();
+    return a == b;
+  };
+  const bool shared_logs =
+      !game_log_dir.empty() && same_folder(game_log_dir, paths.diagnostics_root());
+  if (!game_log_dir.empty())
+    rows.push_back(Make(probe, env_can_open, "game_logs", game_log_dir, FileSafety::Safe));
+  if (!shared_logs)
+    rows.push_back(Make(probe, env_can_open, "logs", paths.diagnostics_root(), FileSafety::Safe));
   rows.push_back(Make(probe, env_can_open, "reports", paths.diagnostics_root() / "support",
                       FileSafety::Safe));
   rows.push_back(Make(probe, env_can_open, "game", paths.game_root(), FileSafety::Keep));

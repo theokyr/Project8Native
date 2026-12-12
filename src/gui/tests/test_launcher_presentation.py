@@ -1,4 +1,4 @@
-"""Census for settings/launcher-presentation.tsv (plan M4).
+"""Census for settings/launcher-presentation.tsv.
 
 The presentation table says how a launcher row is SHOWN, keyed by stable_id. It
 must never become a second source of truth, so this test holds it to the

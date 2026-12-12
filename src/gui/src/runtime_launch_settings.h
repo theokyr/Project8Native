@@ -16,7 +16,8 @@ namespace thps {
 struct RuntimeLaunchCapabilities {
   bool diagnostic_build = false;
   // The stage runs the native renderer (launch.args present). Only then does the
-  // projection emit --native_present_mode; the emulated stage has no such cvar.
+  // projection emit --native_present_mode, --native_aspect and
+  // --native_movie_gap_hold; the emulated stage has no such cvars.
   bool native_stage = false;
 };
 
@@ -32,6 +33,7 @@ class RuntimeLaunchSettings {
   std::optional<bool> compatibility_sync_;
   std::optional<std::string> frame_pacing_;
   std::optional<std::string> aspect_;
+  std::optional<bool> movie_gap_hold_;
   bool native_stage_ = false;
   bool performance_preset_ = false;
 

@@ -13,7 +13,7 @@ gives the same AppImage bytes.
 
     make_appimage.py --archive Project8Native-<v>-linux-x86_64.tar.zst [--out DIR]
 
-package_native_release.py --appimage calls this after it writes the archive.
+Release packaging runs this after it writes the Linux archive.
 """
 
 from __future__ import annotations
@@ -30,8 +30,7 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# AppRun, the desktop file and pins.json: src/dist/appimage beside
-# tools/ (the public tree).
+# AppRun, the desktop file and pins.json: src/dist/appimage.
 DIST = next((d for d in (HERE.parent / "dist" / "appimage", HERE.parent / "src" / "dist" / "appimage") if d.is_dir()),
             HERE.parent / "dist" / "appimage")
 TOOLS = Path(os.environ.get("APPIMAGE_TOOLS") or Path.home() / ".cache" / "project8native-appimage-tools")

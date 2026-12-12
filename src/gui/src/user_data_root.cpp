@@ -150,6 +150,22 @@ UserDataEnvironment CurrentUserDataEnvironment() {
 #endif
 }
 
+fs::path DesktopGameRoot(const fs::path& root, const UserDataEnvironment& environment,
+                         DesktopPlatform platform, const std::string& install_root_override) {
+  const fs::path own = root / "game";
+  std::error_code ec;
+  if (platform != DesktopPlatform::kLinux || fs::is_regular_file(own / "default.xex", ec))
+    return own;
+  fs::path install_root;
+  if (Absolute(install_root_override))
+    install_root = install_root_override;
+  else if (Absolute(environment.home))
+    install_root = fs::path(environment.home) / ".local" / "opt" / "thps-p8";
+  if (install_root.empty()) return own;
+  const fs::path shared = install_root.lexically_normal() / "game";
+  return fs::is_regular_file(shared / "default.xex", ec) ? shared : own;
+}
+
 UserDataRoot ResolveDesktopUserDataRoot(const UserDataEnvironment& environment) {
   return ResolveDesktopUserDataRootFor(environment, CurrentDesktopPlatform());
 }

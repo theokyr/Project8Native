@@ -129,8 +129,12 @@ TranslationEvaluation EvaluateTranslation(const NativeTranslationConfig& config)
   out.set_dir = nt::SetDirectory(config.store, out.key);
   out.active_key = nt::ReadActiveKey(config.store);
 
-  if (out.active_key == out.key) {
-    const nt::SetCheckResult check = nt::CheckSetCheap(out.set_dir, out.key);
+  // This install's set is found by its key, not through active.json: players may
+  // keep several versions side by side, and one whose inputs differ selects its
+  // own set there. A valid set of this key is ready whatever is selected.
+  const nt::SetCheckResult own = nt::CheckSetCheap(out.set_dir, out.key);
+  if (out.active_key == out.key || own.ok()) {
+    const nt::SetCheckResult& check = own;
     out.status = check.ok() ? TranslationStatus::Ready : TranslationStatus::Damaged;
     out.set_ready = check.ok();
     out.detail = check.detail;
@@ -449,6 +453,12 @@ void NativeTranslationSession::Work() {
       fail(PrepareFailure::PublishConflict);
       return false;
     }
+    if (now == key) return true;
+    // Another version's valid selection stays: this one finds its set by key
+    // (EvaluateTranslation), and versions up to 1.0.0-beta3 read only
+    // active.json, so replacing it would send them to prepare again.
+    if (!now.empty() && nt::CheckSetCheap(nt::SetDirectory(config_.store, now), now).ok())
+      return true;
     std::string why;
     if (!nt::WriteActiveAtomic(config_.store, key, &why)) {
       fail(PrepareFailure::WriteError);
@@ -628,7 +638,7 @@ void NativeTranslationSession::Work() {
   }
   if (!publish()) return;  // the set stays published-but-unselected; harmless
   const nt::SetCheckResult reopened = nt::CheckSetCheap(set_dir, key);
-  if (!reopened.ok() || nt::ReadActiveKey(config_.store) != key) return fail(PrepareFailure::Internal);
+  if (!reopened.ok()) return fail(PrepareFailure::Internal);
   if (!Cook(key)) return;
   SetSnapshot([&](PrepareSnapshot& s) {
     s.state = PrepareState::Succeeded;

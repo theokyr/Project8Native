@@ -1,4 +1,4 @@
-// The identity worker's answer, parsed and delivered off the UI thread (plan M5).
+// The identity worker's answer, parsed and delivered off the UI thread.
 
 #include <atomic>
 #include <chrono>

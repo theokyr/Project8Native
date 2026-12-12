@@ -1,4 +1,4 @@
-"""First-launch graphics preparation flows, offscreen (plan M5).
+"""First-launch graphics preparation flows, offscreen.
 
 Drives the real thps_p8_gui (THPS_P8_GUI_TEST_HOOKS, SDL_VIDEODRIVER=offscreen)
 against a throwaway synthetic *native* install: its launch.args names the

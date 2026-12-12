@@ -6,6 +6,7 @@ display.output_fit	launcher.settings.display.output_fit.label	launcher.settings.
 graphics.performance_preset	launcher.settings.graphics.performance_preset.label	launcher.settings.graphics.performance_preset.help	launcher.settings.graphics.performance_preset.detail	launcher.settings.effect.restart		toggle	inert
 graphics.frame_pacing	launcher.settings.graphics.frame_pacing.label	launcher.settings.graphics.frame_pacing.help	launcher.settings.graphics.frame_pacing.detail	launcher.settings.effect.restart		toggle	only
 display.aspect	launcher.settings.display.aspect.label	launcher.settings.display.aspect.help	launcher.settings.display.aspect.detail	launcher.settings.effect.restart		choice	only
+graphics.movie_gap_hold	launcher.settings.graphics.movie_gap_hold.label	launcher.settings.graphics.movie_gap_hold.help	launcher.settings.graphics.movie_gap_hold.detail	launcher.settings.effect.restart		toggle	only
 controls.gamepad_prompt_labels	launcher.settings.controls.gamepad_prompt_labels.label	launcher.settings.controls.gamepad_prompt_labels.help	launcher.settings.controls.gamepad_prompt_labels.detail	launcher.settings.effect.now		choice	used
 launcher.ui_scale	launcher.settings.launcher.ui_scale.label	launcher.settings.launcher.ui_scale.help	launcher.settings.launcher.ui_scale.detail	launcher.settings.effect.now		choice	used
 launcher.high_contrast	launcher.settings.launcher.high_contrast.label	launcher.settings.launcher.high_contrast.help	launcher.settings.launcher.high_contrast.detail	launcher.settings.effect.now		toggle	used

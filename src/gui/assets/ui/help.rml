@@ -1,5 +1,5 @@
 <partial>
-	<!-- The Help section and the text screens it opens (plan M6). Not a document:
+	<!-- The Help section and the text screens it opens. Not a document:
 	     LauncherApp reads this file and mounts everything between the <partial>
 	     tags into #shell_help of shell.rml, then shows exactly one of the three
 	     blocks: the section list, the About screen, or the controls screen. Ids

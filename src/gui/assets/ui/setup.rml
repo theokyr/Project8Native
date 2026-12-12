@@ -1,5 +1,5 @@
 <partial>
-	<!-- First-run setup (plan M5). Not a document: LauncherApp reads this file and
+	<!-- First-run setup. Not a document: LauncherApp reads this file and
 	     mounts everything between the <partial> tags into #shell_setup of
 	     shell.rml, then drives it from the SetupFlow (welcome / disc browser /
 	     checking / copy / failure) and the setup_flow view. Ids are stable and every

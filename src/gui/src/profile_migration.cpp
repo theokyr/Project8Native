@@ -313,6 +313,21 @@ bool ParseReceipt(std::string_view bytes, unsigned version,
   return input.eof();
 }
 
+// A receipt a later version wrote: "thp8_default_profile_migration = N" with N above this
+// build's version. That version owns the profile now; this one must not inspect, re-adopt or
+// refuse it (players keep older versions beside newer ones, all on this one profile).
+bool IsNewerClosedReceipt(std::string_view bytes) {
+  constexpr std::string_view kHead = "thp8_default_profile_migration = ";
+  if (bytes.substr(0, kHead.size()) != kHead) return false;
+  const std::string_view rest = bytes.substr(kHead.size());
+  const std::size_t end = rest.find('\n');
+  if (end == std::string_view::npos || end == 0) return false;
+  unsigned version = 0;
+  const auto [ptr, error] = std::from_chars(rest.data(), rest.data() + end, version);
+  return error == std::errc{} && ptr == rest.data() + end &&
+         version > kDefaultProfileMigrationVersion;
+}
+
 bool ValidateV1ReceiptAgainstDestination(const fs::path& destination,
                                          std::string_view marker) {
   std::vector<fs::path> paths;
@@ -744,20 +759,28 @@ ProfileMigrationResult AdoptPortableDefaultProfile(
 
   // A V2 receipt closes adoption permanently. The destination is now the sole
   // authority, so do not even inspect mutable legacy sources on later starts.
+  // The receipt is read before the tree is inspected: what a version writes
+  // into a closed profile later (any file type) is not this step's business,
+  // and a later version's receipt closes it just the same.
   const fs::file_status early_destination_status =
       fs::symlink_status(destination, ec);
   if (early_destination_status.type() != fs::file_type::not_found) {
-    if (ec || !InspectTree(destination, true, &error)) return Failure(error);
-    const fs::path early_marker = destination / kMarkerName;
-    const fs::file_status early_marker_status =
-        fs::symlink_status(early_marker, ec);
-    std::string early_marker_bytes;
-    if (!ec && fs::is_regular_file(early_marker_status) &&
-        ReadBytes(early_marker, &early_marker_bytes) &&
-        ParseReceipt(early_marker_bytes, kDefaultProfileMigrationVersion,
-                     "launcher-and-rexglue-default")) {
-      return {.ok = true, .adopted = false, .error = {}};
+    if (ec) return Failure("cannot inspect explicit default profile");
+    if (fs::is_directory(early_destination_status)) {
+      const fs::path early_marker = destination / kMarkerName;
+      const fs::file_status early_marker_status =
+          fs::symlink_status(early_marker, ec);
+      std::string early_marker_bytes;
+      if (!ec && fs::is_regular_file(early_marker_status) &&
+          ReadBytes(early_marker, &early_marker_bytes) &&
+          (ParseReceipt(early_marker_bytes, kDefaultProfileMigrationVersion,
+                        "launcher-and-rexglue-default") ||
+           IsNewerClosedReceipt(early_marker_bytes))) {
+        return {.ok = true, .adopted = false, .error = {}};
+      }
+      ec.clear();
     }
+    if (!InspectTree(destination, true, &error)) return Failure(error);
   }
   ec.clear();
   SourceManifest manifest;

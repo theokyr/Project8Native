@@ -1,5 +1,5 @@
 <partial>
-	<!-- The Play section (plan M3). Not a document: LauncherApp reads this file
+	<!-- The Play section. Not a document: LauncherApp reads this file
 	     and mounts everything between the <partial> tags into #shell_play of
 	     shell.rml, then drives it from the home-status phase (checking / ready /
 	     blocked / debris). Ids are stable; every string comes from the catalog.

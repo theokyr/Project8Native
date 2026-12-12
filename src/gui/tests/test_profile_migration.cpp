@@ -131,7 +131,31 @@ void TestCombinedCopyAndIdempotence() {
                   "NEW-SAVE",
           "V2 receipt bypasses even unsafe post-adoption legacy changes");
   }
+
+  // Side by side: whatever a version later writes into the adopted profile (a link here) and a
+  // later version's receipt never make this one refuse to start or adopt again.
+  ec.clear();
+  fs::create_symlink(tree.path / "outside", destination / "later-link", ec);
+  if (!ec) {
+    const auto with_link = thps::AdoptPortableDefaultProfile(paths, Sources(launcher, runtime));
+    Check(with_link.ok && !with_link.adopted,
+          "a closed profile is not inspected: a non-regular entry inside it is not a failure");
+    fs::remove(destination / "later-link", ec);
+  }
+  const std::string v2 = Get(destination / ".thp8-default-profile");
+  std::string v3 = v2;
+  v3.replace(v3.find("= 2\n"), 4, "= 3\n");
+  Put(destination / ".thp8-default-profile", v3 + "a later version's own lines\n");
+  const auto newer = thps::AdoptPortableDefaultProfile(paths, Sources(launcher, runtime));
+  Check(newer.ok && !newer.adopted &&
+            Get(destination / "0000000000000001/career/slot.dat") == "NEW-SAVE" &&
+            Get(destination / ".thp8-default-profile") == v3 + "a later version's own lines\n",
+        "a later version's receipt closes adoption here too, and is left untouched");
+  Put(destination / ".thp8-default-profile", v2);
 }
+
+static_assert(thps::kDefaultProfileMigrationVersion == 2,
+              "frozen: shipped launchers refuse to start on a receipt version they do not know");
 
 void TestEmptyIdenticalAndDivergentDestinations() {
   TempTree empty;

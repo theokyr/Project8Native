@@ -31,9 +31,10 @@ extern void ThpsP8RenderHandoffConsumerCall(PPCContext&, std::uint8_t*);
 #endif
 
 REXCVAR_DEFINE_BOOL(
-    guest_skip_redundant_render_scope, true, "Guest",
-    "Skip THP8 render scope 82331008. Funpark and Freeskate visual fixtures "
-    "retain scene output, bloom and HUD; disable only for parity diagnosis");
+    guest_skip_redundant_render_scope, false, "Guest",
+    "Skip THP8 render scope 82331008: the water ripple pass (the wake and the "
+    "idle rings the water surfaces sample at fetch 12; issue #22). Off by "
+    "default: skipping it removes the console's ripples. Diagnosis only");
 
 REXCVAR_DEFINE_INT32(
     guest_skip_render_aa_ordinal, -1, "Guest",
@@ -290,5 +291,11 @@ REX_HOOK_RAW(sub_82331008) {
   if (REXCVAR_GET(guest_skip_redundant_render_scope)) {
     return;
   }
+#if defined(THPS_NATIVE_REPLACEMENT)
+  thps::native_scene_draw::SetRipplePass(true);
   __imp__sub_82331008(ctx, base);
+  thps::native_scene_draw::SetRipplePass(false);
+#else
+  __imp__sub_82331008(ctx, base);
+#endif
 }

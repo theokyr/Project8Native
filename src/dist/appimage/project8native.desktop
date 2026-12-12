@@ -6,3 +6,4 @@ Exec=AppRun
 Icon=project8native
 Terminal=false
 Categories=Game;
+StartupWMClass=thps-p8

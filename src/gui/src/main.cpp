@@ -1,7 +1,6 @@
 // thps_p8_gui - the launcher front end.
 //
-// Build-up step 1-3 of the playbook's order: own the SDL loop from day one,
-// require a zero-warning document load, and get a controller reaching every
+// Own the SDL loop, require a zero-warning document load, and get a controller reaching every
 // control before any decoration exists.
 //
 // The event loop is ours rather than RmlUi's Backend::ProcessEvents() because
@@ -32,6 +31,7 @@
 
 #include "RmlUi_Platform_SDL.h"
 #include "RmlUi_Renderer_SDL.h"
+#include "appimage_thumbnail.h"
 #include "launcher_app.h"
 #include "launcher_input_policy.h"
 #include "launcher_input_source.h"
@@ -331,7 +331,8 @@ bool IsValidTestAction(const std::string& action,
   }
   if (verb == "key")
     return arg == "escape" || arg == "r" || arg == "h" || arg == "pageup" ||
-           arg == "pagedown";
+           arg == "pagedown" || arg == "up" || arg == "down" || arg == "left" ||
+           arg == "right" || arg == "return";
   if (verb == "shot" || verb == "report") return IsSafeTestName(arg);
   return false;
 }
@@ -388,6 +389,9 @@ int main(int argc, char** argv) {
   }
 #endif
   const std::filesystem::path portable_dir = thps::platform::SelfDir();
+  // Started from an AppImage: give that file its icon in Dolphin and on the desktop (see
+  // appimage_thumbnail.h; SteamOS has no libappimage for the AppImage thumbnailer).
+  thps::WriteOwnAppImageThumbnails(portable_dir);
   std::vector<std::string_view> arguments;
   // `--print-launch-argv` (before any `--`) is consumed here so the profile and
   // locale parsers never see it: headless, it prints the argv Play would hand
@@ -437,8 +441,8 @@ int main(int argc, char** argv) {
   thps::DesktopAdoptionRequest desktop_adoption;
   bool desktop_layout = false;
   if (profile_cli.paths.profiles_root.empty() && !profile_cli.portable_layout) {
-    const thps::UserDataRoot user_root =
-        thps::ResolveDesktopUserDataRoot(thps::CurrentUserDataEnvironment());
+    const thps::UserDataEnvironment user_environment = thps::CurrentUserDataEnvironment();
+    const thps::UserDataRoot user_root = thps::ResolveDesktopUserDataRoot(user_environment);
     std::string root_error = user_root.error;
     if (!user_root.ok || !thps::EnsureUserDataRootWritable(user_root.root, &root_error)) {
       std::fprintf(stderr, "thps_p8_gui: %s\n", root_error.c_str());
@@ -457,7 +461,10 @@ int main(int argc, char** argv) {
     // by the launcher when a new folder meets an existing game directory.
     if (profile_cli.paths.game_root.empty() &&
         !std::filesystem::exists(portable_dir / "game" / "default.xex", root_ec)) {
-      profile_cli.paths.game_root = user_root.root / "game";
+      const char* install_root = std::getenv("THPS_P8_ROOT");
+      profile_cli.paths.game_root = thps::DesktopGameRoot(
+          user_root.root, user_environment, thps::CurrentDesktopPlatform(),
+          install_root ? install_root : "");
     }
   }
   thps::ResolvedProfilePaths profile_paths =
@@ -1063,6 +1070,9 @@ int main(int argc, char** argv) {
           const SDL_Keycode keycode =
               arg == "escape" ? SDLK_ESCAPE : arg == "r" ? SDLK_R
               : arg == "h" ? SDLK_H : arg == "pageup" ? SDLK_PAGEUP
+              : arg == "up" ? SDLK_UP : arg == "down" ? SDLK_DOWN
+              : arg == "left" ? SDLK_LEFT : arg == "right" ? SDLK_RIGHT
+              : arg == "return" ? SDLK_RETURN
                                                        : SDLK_PAGEDOWN;
           for (const bool down : {true, false}) {
             SDL_Event synthetic{};

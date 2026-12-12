@@ -6,6 +6,9 @@
 
 namespace thps {
 
+// Frozen at 2. Launchers 1.0.0-beta .. 1.0.0-beta3 refuse to start on a receipt version they
+// do not know ("invalid default-profile migration marker"), and players keep older versions beside
+// newer ones on this one profile. A later one-time step needs its own marker file.
 inline constexpr unsigned kDefaultProfileMigrationVersion = 2;
 
 struct DefaultProfileMigrationSources {

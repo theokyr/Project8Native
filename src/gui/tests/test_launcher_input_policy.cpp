@@ -51,7 +51,7 @@ int main() {
                 LauncherKeyDisposition::Consume,
         "Back repeat and release are consumed");
 
-  // v1 semantic keys (plan M2): one dispatch per physical press, never a
+  // v1 semantic keys: one dispatch per physical press, never a
   // repeat, never a release, never forwarded to the document.
   struct Semantic {
     LauncherKeyKind key;

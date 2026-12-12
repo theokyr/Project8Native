@@ -1,5 +1,5 @@
 <partial>
-	<!-- The Profiles section (plan M6). Not a document: LauncherApp reads this file
+	<!-- The Profiles section. Not a document: LauncherApp reads this file
 	     and mounts everything between the <partial> tags into #shell_profiles of
 	     shell.rml. The profile rows are generated into #profile_rows from the
 	     catalog (profile_row_<n>); this fragment is the fixed frame: the list, the

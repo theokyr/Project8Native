@@ -28,8 +28,8 @@ int main(int argc, char **argv) {
 
   const auto records = ProductSettingsEvidenceLedger();
   Check(Validate(records).empty(), "canonical ledger validates");
-  Check(records.size() == 36,
-        "ledger retains eighteen proven rows, seven observed candidates, and eleven committed families");
+  Check(records.size() == 37,
+        "ledger retains nineteen proven rows, seven observed candidates, and eleven committed families");
 
   std::size_t proven = 0;
   std::size_t trace_required = 0;
@@ -53,16 +53,16 @@ int main(int argc, char **argv) {
       }
     }
   }
-  Check(proven == 18 && trace_required == 18, "dispositions are exact");
+  Check(proven == 19 && trace_required == 18, "dispositions are exact");
   const std::vector<std::string_view> expected_proven = {
       "display.window_size", "display.monitor", "display.mode",
       "display.output_fit", "internal.compatibility_sync", "display.aspect", "graphics.performance_preset",
-      "graphics.frame_pacing", "controls.gamepad_prompt_labels",
+      "graphics.frame_pacing", "graphics.movie_gap_hold", "controls.gamepad_prompt_labels",
       "launcher.ui_scale", "launcher.high_contrast", "launcher.reduce_motion",
       "launcher.quick_start", "controls.rumble", "display.brightness", "controls.camera.invert_y",
       "video.subtitles", "hud.trick_string"};
   Check(proven_ids == expected_proven,
-        "Proven section contains thirteen launcher rows and five bounded non-launcher rows");
+        "Proven section contains fourteen launcher rows and five bounded non-launcher rows");
   const std::vector<std::string_view> expected_candidates = {
       "gameplay.blood", "hud.score", "hud.compass",
       "hud.special_meter", "hud.balance_meter",

@@ -8,6 +8,8 @@
 
 #include "platform.h"
 
+#include "environment.h"
+
 #include <SDL3/SDL.h>
 
 #include <utility>

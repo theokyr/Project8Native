@@ -321,7 +321,7 @@ void NamesAreExhaustive() {
   for (std::size_t i = 0; i < kNavSectionCount; ++i)
     Check(std::string(NavSectionName(static_cast<NavSection>(i))) != "?",
           "every section has a name");
-  for (int i = 0; i <= static_cast<int>(NavModal::QuitLauncher); ++i)
+  for (int i = 0; i <= static_cast<int>(NavModal::RemoveOldGraphics); ++i)
     Check(std::string(NavModalName(static_cast<NavModal>(i))) != "?",
           "every modal has a name");
 }

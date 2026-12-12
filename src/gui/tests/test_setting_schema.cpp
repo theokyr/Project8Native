@@ -6,6 +6,7 @@
 #include <cstring>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -41,7 +42,7 @@ const SettingDefinition *FindProduct(std::string_view id) {
 }
 
 void TestExactCurrentLauncherIds() {
-  constexpr std::array<std::string_view, 13> expected = {
+  constexpr std::array<std::string_view, 14> expected = {
       "display.window_size",
       "display.monitor",
       "display.mode",
@@ -50,6 +51,7 @@ void TestExactCurrentLauncherIds() {
       "graphics.performance_preset",
       "graphics.frame_pacing",
       "display.aspect",
+      "graphics.movie_gap_hold",
       "controls.gamepad_prompt_labels",
       "launcher.ui_scale",
       "launcher.high_contrast",
@@ -58,14 +60,14 @@ void TestExactCurrentLauncherIds() {
   };
   const auto definitions = CurrentLauncherSettings();
   Check(definitions.size() == expected.size(),
-        "registry has exactly the current thirteen launcher rows");
+        "registry has exactly the current fourteen launcher rows");
   for (std::size_t i = 0; i < expected.size() && i < definitions.size(); ++i)
     Check(definitions[i].stable_id == expected[i],
           "current launcher stable IDs and source order are exact");
 }
 
 void TestExactProductIds() {
-  constexpr std::array<std::string_view, 18> expected = {
+  constexpr std::array<std::string_view, 19> expected = {
       "display.window_size",
       "display.monitor",
       "display.mode",
@@ -74,6 +76,7 @@ void TestExactProductIds() {
       "graphics.performance_preset",
       "graphics.frame_pacing",
       "display.aspect",
+      "graphics.movie_gap_hold",
       "controls.gamepad_prompt_labels",
       "launcher.ui_scale",
       "launcher.high_contrast",
@@ -87,7 +90,7 @@ void TestExactProductIds() {
   };
   const auto definitions = ProductSettings();
   Check(definitions.size() == expected.size(),
-        "product schema has exactly eighteen admitted rows");
+        "product schema has exactly nineteen admitted rows");
   for (std::size_t i = 0; i < expected.size() && i < definitions.size(); ++i)
     Check(definitions[i].stable_id == expected[i],
           "product stable IDs and source order are exact");
@@ -119,6 +122,7 @@ void TestRegistryIsCompleteAndValid() {
         definition.stable_id == "display.output_fit" ||
         definition.stable_id == "graphics.frame_pacing" ||
         definition.stable_id == "display.aspect" ||
+        definition.stable_id == "graphics.movie_gap_hold" ||
         definition.stable_id.starts_with("launcher."))
       Check(definition.migration_aliases.empty(),
             "new prompt-label preference invents no migration alias");
@@ -180,6 +184,34 @@ void TestLauncherFramePacingContract() {
   mutated.default_value.value = "classic";
   Check(!thps::setting_schema::IsLauncherFramePacingContract(mutated),
         "a changed default breaks the contract");
+}
+
+void TestLauncherMovieGapHoldContract() {
+  const SettingDefinition *definition = Find("graphics.movie_gap_hold");
+  Check(definition != nullptr, "movie gap hold row exists");
+  if (!definition) return;
+  Check(thps::setting_schema::IsLauncherMovieGapHoldContract(*definition),
+        "movie gap hold passes its exact contract");
+  Check(definition->page == "performance" && definition->page_order == 20 &&
+            definition->row_order == 3 &&
+            definition->value_type == thps::setting_schema::ValueType::Boolean &&
+            definition->widget == thps::setting_schema::Widget::Toggle &&
+            definition->default_value.semantics ==
+                thps::setting_schema::DefaultSemantics::ProductDefault &&
+            definition->default_value.value == "true" &&
+            thps::setting_schema::ResolveBooleanDefault(*definition) == true &&
+            definition->lifecycle ==
+                thps::setting_schema::Lifecycle::ProcessRestart &&
+            definition->scope == thps::setting_schema::Scope::SignedInProfile,
+        "movie gap hold is a profile-scoped restart toggle defaulting to On");
+  SettingDefinition mutated = *definition;
+  mutated.default_value.value = "false";
+  Check(!thps::setting_schema::IsLauncherMovieGapHoldContract(mutated),
+        "a changed default breaks the contract (On is a deliberate deviation)");
+  mutated = *definition;
+  mutated.lifecycle = thps::setting_schema::Lifecycle::HotApply;
+  Check(!thps::setting_schema::IsLauncherMovieGapHoldContract(mutated),
+        "a changed lifecycle breaks the contract");
 }
 
 void TestLauncherGamepadPromptLabelsContract() {
@@ -743,6 +775,54 @@ void TestBooleanDefaultResolution() {
 
 } // namespace
 
+// Players keep several versions side by side, all reading one settings.toml. Every launcher up to
+// 1.0.0-beta3 moves the whole file aside when one known setting holds a value it does not
+// offer, so the values below are frozen: a value may never be added to (or dropped from) a
+// setting these versions shipped. A new choice needs a new stable ID.
+void TestShippedSettingValuesAreFrozen() {
+  struct Shipped {
+    std::string_view id;
+    std::vector<std::string_view> values;  // empty: a non-negative integer
+  };
+  const std::vector<Shipped> shipped = {
+      {"display.window_size", {"720p", "1080p", "1440p", "4k", "1280x800"}},
+      {"display.monitor", {}},
+      {"display.mode", {"false", "true"}},
+      {"display.output_fit", {"preserve_aspect", "stretch"}},
+      {"internal.compatibility_sync", {"false", "true"}},
+      {"graphics.performance_preset", {"false", "true"}},
+      {"graphics.frame_pacing", {"smooth", "classic"}},
+      {"display.aspect", {"fill", "letterbox", "stretch"}},
+      {"graphics.movie_gap_hold", {"false", "true"}},  // 1.0.0-beta4
+      {"controls.gamepad_prompt_labels", {"a_b", "b_a", "cross_circle", "south_east"}},
+      {"launcher.ui_scale", {"100", "130", "150"}},
+      {"launcher.high_contrast", {"false", "true"}},
+      {"launcher.reduce_motion", {"false", "true"}},
+      {"launcher.quick_start", {"false", "true"}},
+  };
+  for (const Shipped &entry : shipped) {
+    const SettingDefinition *definition = Find(entry.id);
+    Check(definition != nullptr, "a shipped setting ID is never removed or renamed");
+    if (!definition) continue;
+    if (entry.values.empty()) {
+      Check(definition->validator == thps::setting_schema::Validator::NonNegativeInteger,
+            "a shipped integer setting stays a non-negative integer");
+      continue;
+    }
+    std::vector<std::string_view> now(definition->allowed_values.begin(),
+                                      definition->allowed_values.end());
+    std::vector<std::string_view> then = entry.values;
+    std::sort(now.begin(), now.end());
+    std::sort(then.begin(), then.end());
+    if (now != then)
+      std::fprintf(stderr, "  %.*s: values differ from the shipped set\n",
+                   static_cast<int>(entry.id.size()), entry.id.data());
+    Check(now == then,
+          "a shipped setting's values are frozen (older launchers quarantine settings.toml "
+          "over an unknown value); add a new stable ID instead");
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc == 2 && std::strcmp(argv[1], "--dump-census") == 0) {
     std::fputs(thps::setting_schema::RenderCurrentLauncherCensusJson().c_str(),
@@ -762,11 +842,13 @@ int main(int argc, char **argv) {
     return 2;
   }
   TestExactCurrentLauncherIds();
+  TestShippedSettingValuesAreFrozen();
   TestExactProductIds();
   TestRegistryIsCompleteAndValid();
   TestValidationRejectsBrokenMetadata();
   TestLegacyVsyncClassification();
   TestLauncherFramePacingContract();
+  TestLauncherMovieGapHoldContract();
   TestLauncherPresentationContracts();
   TestLauncherGamepadPromptLabelsContract();
   TestLauncherOutputFitSemanticContract();

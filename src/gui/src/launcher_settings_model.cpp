@@ -49,6 +49,8 @@ bool SupportedLauncherModelLifecycle(
     return setting_schema::IsLauncherFramePacingContract(definition);
   if (definition.stable_id == "display.aspect")
     return setting_schema::IsLauncherAspectContract(definition);
+  if (definition.stable_id == "graphics.movie_gap_hold")
+    return setting_schema::IsLauncherMovieGapHoldContract(definition);
   if (definition.stable_id.starts_with("launcher."))
     return setting_schema::IsLauncherPresentationContract(definition);
   if (definition.lifecycle == setting_schema::Lifecycle::ProcessRestart)
@@ -379,6 +381,18 @@ std::string LauncherSettingsModel::AspectDefault() {
   return std::string(definition->definition->default_value.value);
 }
 
+bool LauncherSettingsModel::movie_gap_hold() const {
+  const auto value = Parsed<bool>(requested_, "graphics.movie_gap_hold");
+  if (value) return *value;
+  const auto definition =
+      setting_schema::LookupCurrentLauncherSetting("graphics.movie_gap_hold");
+  if (!definition || !setting_schema::IsLauncherMovieGapHoldContract(
+                         *definition->definition))
+    return true;
+  return setting_schema::ResolveBooleanDefault(*definition->definition)
+      .value_or(true);
+}
+
 ModelEditResult LauncherSettingsModel::CycleFramePacing() const {
   auto result = EditableCopy();
   if (!result.ok()) return result;
@@ -451,8 +465,8 @@ namespace {
 constexpr std::string_view kLauncherRowIds[] = {
     "display.window_size", "display.monitor", "display.mode",
     "display.output_fit", "graphics.performance_preset",
-    "graphics.frame_pacing", "display.aspect", "controls.gamepad_prompt_labels",
-    "launcher.ui_scale", "launcher.high_contrast", "launcher.reduce_motion",
+    "graphics.frame_pacing", "display.aspect", "graphics.movie_gap_hold",
+    "controls.gamepad_prompt_labels", "launcher.ui_scale", "launcher.high_contrast", "launcher.reduce_motion",
     "launcher.quick_start"};
 
 bool IsLauncherRowId(std::string_view id) {
@@ -501,6 +515,9 @@ std::vector<std::optional<std::string>> LauncherSettingsModel::Choices(
   } else if (stable_id == "graphics.frame_pacing") {
     // Unset already means Smooth (MAILBOX); Classic (FIFO) is the explicit one.
     choices = {std::nullopt, std::string("classic")};
+  } else if (stable_id == "graphics.movie_gap_hold") {
+    // Unset already means On (the hold); Off (the original game) is explicit.
+    choices = {std::nullopt, std::string("false")};
   } else if (stable_id == "graphics.performance_preset") {
     // Unset already means On, so On is "key absent"; Off is the explicit one.
     choices = {std::nullopt, std::string("false")};
@@ -520,6 +537,7 @@ std::size_t LauncherSettingsModel::CurrentChoice(
   if (stable_id == "graphics.performance_preset" && value == "true") return 0;
   if (stable_id == "graphics.frame_pacing" && value == "smooth") return 0;
   if (stable_id == "display.aspect" && value == AspectDefault()) return 0;
+  if (stable_id == "graphics.movie_gap_hold" && value == "true") return 0;
   if (stable_id == "launcher.ui_scale" && value == "100") return 0;
   if ((stable_id == "launcher.high_contrast" ||
        stable_id == "launcher.reduce_motion" ||
@@ -591,6 +609,8 @@ bool LauncherSettingsModel::IsChanged(std::string_view stable_id) const {
   if (stable_id == "graphics.frame_pacing" && found->second == "smooth")
     return false;
   if (stable_id == "display.aspect" && found->second == AspectDefault())
+    return false;
+  if (stable_id == "graphics.movie_gap_hold" && found->second == "true")
     return false;
   if (stable_id == "launcher.ui_scale" && found->second == "100") return false;
   if ((stable_id == "launcher.high_contrast" ||

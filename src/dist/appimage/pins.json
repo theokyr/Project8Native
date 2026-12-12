@@ -12,6 +12,6 @@
     "version": "4.6.1",
     "url": "https://github.com/plougher/squashfs-tools/releases/download/4.6.1/squashfs-tools-4.6.1.tar.gz",
     "sha256": "94201754b36121a9f022a190c75f718441df15402df32c2b520ca331a107511c",
-    "notes": "built on Ubuntu 24.04 (the portable-build image, or the CI runner) with libzstd 1.5.5 and zlib linked statically"
+    "notes": "built on Ubuntu 24.04 with libzstd 1.5.5 and zlib linked statically"
   }
 }

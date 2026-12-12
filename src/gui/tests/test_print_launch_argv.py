@@ -55,6 +55,8 @@ VARIANTS = {
     'perf_off': {'graphics.performance_preset': '"false"'},
     'pacing_classic': {'graphics.frame_pacing': '"classic"'},
     'pacing_smooth': {'graphics.frame_pacing': '"smooth"'},
+    'gap_hold_off': {'graphics.movie_gap_hold': '"false"'},
+    'gap_hold_on': {'graphics.movie_gap_hold': '"true"'},
     'combined': {'display.window_size': '"720p"', 'display.mode': '"true"',
                  'graphics.performance_preset': '"false"', 'graphics.frame_pacing': '"classic"'},
 }
@@ -240,10 +242,22 @@ def test_frame_pacing_is_the_native_present_mode_and_mailbox_is_the_default(keep
     assert flags['default'] == flags['pacing_smooth'], 'MAILBOX is the default'
 
 
+def test_movie_gap_hold_is_on_by_default_and_off_is_the_original_game(keep):
+    flags = {}
+    for variant in ('default', 'gap_hold_on', 'gap_hold_off'):
+        argv = Sandbox(f'gap-{variant}', 'native', VARIANTS[variant]).print_route()
+        flags[variant] = [a for a in argv if a.startswith('--native_movie_gap_hold=')]
+    assert flags['gap_hold_on'] == ['--native_movie_gap_hold=true']
+    assert flags['gap_hold_off'] == ['--native_movie_gap_hold=false']
+    assert flags['default'] == flags['gap_hold_on'], 'the hold is the default'
+    emulated = Sandbox('gap-emulated', 'emulated', VARIANTS['gap_hold_off']).print_route()
+    assert not any(a.startswith('--native_movie_gap_hold') for a in emulated)
+
+
 def test_every_non_default_setting_changes_the_argv(keep):
     baseline = Sandbox('delta-default', 'native', {}).print_route()
     for variant, requested in VARIANTS.items():
-        if variant in ('default', 'pacing_smooth'):
+        if variant in ('default', 'pacing_smooth', 'gap_hold_on'):
             continue
         assert Sandbox(f'delta-{variant}', 'native', requested).print_route() != baseline, variant
 
@@ -259,13 +273,34 @@ def test_unreadable_settings_refuse_and_the_wrapper_opens_the_launcher_instead(k
     box = Sandbox('corrupt', 'native', {})
     config = box.data / 'profiles' / 'default' / 'config'
     config.mkdir(parents=True, exist_ok=True)
-    (config / 'settings.toml').write_text('schema_version = 2\n[requested]\n"display.mode" = "perhaps"\n')
+    (config / 'settings.toml').write_text('schema_version = 2\n[requested]\n"display.mode" = perhaps\n')
     result = subprocess.run(
         [str(box.install / 'thps_p8_gui'), f'--game-root={box.game}', f'--profiles-root={box.data / "profiles"}',
          '--profile=default', '--print-launch-argv', '--', '--cache_root=/x'],
         cwd=box.install, capture_output=True, timeout=60, env=box.env())
     assert result.returncode == 3 and result.stdout == b'', 'nothing is printed when the launcher would not start'
     assert b'would not start the game' in result.stderr
+
+
+def test_another_versions_settings_never_block_play_and_stay_in_the_file(keep):
+    """Side by side: a newer version's setting (unknown ID) or value (unknown to this build) is ignored here,
+    the game still starts, and settings.toml is not moved aside or rewritten (the newer version still finds it)."""
+    box = Sandbox('foreign', 'native', {})
+    baseline = box.print_route()
+    config = box.data / 'profiles' / 'default' / 'config'
+    config.mkdir(parents=True, exist_ok=True)
+    text = ('schema_version = 2\n[requested]\n"display.window_size" = "720p"\n'
+            '"graphics.frame_pacing" = "turbo"\n"graphics.some_later_setting" = "on"\n')
+    (config / 'settings.toml').write_text(text)
+    result = box.print_result()
+    assert result.returncode == 0, result.stderr.decode()[-800:]
+    argv = [part.decode() for part in result.stdout[:-1].split(b'\0')]
+    assert '--resolution=720p' in argv, 'the settings this build knows still apply'
+    pacing = [a for a in argv if a.startswith('--native_present_mode=')]
+    assert pacing == [a for a in baseline if a.startswith('--native_present_mode=')], 'an unknown value is the default'
+    assert b'graphics.frame_pacing' in result.stderr and b'keeping it in the file' in result.stderr
+    assert (config / 'settings.toml').read_text() == text
+    assert sorted(p.name for p in config.iterdir() if p.name.startswith('settings.toml.')) == ['settings.toml.lock']
 
 
 NOISY_LOADER_SOURCE = HERE / 'noisy_vulkan_loader.c'

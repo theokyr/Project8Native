@@ -150,6 +150,10 @@ bool IsLauncherOutputFitContract(const SettingDefinition& definition);
 bool IsLauncherFramePacingContract(const SettingDefinition& definition);
 // display.aspect: the native presenter's native_aspect (fill, letterbox, stretch).
 bool IsLauncherAspectContract(const SettingDefinition& definition);
+// graphics.movie_gap_hold: the native presenter's native_movie_gap_hold, a
+// deliberate deviation from the console (On holds the last frame over the
+// black frame between two movies; Off is the original behaviour).
+bool IsLauncherMovieGapHoldContract(const SettingDefinition& definition);
 // launcher.ui_scale / high_contrast / reduce_motion: how this launcher looks and
 // moves. Never an argv or title binding.
 bool IsLauncherUiScaleContract(const SettingDefinition& definition);

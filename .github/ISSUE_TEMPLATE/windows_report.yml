@@ -18,7 +18,7 @@ body:
     attributes:
       label: Project8Native version
       description: Shown in the launcher under Help > About, and in the download's name.
-      placeholder: "e.g. 1.0.0-beta3"
+      placeholder: "e.g. 1.0.0-beta4"
     validations:
       required: true
 

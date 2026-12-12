@@ -1,4 +1,4 @@
-"""Play section flows, offscreen (plan M3).
+"""Play section flows, offscreen.
 
 Drives the real thps_p8_gui (THPS_P8_GUI_TEST_HOOKS, SDL_VIDEODRIVER=offscreen)
 through the scripted M0 driver against a throwaway synthetic install whose

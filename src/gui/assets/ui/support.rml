@@ -1,5 +1,5 @@
 <partial>
-	<!-- The support report preview (plan M6), a pushed screen. Not a document:
+	<!-- The support report preview, a pushed screen. Not a document:
 	     LauncherApp reads this file and mounts everything between the <partial>
 	     tags into #shell_support of shell.rml. The preview box shows the exact
 	     retained bytes; saving writes those same bytes and nothing is ever sent

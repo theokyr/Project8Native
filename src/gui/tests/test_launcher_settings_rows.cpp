@@ -26,14 +26,15 @@ int main() {
 
   const auto current = CurrentLauncherSettings();
   LauncherSettingsRows golden = ComposeLauncherSettingsRows(current);
-  Check(golden.ok() && golden.rows.size() == 12,
-        "current production schema has exactly twelve visible rows");
+  Check(golden.ok() && golden.rows.size() == 13,
+        "current production schema has exactly thirteen visible rows");
   const std::vector<std::string_view> expected = {
       "launcher.quick_start",
       "display.window_size", "display.monitor", "display.mode",
       "display.output_fit",
       "display.aspect",
       "graphics.performance_preset", "graphics.frame_pacing",
+      "graphics.movie_gap_hold",
       "controls.gamepad_prompt_labels",
       "launcher.ui_scale", "launcher.high_contrast", "launcher.reduce_motion"};
   const std::vector<LauncherSettingAdapter> expected_adapters = {
@@ -44,6 +45,7 @@ int main() {
       LauncherSettingAdapter::Aspect,
       LauncherSettingAdapter::PerformancePreset,
       LauncherSettingAdapter::FramePacing,
+      LauncherSettingAdapter::MovieGapHold,
       LauncherSettingAdapter::GamepadPromptLabels,
       LauncherSettingAdapter::UiScale, LauncherSettingAdapter::HighContrast,
       LauncherSettingAdapter::ReduceMotion};
@@ -82,8 +84,8 @@ int main() {
   std::vector<SettingDefinition> incrementally_added = {
       current[0], current[1], current[2], current[4], current[5], current[6],
       current[7], current[8], current[9], current[10], current[11],
-      current[12]};
-  Check(ComposeLauncherSettingsRows(incrementally_added).rows.size() == 11,
+      current[12], current[13]};
+  Check(ComposeLauncherSettingsRows(incrementally_added).rows.size() == 12,
         "a schema subset composes without a hand-maintained row list");
   incrementally_added.push_back(current[3]);
   Check(ComposeLauncherSettingsRows(incrementally_added).rml == golden.rml,
@@ -128,7 +130,7 @@ int main() {
   const LauncherSettingsRows no_displays = ComposeLauncherSettingsRows(
       current, {.diagnostic_build = false,
                 .sdl_display_count_positive = false});
-  Check(no_displays.ok() && no_displays.rows.size() == 11 &&
+  Check(no_displays.ok() && no_displays.rows.size() == 12 &&
             no_displays.initial_focus_id == golden.rows.front().action_id &&
             no_displays.rml.find(golden.rows[2].action_id) == std::string::npos,
         "production no-display capability hides only monitor and keeps focus");

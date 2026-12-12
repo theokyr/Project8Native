@@ -49,7 +49,10 @@ The first-launch translation recipe (hash-only facts).
 Tab-separated, one header line `vertex_hash<TAB>pixel_hash<TAB>param_gen`, then one row per (vertex, pixel) pair, sorted:
 `vertex_hash` and `pixel_hash` are lowercase 16-hex XXH3-64 program names (the runtime's `GuestHash` of the big-endian words; pixel
 `0000000000000000` = depth-only draw, no pixel program); `param_gen` is the pixel stage's ps_param_gen register as an int, `-1` = none
-(only pixel `871053c761f556b8`, the fog, uses it: register 2, 27 rows). No microcode, SPIR-V or disc bytes. `recipe.json`
-(`native-pair-recipe-v1.json`) carries schema, row count, sha256 of the TSV, distinct counts and the source set. Regenerate/verify with
-`recomp/tools/export_pair_recipe.py --source <translations dir> [--source <stage dir>] --write ... --meta ...`; consume with
-`recomp/tools/native_pair_oracle.py`.
+(only pixel `871053c761f556b8`, the fog, uses it: register 2, 27 rows). No microcode, SPIR-V or disc bytes.
+`native-pair-recipe-v1.json` carries the schema, row count and the TSV's sha256.
+
+## native-pipeline-recipe-v1.tsv / .json
+
+The pipelines Prepare graphics builds before the first game (render-state keys and shader digests, no code).
+`native-pipeline-recipe-v1.json` carries the schema, key count and the TSV's sha256.

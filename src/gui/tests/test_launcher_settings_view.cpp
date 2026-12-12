@@ -1,4 +1,4 @@
-// The v1 Settings view (plan M4): rows DOM, resolved "Game default (...)" words,
+// The v1 Settings view: rows DOM, resolved "Game default (...)" words,
 // group suppression, the native-stage hiding of inert rows, and the presentation
 // table's coverage of every visible row. Pure; uses the real English catalog.
 
@@ -59,7 +59,7 @@ int main() {
 
   // --- presentation table ---------------------------------------------------
   const auto table = thps::LauncherPresentation();
-  Check(table.size() == 12, "twelve presentation rows are embedded");
+  Check(table.size() == 13, "thirteen presentation rows are embedded");
   const auto composed = Composed();
   Check(composed.ok(), "schema composes");
   for (const auto& row : composed.rows) {
@@ -104,6 +104,8 @@ int main() {
         "non-native: ten rows in five groups (Frame pacing is native-only), nothing hidden");
   Check(view.Find("graphics.frame_pacing") == nullptr,
         "the emulated stage never shows Frame pacing");
+  Check(view.Find("graphics.movie_gap_hold") == nullptr,
+        "the emulated stage never shows Smooth video transitions");
   std::set<std::string> ids;
   for (const auto& group : view.groups) {
     Check(view.rml.find("id=\"" + group.element_id + "\"") != std::string::npos,
@@ -169,7 +171,7 @@ int main() {
           "the picker knows the current position");
   }
 
-  // --- launcher presentation rows (plan 2.8) ---------------------------------
+  // --- launcher presentation rows ---------------------------------
   {
     ExpectEq(view.Find("launcher.ui_scale")->value, "100%", "text size defaults to 100%");
     ExpectEq(view.Find("launcher.high_contrast")->value, "Off", "high contrast defaults to Off");
@@ -239,6 +241,29 @@ int main() {
     ExpectEq(classic.Find("graphics.frame_pacing")->value, "Classic vsync (FIFO)", "classic chip");
     Check(classic.Find("graphics.frame_pacing")->changed && classic.Find("graphics.frame_pacing")->current == 1,
           "classic is a changed value");
+    const auto* gap = v.Find("graphics.movie_gap_hold");
+    Check(gap != nullptr && gap->toggle,
+          "native stage shows Smooth video transitions as a toggle row");
+    if (gap) {
+      ExpectEq(gap->label, "Smooth video transitions", "gap hold label");
+      ExpectEq(gap->value, "On", "the gap hold defaults to On");
+      Check(gap->choice_labels.size() == 2 && gap->choice_labels[0] == "On" &&
+                gap->choice_labels[1] == "Off" && !gap->changed && gap->current == 0,
+            "the gap hold offers On (default) and Off");
+      Check(gap->help.find("Off matches the original game") != std::string::npos,
+            "the help names Off as the original behaviour");
+    }
+    const auto original = thps::BuildSettingsView(
+        composed, Model({{"graphics.movie_gap_hold", "false"}}), kDisplays, catalog, true);
+    ExpectEq(original.Find("graphics.movie_gap_hold")->value, "Off", "off chip");
+    Check(original.Find("graphics.movie_gap_hold")->changed &&
+              original.Find("graphics.movie_gap_hold")->current == 1,
+          "Off is a changed value");
+    const auto explicit_on = thps::BuildSettingsView(
+        composed, Model({{"graphics.movie_gap_hold", "true"}}), kDisplays, catalog, true);
+    Check(!explicit_on.Find("graphics.movie_gap_hold")->changed &&
+              explicit_on.Find("graphics.movie_gap_hold")->current == 0,
+          "an explicit true folds onto the default");
     Check(v.hidden_labels.size() == 2, "both hidden rows are named");
     const std::string note = thps::MoreOptionsDetail(v, catalog);
     Check(note.find("Picture shape") != std::string::npos &&

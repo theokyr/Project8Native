@@ -81,9 +81,10 @@ void TestMissingAndValidRoundTrip() {
 void TestInvalidPromptLabelsQuarantine() {
   TempDirectory temp;
   const auto file = temp.path / "settings.toml";
+  // Not a quoted scalar: damage, not another version's value.
   const std::string invalid =
       "schema_version = 2\n[requested]\n"
-      "\"controls.gamepad_prompt_labels\" = \"xbox\"\n";
+      "\"controls.gamepad_prompt_labels\" = xbox\n";
   Write(file, invalid);
   const auto loaded = thps::LoadSettingsStore(file);
   Check(loaded.status == thps::SettingsLoadStatus::InvalidOrCorrupt &&
@@ -92,6 +93,58 @@ void TestInvalidPromptLabelsQuarantine() {
             Read(loaded.quarantine_path) == invalid,
         "invalid prompt-label values use the ordinary lossless recovery path");
 }
+
+// Side by side: a newer version may write a value this build does not offer for a setting it
+// knows. That is never a reason to quarantine the file every version shares.
+void TestForeignValueIsIgnoredAndKept() {
+  TempDirectory temp;
+  const auto file = temp.path / "settings.toml";
+  const std::string source =
+      "schema_version = 2\n[requested]\n"
+      "\"display.window_size\" = \"720p\"\n"
+      "\"graphics.frame_pacing\" = \"turbo\" # a later version\n"
+      "\"controls.gamepad_prompt_labels\" = \"xbox\"\n";
+  Write(file, source);
+  const auto loaded = thps::LoadSettingsStore(file);
+  Check(loaded.status == thps::SettingsLoadStatus::Valid && loaded.diagnostics.empty() &&
+            loaded.quarantine_path.empty() && Read(file) == source,
+        "a well-formed value this build does not offer loads as Valid and nothing is moved");
+  Check(loaded.ignored.size() == 2 && loaded.ignored[0].key == "graphics.frame_pacing" &&
+            loaded.ignored[1].key == "controls.gamepad_prompt_labels",
+        "each foreign value is reported as ignored, not as damage");
+  Check(loaded.document.values.size() == 1 &&
+            loaded.document.values.at("display.window_size") == "720p" &&
+            !loaded.document.values.contains("graphics.frame_pacing"),
+        "a foreign value is unset here (this build's default), the rest still applies");
+
+  // The player changes something else: every foreign line survives byte-for-byte.
+  auto changed = loaded.document.values;
+  changed["display.window_size"] = "1080p";
+  const auto saved = thps::SaveSettingsStore(file, changed, &loaded.document);
+  const std::string after = Read(file);
+  Check(saved.ok && after.find("\"graphics.frame_pacing\" = \"turbo\" # a later version\n") !=
+                        std::string::npos &&
+            after.find("\"controls.gamepad_prompt_labels\" = \"xbox\"\n") != std::string::npos &&
+            after.find("\"display.window_size\" = \"1080p\"\n") != std::string::npos,
+        "saving another setting keeps the foreign values for the version that wrote them");
+  const auto reloaded = thps::LoadSettingsStore(file);
+  Check(reloaded.status == thps::SettingsLoadStatus::Valid && reloaded.ignored.size() == 2,
+        "the rewritten file still loads, with the same foreign values ignored");
+
+  // The player sets that very setting here: their choice replaces the foreign one.
+  auto chosen = reloaded.document.values;
+  chosen["graphics.frame_pacing"] = "classic";
+  Check(thps::SaveSettingsStore(file, chosen, &reloaded.document).ok &&
+            Read(file).find("turbo") == std::string::npos &&
+            Read(file).find("\"graphics.frame_pacing\" = \"classic\"\n") != std::string::npos &&
+            Read(file).find("\"controls.gamepad_prompt_labels\" = \"xbox\"\n") != std::string::npos,
+        "a choice made here replaces only that setting's foreign value");
+}
+
+// The schema number every shipped launcher accepts. They move a higher number aside as "newer"
+// and run on defaults, which would wipe a side-by-side player's settings in each older version.
+static_assert(thps::kSettingsStoreSchemaVersion == 2,
+              "settings.toml schema_version is frozen: grow the store additively (settings_store.h)");
 
 void TestUnknownTextPreserved() {
   TempDirectory temp;
@@ -197,7 +250,7 @@ void TestQuarantineDirectoryFlushFailureIsNotComplete() {
   TempDirectory temp;
   const auto file = temp.path / "settings.toml";
   const std::string corrupt =
-      "schema_version = 2\n[requested]\n\"display.mode\" = \"perhaps\"\n";
+      "schema_version = 2\n[requested]\n\"display.mode\" = perhaps\n";
   Write(file, corrupt);
   thps::SettingsTransactionHooks hooks;
   hooks.fail_directory_flush_after_quarantine = [] { return true; };
@@ -570,6 +623,7 @@ void TestPreviousSettingsRestore() {
 int main() {
   TestMissingAndValidRoundTrip();
   TestInvalidPromptLabelsQuarantine();
+  TestForeignValueIsIgnoredAndKept();
   TestUnknownTextPreserved();
   TestLegacySchemaLessSettingsUpgradeWithoutQuarantine();
   TestCorruptQuarantineAndDiagnostics();

@@ -1,5 +1,5 @@
 <partial>
-	<!-- The Settings section (plan M4). Not a document: LauncherApp reads this
+	<!-- The Settings section. Not a document: LauncherApp reads this
 	     file and mounts everything between the <partial> tags into
 	     #shell_settings of shell.rml. The rows themselves are generated from the
 	     schema + presentation table into #settings_rows (launcher_settings_view);

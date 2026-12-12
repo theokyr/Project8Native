@@ -1,4 +1,4 @@
-"""Scripted pad/keyboard traversals of the v1 shell (plan M2).
+"""Scripted pad/keyboard traversals of the v1 shell.
 
 Each test drives the real thps_p8_gui (built with THPS_P8_GUI_TEST_HOOKS) under
 SDL_VIDEODRIVER=offscreen through the M0 `press:` / `key:` driver and reads the

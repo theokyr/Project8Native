@@ -3,8 +3,9 @@
 Runs the real thps_p8_gui (built with THPS_P8_GUI_TEST_HOOKS) under
 SDL_VIDEODRIVER=offscreen against a throwaway synthetic install and returns the
 layout report plus a PNG for one screen at one window size. No window ever
-opens on the desktop, no game or worker runs. Scratch lives under
-~/.cache/project8-native/tmp/ only.
+opens on the desktop, no game or worker runs. Scratch lives under one fixed,
+user-neutral root (paths appear in the screenshots); THPS_P8_GUI_LAYOUT_SCRATCH
+moves it.
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ import subprocess
 from pathlib import Path
 
 GUI_DIR = Path(__file__).resolve().parents[1]
-SCRATCH = Path.home() / '.cache' / 'project8-native' / 'tmp' / 'layout-gate'
+SCRATCH = Path(os.environ.get('THPS_P8_GUI_LAYOUT_SCRATCH') or '/tmp/project8native-layout-gate')
 
 SIZES = ('1280x800', '1280x720')
 
@@ -313,10 +314,78 @@ def _help_native(actions, **extra) -> dict:
 TO_FILES = _TO_HELP + ['nav:down'] * 2 + ['press:a', 'wait:3']
 TO_TROUBLE = _TO_HELP + ['nav:down'] * 3 + ['press:a', 'wait:3']
 
+# Old graphics files another version left in the shared data root of _help_native:
+# a valid set (receipt as native_translation_set.cpp RenderReceipt writes it), a cook
+# without its receipt and a cancelled preparation's work directory. The set is stale
+# only once nobody used it for 30 days: STALE_CLOCK moves the launcher's clock (test
+# hook) instead of the files' times.
+STALE_CLOCK = {'THPS_P8_GUI_TEST_CLOCK_SHIFT': str(40 * 24 * 3600)}
+
+
+def foreign_set(tag: str = '7', pairs: int = 2) -> tuple[str, dict]:
+    import hashlib
+    inputs = dict(recipe_sha256='a' * 64, translator_sha256=tag * 64, game_data_sha256='c' * 64,
+                  sdk_identity='old-sdk', step_version='1')
+    text = 'thp8-native-translation-set\n' + ''.join(f'{k}={v}\n' for k, v in inputs.items())
+    key = hashlib.sha256(text.encode()).hexdigest()[:32]
+    receipt = ('{\n "schema": "thp8.native-translation-receipt/v1",\n "set_key": "%s",\n' % key
+               + ''.join(f' "{k}": "{v}",\n' for k, v in inputs.items())
+               + ' "manifest_sha256": "%s",\n "pairs": %d,\n "unavailable": 0,\n "bytes": %d,\n'
+                 ' "files": %d\n}\n' % ('d' * 64, pairs, pairs * 4 * 250_000, pairs * 4))
+    root = 'xdata/project8native/native-translations/' + key
+    files = {f'{root}/receipt.json': receipt}
+    for i in range(pairs):
+        for ext in ('vert.spv', 'frag.spv', 'json', 'abi'):
+            files[f'{root}/translated_{i:016x}_0000000000000001.{ext}'] = 'x' * 250_000
+    return key, files
+
+
+def stale_graphics_files() -> dict:
+    _, files = foreign_set()
+    files['xdata/project8native/native-pipelines/' + 'e' * 32 + '/native-pipelines-v1.bin'] = 'p' * 500_000
+    files['xdata/project8native/native-translations/' + 'f' * 32 + '.partial/translated_x'] = 'x' * 300_000
+    return files
+
+
+def ready_set_files(pairs: int = 4) -> dict:
+    """This install's own prepared set, valid and selected: no Prepare graphics ahead."""
+    import hashlib
+    import json
+    sha = lambda data: hashlib.sha256(data if isinstance(data, bytes) else data.encode()).hexdigest()
+    recipe = native_prepare()['files']['recipe/native-pair-recipe-v1.tsv']
+    material = 'synthetic material library\n'
+    inputs = dict(recipe_sha256=sha(recipe), translator_sha256=sha(STUB_SOURCE.read_bytes()),
+                  game_data_sha256=sha(material), sdk_identity='', step_version='1')
+    key = sha('thp8-native-translation-set\n' + ''.join(f'{k}={v}\n' for k, v in inputs.items()))[:32]
+    store = 'xdata/project8native/native-translations'
+    files, manifest = {}, []
+    for i in range(pairs):
+        for ext in ('vert.spv', 'frag.spv', 'json', 'abi'):
+            name, body = f'translated_{i:016x}_0000000000000000.{ext}', f'x{i}{ext}'
+            files[f'{store}/{key}/{name}'] = body
+            manifest.append((name, sha(body)))
+    manifest_text = ''.join(f'{n}\t{h}\n' for n, h in sorted(manifest))
+    files[f'{store}/{key}/manifest.tsv'] = manifest_text
+    receipt = dict(schema='thp8.native-translation-receipt/v1', set_key=key, **inputs,
+                   manifest_sha256=sha(manifest_text), pairs=pairs, unavailable=0,
+                   bytes=pairs * 4, files=pairs * 4)
+    files[f'{store}/{key}/receipt.json'] = json.dumps(receipt, indent=1) + '\n'
+    files[f'{store}/active.json'] = json.dumps(
+        {'schema': 'thp8.native-translation-active/v1', 'set_key': key}, indent=1) + '\n'
+    return files
+
+
 SCREENS.update({
     'files_v1': _help_native(TO_FILES),
     'files_open': _help_native(TO_FILES, env={'THPS_P8_GUI_TEST_CAN_OPEN': '1'}),
     'trouble_v1': _help_native(TO_TROUBLE),
+    # Old graphics files to remove: Game Mode (no folders to open), down from the text box
+    # lands on Remove, enabled, with the row scrolled into view.
+    'files_clean': _help_native(TO_FILES + ['wait:1', 'nav:down', 'wait:2'], env=STALE_CLOCK,
+                                files=stale_graphics_files()),
+    # Remove asks first: what goes, its size, the note; Cancel focused.
+    'files_clean_confirm': _help_native(TO_FILES + ['wait:1', 'nav:down', 'wait:2', 'press:a', 'wait:2'],
+                                        env=STALE_CLOCK, files=stale_graphics_files()),
     # An emulated stage has no graphics step: the list is shorter.
     'trouble_emulated': dict(installed=True, stub='clear', actions=TO_TROUBLE),
 })

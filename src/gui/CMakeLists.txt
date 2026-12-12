@@ -109,12 +109,14 @@ file(WRITE ${THPS_GUI_GENERATED_DIR}/launcher_presentation_tsv.inc
 
 add_executable(thps_p8_gui
   src/main.cpp
+  src/appimage_thumbnail.cpp
   src/layout_report.cpp
   src/home_status.cpp
   src/disc_browser.cpp
   src/disc_verifier.cpp
   src/environment.cpp
   src/file_locations.cpp
+  src/graphics_cleanup.cpp
   src/troubleshooting.cpp
   src/setup_flow.cpp
   src/launch_summary.cpp
@@ -175,7 +177,8 @@ endif()
 # thps_p8* filename and keeps all launch policy in the launcher.
 add_executable(Project8Recomp
   src/entry.cpp
-  src/platform.cpp)
+  src/platform.cpp
+  src/environment.cpp)
 target_link_libraries(Project8Recomp PRIVATE SDL3::SDL3)
 
 if(WIN32)
@@ -429,7 +432,8 @@ target_compile_features(thps_p8_gui_support_dump_probe_test PRIVATE cxx_std_20)
 
 add_executable(thps_p8_gui_platform_bounded_run_test
   tests/test_platform_bounded_run.cpp
-  src/platform.cpp)
+  src/platform.cpp
+  src/environment.cpp)
 target_compile_features(thps_p8_gui_platform_bounded_run_test PRIVATE cxx_std_20)
 target_link_libraries(thps_p8_gui_platform_bounded_run_test PRIVATE SDL3::SDL3)
 if(WIN32)
@@ -439,7 +443,8 @@ endif()
 add_executable(thps_p8_gui_home_status_test
   tests/test_home_status.cpp
   src/home_status.cpp
-  src/platform.cpp)
+  src/platform.cpp
+  src/environment.cpp)
 target_compile_features(thps_p8_gui_home_status_test PRIVATE cxx_std_20)
 target_link_libraries(thps_p8_gui_home_status_test PRIVATE SDL3::SDL3)
 if(WIN32)
@@ -451,7 +456,8 @@ add_executable(thps_p8_gui_native_translation_session_test
   src/native_translation_session.cpp
   src/native_translation_set.cpp
   src/native_pipeline_cook.cpp
-  src/platform.cpp)
+  src/platform.cpp
+  src/environment.cpp)
 target_compile_features(thps_p8_gui_native_translation_session_test PRIVATE cxx_std_20)
 target_link_libraries(thps_p8_gui_native_translation_session_test PRIVATE SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
 if(WIN32)
@@ -465,6 +471,7 @@ add_executable(thps_p8_gui_native_translation_view_test
   src/native_translation_set.cpp
   src/native_pipeline_cook.cpp
   src/platform.cpp
+  src/environment.cpp
   src/launcher_localization.cpp
   src/launcher_navigation.cpp
   src/launcher_prompts.cpp
@@ -498,6 +505,22 @@ add_executable(thps_p8_gui_file_locations_test
   src/profile_paths.cpp)
 target_compile_features(thps_p8_gui_file_locations_test PRIVATE cxx_std_20)
 
+add_executable(thps_p8_gui_graphics_cleanup_test
+  tests/test_graphics_cleanup.cpp
+  src/graphics_cleanup.cpp
+  src/file_locations.cpp
+  src/profile_paths.cpp
+  src/program_version.cpp
+  src/native_translation_set.cpp
+  src/native_pipeline_cook.cpp)
+target_compile_features(thps_p8_gui_graphics_cleanup_test PRIVATE cxx_std_20)
+target_link_libraries(thps_p8_gui_graphics_cleanup_test PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+
+add_executable(thps_p8_gui_appimage_thumbnail_test
+  tests/test_appimage_thumbnail.cpp
+  src/appimage_thumbnail.cpp)
+target_compile_features(thps_p8_gui_appimage_thumbnail_test PRIVATE cxx_std_20)
+
 add_executable(thps_p8_gui_environment_test
   tests/test_environment.cpp
   src/environment.cpp)
@@ -511,7 +534,8 @@ target_compile_features(thps_p8_gui_disc_browser_test PRIVATE cxx_std_20)
 add_executable(thps_p8_gui_disc_verifier_test
   tests/test_disc_verifier.cpp
   src/disc_verifier.cpp
-  src/platform.cpp)
+  src/platform.cpp
+  src/environment.cpp)
 target_compile_features(thps_p8_gui_disc_verifier_test PRIVATE cxx_std_20)
 target_link_libraries(thps_p8_gui_disc_verifier_test PRIVATE SDL3::SDL3 Threads::Threads)
 if(WIN32)
@@ -557,6 +581,7 @@ target_include_directories(thps_p8_gui_launcher_settings_view_test PRIVATE
 
 enable_testing()
 add_test(NAME settings COMMAND thps_p8_gui_settings_test)
+add_test(NAME appimage_thumbnail COMMAND thps_p8_gui_appimage_thumbnail_test)
 add_test(NAME profile_paths COMMAND thps_p8_gui_profile_paths_test)
 add_test(NAME shader_preparation_session COMMAND thps_p8_gui_shader_preparation_session_test)
 add_test(NAME profile_cli COMMAND thps_p8_gui_profile_cli_test)
@@ -567,6 +592,7 @@ add_test(NAME profile_switch COMMAND thps_p8_gui_profile_switch_test)
 add_test(NAME setup_flow COMMAND thps_p8_gui_setup_flow_test)
 add_test(NAME environment COMMAND thps_p8_gui_environment_test)
 add_test(NAME file_locations COMMAND thps_p8_gui_file_locations_test)
+add_test(NAME graphics_cleanup COMMAND thps_p8_gui_graphics_cleanup_test)
 add_test(NAME disc_browser COMMAND thps_p8_gui_disc_browser_test)
 add_test(NAME disc_verifier COMMAND thps_p8_gui_disc_verifier_test)
 add_test(NAME setting_schema COMMAND thps_p8_gui_setting_schema_test)

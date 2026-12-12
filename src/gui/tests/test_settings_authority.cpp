@@ -73,13 +73,13 @@ void TestSevenIdDriftGuardAndSchemaValidation() {
       "display.window_size", "display.monitor", "display.mode",
       "display.output_fit",
       "internal.compatibility_sync", "graphics.performance_preset",
-      "graphics.frame_pacing", "display.aspect", "controls.gamepad_prompt_labels",
-      "launcher.ui_scale", "launcher.high_contrast", "launcher.reduce_motion",
+      "graphics.frame_pacing", "display.aspect", "graphics.movie_gap_hold",
+      "controls.gamepad_prompt_labels", "launcher.ui_scale", "launcher.high_contrast", "launcher.reduce_motion",
       "launcher.quick_start"};
   std::vector<std::string> actual;
   for (const auto &definition : thps::setting_schema::CurrentLauncherSettings())
     actual.emplace_back(definition.stable_id);
-  Check(actual == expected, "authority census is exactly the thirteen launcher IDs");
+  Check(actual == expected, "authority census is exactly the fourteen launcher IDs");
 
   Authority normal("unused");
   Check(normal.Validate({{"display.window_size", "1280x800"},
@@ -397,6 +397,54 @@ void TestFramePacingArgvAndBytes() {
   Check(Read(file) ==
             "schema_version = 2\n\n[requested]\n\"graphics.frame_pacing\" = \"classic\"\n",
         "settings.toml holds exactly the one frame-pacing line");
+}
+
+void TestMovieGapHoldArgvAndBytes() {
+  Authority native("unused", Capabilities{.native_stage = true});
+  Authority emulated("unused");
+  const auto has = [](const std::vector<std::string> &argv, const std::string &flag) {
+    return std::find(argv.begin(), argv.end(), flag) != argv.end();
+  };
+  const auto count = [](const std::vector<std::string> &argv) {
+    return std::count_if(argv.begin(), argv.end(), [](const std::string &a) {
+      return a.starts_with("--native_movie_gap_hold");
+    });
+  };
+  // Absent = the product default On, emitted explicitly on a native stage so the
+  // launcher, not the game's cvar default, decides the hold.
+  const auto on = native.RenderArgv(Paths(), {});
+  Check(on.ok() && has(on.argv, "--native_movie_gap_hold=true") && count(on.argv) == 1,
+        "a native stage with no stored value launches with the gap hold on");
+  const auto explicit_on =
+      native.RenderArgv(Paths(), {{"graphics.movie_gap_hold", "true"}});
+  Check(explicit_on.ok() && explicit_on.argv == on.argv,
+        "an explicit On equals the default argv");
+  const auto off =
+      native.RenderArgv(Paths(), {{"graphics.movie_gap_hold", "false"}});
+  Check(off.ok() && has(off.argv, "--native_movie_gap_hold=false") && count(off.argv) == 1,
+        "Off (the original game) maps to --native_movie_gap_hold=false");
+  const auto old_stage =
+      emulated.RenderArgv(Paths(), {{"graphics.movie_gap_hold", "false"}});
+  const auto old_default = emulated.RenderArgv(Paths(), {});
+  Check(old_stage.ok() && old_default.ok() && count(old_stage.argv) == 0 &&
+            count(old_default.argv) == 0,
+        "the emulated stage never receives --native_movie_gap_hold");
+  Check(!native.RenderArgv(Paths(), {{"graphics.movie_gap_hold", "on"}}).ok(),
+        "a non-boolean value is refused");
+  Check(thps::IsRuntimeManagedArgument("--native_movie_gap_hold=true"),
+        "the flag is restart-managed so a restart replaces it");
+
+  // settings.toml bytes: the sparse default writes nothing, Off writes one line.
+  TempDirectory temp;
+  const auto file = temp.path / "settings.toml";
+  Authority store(file, Capabilities{.native_stage = true});
+  const auto loaded = store.Reload();
+  const auto committed = store.Commit(loaded.snapshot.revision,
+                                      {{"graphics.movie_gap_hold", "false"}});
+  Check(committed.committed, "movie gap hold Off commits");
+  Check(Read(file) ==
+            "schema_version = 2\n\n[requested]\n\"graphics.movie_gap_hold\" = \"false\"\n",
+        "settings.toml holds exactly the one movie-gap-hold line");
 }
 
 void TestFiniteLegacyRendererDifferential() {
@@ -1128,7 +1176,32 @@ void TestPreviousSettingsRestoreReloadsAuthority() {
 
 } // namespace
 
+// Side by side (players keep several versions): the launcher's own save path keeps another
+// version's setting and value in the shared file. The store code here is unchanged since
+// 1.0.0-beta, so this is also what every shipped launcher does with a newer version's keys.
+void TestAnotherVersionsSettingsSurviveACommit() {
+  TempDirectory temp;
+  const auto file = temp.path / "settings.toml";
+  Write(file,
+        "schema_version = 2\n[requested]\n\"display.mode\" = \"false\"\n"
+        "\"graphics.later_setting\" = \"false\"\n"
+        "\"graphics.frame_pacing\" = \"turbo\"\n");
+  Authority authority(file, {});
+  const auto loaded = authority.Reload();
+  Check(loaded.loaded && !loaded.recovery && loaded.diagnostics.empty() &&
+            loaded.snapshot.requested.size() == 1,
+        "another version's ID and value load without recovery; only known values apply");
+  const auto committed = authority.Commit(loaded.snapshot.revision, {{"display.mode", "true"}});
+  const std::string text = Read(file);
+  Check(committed.committed &&
+            text.find("\"graphics.later_setting\" = \"false\"\n") != std::string::npos &&
+            text.find("\"graphics.frame_pacing\" = \"turbo\"\n") != std::string::npos &&
+            text.find("\"display.mode\" = \"true\"\n") != std::string::npos,
+        "a commit keeps another version's setting and value byte-for-byte");
+}
+
 int main() {
+  TestAnotherVersionsSettingsSurviveACommit();
   TestSevenIdDriftGuardAndSchemaValidation();
   TestEveryTraceRequiredIdRejected();
   TestEvidenceLedgerMatchesProductSchema();
@@ -1137,6 +1210,7 @@ int main() {
   TestPresentationRowsPersistAndNeverReachArgv();
   TestExactArgvRendering();
   TestFramePacingArgvAndBytes();
+  TestMovieGapHoldArgvAndBytes();
   TestFiniteLegacyRendererDifferential();
   TestOutputFitRuntimeAdmissionIsSemantic();
   TestSyntheticRuntimeSchemaRejections();

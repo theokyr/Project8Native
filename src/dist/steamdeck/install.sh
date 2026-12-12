@@ -8,7 +8,7 @@
 #   ./install.sh --uninstall  remove the program; saves, settings, game data are kept
 #   ./install.sh --help
 #
-# Layout (the same root the developer tooling uses):
+# Layout:
 #
 #   ~/.local/opt/thps-p8/
 #     <version>/            this archive's program files (marked .p8n-installed, which names the version)
@@ -61,9 +61,8 @@ write_mark() {  # write_mark DIR VERSION
   mv -f "$1/$MARK.new" "$1/$MARK"
 }
 
-# ours DIR: true only for a version directory this installer created under this very name. A bench
-# or developer copy (cp -a 1.0.0 bench-1.0.0) carries the marker too, but under another name, so
-# it is never ours.
+# ours DIR: true only for a version directory this installer created under this very name. A copy
+# of a version directory carries the marker too, but under another name, so it is never ours.
 ours() {
   local d="$1" name
   name="$(basename "$d")"
@@ -114,6 +113,7 @@ Categories=Game;
 Keywords=Project 8 Native;Tony Hawk;THPS;skate;native;
 PrefersNonDefaultGPU=false
 SingleMainWindow=true
+StartupWMClass=thps-p8
 DESKTOP
   chmod 0644 "$APPS/$file.new"
   mv -f "$APPS/$file.new" "$APPS/$file"

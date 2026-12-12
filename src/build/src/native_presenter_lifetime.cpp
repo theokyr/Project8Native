@@ -130,6 +130,14 @@ REXCVAR_DEFINE_BOOL(native_inset_pass_clear, false, "Native",
                     "nothing wrote - the depth a previous 520x292 pass left - and far terrain failed the depth test in bands "
                     "(guest_max_occluders 80 and 16 alike). The koi pond's offscreen pass already "
                     "defaults its clear this way (RenderOffscreenPass).");
+REXCVAR_DEFINE_BOOL(native_inset_batch_submit, true, "Native",
+                    "The frame's other colour passes (insets, the koi pre-pass, the water ripple pass) and their resolves go to the GPU in one "
+                    "submission (RenderSession::begin_submit_batch) instead of one submission and one fence each. Adds no queued frame.");
+REXCVAR_DEFINE_BOOL(native_offscreen_resolve_segments, true, "Native",
+                    "native_offscreen_pass renders each resolve out of a single-sample target from the draws the title made into it since the "
+                    "previous clearing resolve, not from every draw into the target this frame. Suburbia's ripple pass and koi pre-pass share "
+                    "40057350 (ripple: resolve 0x300 -> E7078000; koi: 0x300 -> E704B000, 0x101 -> E701E000); merged, each texture held both "
+                    "(issue #22).");
 REXCVAR_DEFINE_BOOL(native_skip_unchanged_presents, true, "Native",
                     "A present with no new scene and no new UI shows the last composed frame again instead of composing the retained scene and UI once more.");
 REXCVAR_DEFINE_BOOL(native_ui_every_present, true, "Native",
@@ -166,6 +174,28 @@ REXCVAR_DEFINE_UINT32(native_ui_retain_presents, 300, "Native",
                       "Presents a UI batch list stays on screen after the last batch the title drew. The title draws its menu in "
                       "bursts between presents, so the last list is kept while it is fresh and dropped after this many presents.");
 
+REXCVAR_DEFINE_BOOL(native_late_scene_chainless, true, "Native",
+                    "native_chain_late_scene_ui_order in a frame without a postfx chain: a scene draw the title made after some of the frame's UI "
+                    "batches (its recorded UI count above 0) is placed among the UI at that count, as a late draw after the chain is. The first "
+                    "main-menu frame after a loading screen has no chain, and the loading screen's quads, drawn last, went under the whole menu: the "
+                    "menu flashed through the loading screen for a frame.");
+REXCVAR_DEFINE_BOOL(native_movie_open_hold, true, "Native",
+                    "A present whose Bink quads are all native_movie_skip_open_draw opens (the new movie's planes not decoded yet) shows the "
+                    "last frame again instead of composing the frame without the movie: the black panel the title draws under it flashed for a "
+                    "frame or two at the title -> attract switch. At most native_movie_hold_max presents in a row.");
+REXCVAR_DEFINE_BOOL(native_movie_gap_hold, true, "Native",
+                    "Deviation from the console (launcher: Smooth video transitions, default on; false is the original game): a present with "
+                    "no Bink quad right after one with a decoded quad shows the last "
+                    "frame again. The title closes one movie and opens the next a frame later (attract -> main menu): that frame is its "
+                    "opaque black panel alone, then the open. With native_movie_open_hold the switch shows no black frame. At most one "
+                    "present a gap, native_movie_hold_max in a row.");
+REXCVAR_DEFINE_UINT32(native_movie_hold_max, 3, "Native", "native_movie_open_hold / native_movie_gap_hold: the most presents held in a row.");
+REXCVAR_DEFINE_BOOL(native_ui_retained_needs_chain, true, "Native",
+                    "A retained UI list that arrived with a frame that had postfx chain draws is not composed over a scene with none, on a present "
+                    "with no UI of its own: the title's loading screen (three DD3D2FB3/9567C793 quads, its own complete frame) between two menus. The previous "
+                    "screen's list was composed over it: skater selection for ~150 ms backing out of FREE SKATE, the CHECKING box for ~0.5 s going "
+                    "in. The list is kept for the next present that has a chain. Without postfx no list "
+                    "arrives with a chain, so this never acts.");
 REXCVAR_DEFINE_BOOL(native_late_ui_monotonic, true, "Native",
                     "native_chain_late_scene_ui_order: a late scene draw's UI position is at least the previous late draw's, so the late "
                     "draws keep their draw order (a draw recorded between the present's UI take and its scene take counted against the next "
@@ -624,6 +654,31 @@ REXCVAR_DEFINE_UINT32(native_pack_frame_burst, 4, "Native",
                       "After each report pack, also read back the next N frames that carry a new scene and write them to the pack's frames/ "
                       "folder (frame 0 is the pack's own screenshot), so a one-frame glitch - exploding geometry, a flicker - is in the pack. "
                       "0 = off.");
+// Menu-flicker diagnostic. Every present of a window is written: the composed frame read back and
+// shrunk (frames.raw, RGB), or a "repeat" row when the present showed the last composed frame again, with one CSV row per present saying
+// what the presenter composed (scene, UI list, retention, skips). Off by default; the readback costs a GPU wait per present.
+REXCVAR_DEFINE_UINT32(native_flicker_capture, 0, "Native",
+                      "Diagnostic: capture every present for this many presents from the first one (boot). The command flicker_capture N opens "
+                      "another window of N presents later. Needs native_flicker_capture_dir. 0 = off.");
+REXCVAR_DEFINE_STRING(native_flicker_capture_dir, "", "Native",
+                      "native_flicker_capture: the directory frames.raw, presents.csv (and packets.txt) are written to.");
+REXCVAR_DEFINE_UINT32(native_flicker_capture_scale, 4, "Native",
+                      "native_flicker_capture: frames are box-shrunk by this factor (1-8) before they are written.");
+REXCVAR_DEFINE_BOOL(native_flicker_capture_readback, false, "Native",
+                    "native_flicker_capture: also read each composed frame back (frames.raw). Slow (a GPU wait and no pass overlap per present), so it "
+                    "changes the run's timing; the default captures what the window blits, without a wait (shown.raw).");
+REXCVAR_DEFINE_BOOL(native_flicker_capture_packets, false, "Native",
+                    "native_flicker_capture: also write each captured present's composed packet list (packets.txt).");
+static std::atomic<std::uint32_t> g_flicker_request{0};
+REXCVAR_DEFINE_COMMAND_ARGS(flicker_capture, ([](std::string_view args) {
+                              std::uint32_t n = 0;
+                              for (char c : args) {
+                                if (c >= '0' && c <= '9') n = n * 10u + std::uint32_t(c - '0');
+                                else if (n != 0u) break;
+                              }
+                              g_flicker_request.store(n == 0u ? 600u : n, std::memory_order_release);
+                            }),
+                            "Native", "flicker_capture N - capture the next N presents (native_flicker_capture's window; default 600)");
 REXCVAR_DEFINE_BOOL(native_cull, true, "Native",
                     "Translated scene draws cull faces as the title sets PA_SU_SC_MODE_CNTL; off draws every face (the old behaviour).");
 REXCVAR_DEFINE_BOOL(native_ui_title_alpha, true, "Native",
@@ -745,6 +800,149 @@ struct PackBurstFrame {
 std::string g_pack_burst_folder;
 uint32_t g_pack_burst_left = 0;
 std::vector<PackBurstFrame> g_pack_burst_frames;
+// native_flicker_capture: rows and shrunk frames go to a writer thread (the presenter only shrinks and hashes); the queue is bounded, and a
+// full queue makes the presenter wait (a diagnostic run, not a product one).
+class FlickerWriter {
+ public:
+  static FlickerWriter& Get() {
+    static FlickerWriter* writer = new FlickerWriter();   // never destroyed: its thread outlives static destruction
+    return *writer;
+  }
+  void Push(std::string row, std::vector<std::uint8_t> rgb, std::string packets, bool shown = false) {
+    std::unique_lock lock(mutex_);
+    space_.wait(lock, [&] { return queue_.size() < 240u; });
+    queue_.push_back({std::move(row), std::move(rgb), std::move(packets), shown});
+    ready_.notify_one();
+  }
+
+ private:
+  struct Job {
+    std::string row;
+    std::vector<std::uint8_t> rgb;
+    std::string packets;
+    bool shown = false;   // a window frame (shown.csv / shown.raw) rather than a composition row
+  };
+  FlickerWriter() {
+    std::thread([this] {
+      pthread_setname_np(pthread_self(), "thps-flicker");
+      const std::string dir = REXCVAR_GET(native_flicker_capture_dir);
+      std::error_code ignored;
+      std::filesystem::create_directories(dir, ignored);
+      std::FILE* csv = std::fopen((dir + "/presents.csv").c_str(), "w");
+      std::FILE* raw = nullptr;
+      std::FILE* shown_csv = std::fopen((dir + "/shown.csv").c_str(), "w");
+      std::FILE* shown_raw = std::fopen((dir + "/shown.raw").c_str(), "wb");
+      if (shown_csv != nullptr) std::fprintf(shown_csv, "present,ms,width,height,luma,dark,offset,dup_of\n");
+      std::FILE* packets = nullptr;
+      if (csv != nullptr)
+        std::fprintf(csv, "window,present,ms,swaps,light_dropped,submitted,path,new_scene,scene_new_packets,scene_packets,scene_frame,chain_ops,"
+                          "ui_arrived,ui_list,ui_list_size,ui_age,ui_expired,ui_composed,ui_skip_cover,ui_skip_under_late,late_first,bare_run,"
+                          "movie_run,movie_frame,movie_quads,movie_hold,chain_draws,ui_unchained_skip,has_clear,clear,width,height,luma,dark,offset,thumb_w,thumb_h,dup_of\n");
+      std::uint64_t offset = 0;
+      for (;;) {
+        Job job;
+        {
+          std::unique_lock lock(mutex_);
+          ready_.wait(lock, [&] { return !queue_.empty(); });
+          job = std::move(queue_.front());
+          queue_.pop_front();
+        }
+        space_.notify_one();
+        if (job.shown) {
+          if (!job.rgb.empty() && shown_raw != nullptr) std::fwrite(job.rgb.data(), 1, job.rgb.size(), shown_raw);
+          if (shown_csv != nullptr) std::fputs(job.row.c_str(), shown_csv);
+          if (queue_.empty()) {
+            if (shown_raw != nullptr) std::fflush(shown_raw);
+            if (shown_csv != nullptr) std::fflush(shown_csv);
+          }
+          continue;
+        }
+        if (!job.rgb.empty() && raw == nullptr) raw = std::fopen((dir + "/frames.raw").c_str(), "wb");
+        if (!job.rgb.empty() && raw != nullptr) {
+          std::fwrite(job.rgb.data(), 1, job.rgb.size(), raw);
+          offset += job.rgb.size();
+        }
+        if (csv != nullptr) {
+          std::fputs(job.row.c_str(), csv);
+          std::fflush(csv);
+        }
+        if (!job.packets.empty()) {
+          if (packets == nullptr) packets = std::fopen((dir + "/packets.txt").c_str(), "w");
+          if (packets != nullptr) std::fputs(job.packets.c_str(), packets);
+        }
+        if (raw != nullptr && queue_.empty()) std::fflush(raw);
+        if (packets != nullptr && queue_.empty()) std::fflush(packets);
+      }
+    }).detach();
+  }
+  std::mutex mutex_;
+  std::condition_variable ready_, space_;
+  std::deque<Job> queue_;
+};
+// The window's state, on the composing thread only.
+struct FlickerState {
+  bool boot_armed = false;
+  std::uint32_t left = 0, window = 0;
+  std::uint64_t raw_offset = 0, last_hash = 0, last_offset = 0;
+  std::uint32_t last_w = 0, last_h = 0;
+  std::int64_t last_present = -1;
+};
+FlickerState g_flicker;
+// The window frames (request_present_capture): converted to RGB, measured and deduplicated here, written by the writer thread.
+struct FlickerShown {
+  std::uint64_t offset = 0, last_hash = 0, last_offset = 0;
+  std::uint32_t last_w = 0, last_h = 0;
+  bool any = false;
+} g_flicker_shown;
+void DrainPresentCaptures() {
+  thps::native_renderer::PresentCapture capture;
+  while (thps::native_renderer::pop_present_capture(capture)) {
+    const std::size_t n = std::size_t(capture.width) * capture.height;
+    if (n == 0u || capture.rgba.size() < n * 4u) continue;
+    std::vector<std::uint8_t> rgb(n * 3u);
+    std::uint64_t hash = 1469598103934665603ull, dark_px = 0, luma_sum = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+      const std::uint8_t r = capture.rgba[i * 4u], g = capture.rgba[i * 4u + 1u], b = capture.rgba[i * 4u + 2u];
+      rgb[i * 3u] = r;
+      rgb[i * 3u + 1u] = g;
+      rgb[i * 3u + 2u] = b;
+      const std::uint32_t l = (54u * r + 183u * g + 19u * b) >> 8;
+      luma_sum += l;
+      if (l < 16u) ++dark_px;
+      hash = (hash ^ (std::uint64_t(r) | std::uint64_t(g) << 8 | std::uint64_t(b) << 16)) * 1099511628211ull;
+    }
+    std::int64_t offset = -1, dup_of = -1;
+    auto& st = g_flicker_shown;
+    if (st.any && hash == st.last_hash && capture.width == st.last_w && capture.height == st.last_h) {
+      dup_of = std::int64_t(st.last_offset);
+      rgb.clear();
+    } else {
+      offset = std::int64_t(st.offset);
+      st.offset += rgb.size();
+      st.last_hash = hash;
+      st.last_offset = std::uint64_t(offset);
+      st.last_w = capture.width;
+      st.last_h = capture.height;
+      st.any = true;
+    }
+    const double ms = double(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()) / 1000.0;
+    FlickerWriter::Get().Push(std::format("{},{:.3f},{},{},{:.2f},{:.4f},{},{}\n", capture.tag, ms, capture.width, capture.height,
+                                          double(luma_sum) / double(n), double(dark_px) / double(n), offset, dup_of),
+                              std::move(rgb), {}, true);
+  }
+}
+// What a present composed, filled in as SubmitBringupPass goes and written once at its end.
+struct FlickerNote {
+  bool submitted = false, new_scene = false, ui_arrived = false, ui_expired = false, movie_frame = false, has_clear = false, movie_hold = false;
+  bool ui_unchained_skip = false;
+  std::uint32_t chain_draws = 0;
+  const char* path = "none";
+  std::size_t scene_new = 0, scene = 0, chain = 0, ui_list_size = 0, ui_composed = 0;
+  std::uint64_t scene_frame = 0, ui_list = 0, ui_age = 0, movie_quads = 0;
+  std::uint32_t ui_skip_cover = 0, ui_skip_under = 0, bare_run = 0, movie_run = 0, clear = 0;
+  std::int32_t late_first = -1;
+  std::string packets;
+};
 // Where a present's composition goes (native_session_profile): the scene's conversion (TakeFrame), the retained-scene copy, the scene composition
 // (the shadow passes and the main pass), the window present, and the whole of PresentFrame. Nanoseconds, summed between the profile reports.
 std::uint64_t g_t_take_ns = 0, g_t_retain_ns = 0, g_t_compose_ns = 0, g_t_window_ns = 0, g_t_frame_ns = 0, g_t_scene_presents = 0;
@@ -2756,27 +2954,13 @@ void TriggerRenderDocCapture(const std::string& path_template, std::uint32_t fra
 // sample count. Each colour output the title resolves is its own pass: RT1's draws the program with its outputs exchanged
 // (spirv_swap_output_locations01) under the second target's blend and write mask; with native_offscreen_single_output each pass draws a
 // program that declares its output alone (spirv_single_output keep 0 / keep 1). False when nothing was resolved (the caller's old path).
-bool RenderOffscreenPass(thps::native_renderer::RenderSession& session, const std::vector<thps::native_renderer::DrawPacket>& packets,
-                         const std::vector<thps::native_scene_draw::ResolveMarker>& resolves, const thps::native_renderer::DrawPacket& frame_template,
-                         std::uint64_t& next_id) {
+// One segment of an offscreen target's draws (`packets`) and the resolves (`markers`) the title made out of it after them.
+static void RenderOffscreenSegment(thps::native_renderer::RenderSession& session, const std::vector<thps::native_renderer::DrawPacket>& packets,
+                                   const std::vector<thps::native_scene_draw::ResolveMarker>& markers,
+                                   const thps::native_renderer::DrawPacket& frame_template, std::uint64_t& next_id, const std::string& segment_note) {
   using thps::native_renderer::DrawPacket;
-  if (packets.empty() || frame_template.samples <= 1u) return false;
   const std::uint32_t object = packets.front().chain_target;
-  if (object == 0u) return false;
-  const auto page = [](std::uint32_t address) { return (address & 0x1FFFFFFFu) & ~0xFFFu; };
   const auto destination = [](const thps::native_scene_draw::ResolveMarker& m) { return m.fetch_base ? m.fetch_base : m.atlas_base; };
-  // The title's resolves out of this target into pages a scene draw samples, one per page, less a page another target also resolves into.
-  std::vector<thps::native_scene_draw::ResolveMarker> markers;
-  for (const auto& marker : resolves) {
-    if (marker.source != object || destination(marker) == 0u || (marker.flags & 7u) > 1u) continue;
-    if (!thps::native_scene_draw::SceneCopyPage(page(destination(marker)))) continue;
-    const bool shared = std::any_of(resolves.begin(), resolves.end(), [&](const auto& other) {
-      return other.source != object && destination(other) != 0u && page(destination(other)) == page(destination(marker));
-    });
-    if (!shared && std::none_of(markers.begin(), markers.end(), [&](const auto& m) { return page(destination(m)) == page(destination(marker)); }))
-      markers.push_back(marker);
-  }
-  if (markers.empty()) return false;
   // A colour output's program, once per pixel program (by digest) and kind: 0 = output 0 alone, 1 = output 1 alone (as location 0), 2 = the
   // plain location exchange (native_offscreen_single_output off).
   static std::mutex variants_mutex;
@@ -2872,11 +3056,12 @@ bool RenderOffscreenPass(thps::native_renderer::RenderSession& session, const st
       if (refused.fetch_add(1, std::memory_order_relaxed) < 6u)
         REXLOG_WARN("native offscreen pass: {:08X} output {} refused: {}", object, output, error.what());
       RecoverFailedSession(session, error.what());
-      return true;
+      return;
     }
   }
-  static std::atomic<std::uint32_t> logged{0};
-  if (logged.fetch_add(1, std::memory_order_relaxed) < 6u) {
+  // A pass that is one segment of several logs on its own budget (the single-segment passes of the frontend use theirs up first).
+  static std::atomic<std::uint32_t> logged{0}, logged_segments{0};
+  if ((segment_note.empty() ? logged : logged_segments).fetch_add(1, std::memory_order_relaxed) < 6u) {
     std::string where;
     for (const auto& m : markers) where += std::format(" rt{}->{:08X}", m.flags & 7u, destination(m));
     REXLOG_INFO("native offscreen pass: {:08X} ({}x{}, {} draws, first {:016X}/{:016X}, rt1 {}) drawn at {} samples as {} passes, {} of {} resolves:{}{}",
@@ -2884,7 +3069,60 @@ bool RenderOffscreenPass(thps::native_renderer::RenderSession& session, const st
                 packets.front().pixel_shader.source_hash, packets.front().rt1 ? std::format("blend {:08X} mask {:X}", packets.front().rt1_blend_control,
                                                                                            packets.front().rt1_write_mask)
                                                                              : std::string("none"),
-                frame_template.samples, passes, resolved, markers.size(), where, skipped);
+                frame_template.samples, passes, resolved, markers.size(), where, skipped + segment_note);
+  }
+}
+
+bool RenderOffscreenPass(thps::native_renderer::RenderSession& session, const std::vector<thps::native_renderer::DrawPacket>& packets,
+                         const std::vector<std::size_t>& scene_indices, const std::vector<thps::native_scene_draw::ResolveMarker>& resolves,
+                         const thps::native_renderer::DrawPacket& frame_template, std::uint64_t& next_id) {
+  using thps::native_renderer::DrawPacket;
+  if (packets.empty() || frame_template.samples <= 1u) return false;
+  const std::uint32_t object = packets.front().chain_target;
+  if (object == 0u) return false;
+  const auto page = [](std::uint32_t address) { return (address & 0x1FFFFFFFu) & ~0xFFFu; };
+  const auto destination = [](const thps::native_scene_draw::ResolveMarker& m) { return m.fetch_base ? m.fetch_base : m.atlas_base; };
+  // The title's resolves out of this target into pages a scene draw samples, one per page, less a page another target also resolves into.
+  // A page resolved more than once a frame keeps one native target: with native_offscreen_resolve_segments it is the frame's last resolve into
+  // it (the goal camera's inset job runs its own ripple pass into 40057350 -> E7078000 before the main view's; the main view must sample its
+  // own), else the first, as before.
+  const bool keep_last = REXCVAR_GET(native_offscreen_resolve_segments);
+  std::vector<thps::native_scene_draw::ResolveMarker> markers;
+  for (const auto& marker : resolves) {
+    if (marker.source != object || destination(marker) == 0u || (marker.flags & 7u) > 1u) continue;
+    if (!thps::native_scene_draw::SceneCopyPage(page(destination(marker)))) continue;
+    const bool shared = std::any_of(resolves.begin(), resolves.end(), [&](const auto& other) {
+      return other.source != object && destination(other) != 0u && page(destination(other)) == page(destination(marker));
+    });
+    if (shared) continue;
+    const auto same = std::find_if(markers.begin(), markers.end(), [&](const auto& m) { return page(destination(m)) == page(destination(marker)); });
+    if (same == markers.end()) markers.push_back(marker);
+    else if (keep_last) *same = marker;
+  }
+  if (markers.empty()) return false;
+  // native_offscreen_resolve_segments: a resolve takes the draws made since the target was last cleared - by a resolve out of it with a clear
+  // flag (0x100 colour / 0x200 depth) earlier in the stream - up to the resolve itself (its index: the scene packets queued before it).
+  const bool segmented = REXCVAR_GET(native_offscreen_resolve_segments) && scene_indices.size() == packets.size();
+  if (!segmented) {
+    RenderOffscreenSegment(session, packets, markers, frame_template, next_id, std::string());
+    return true;
+  }
+  std::map<std::pair<std::size_t, std::size_t>, std::vector<thps::native_scene_draw::ResolveMarker>> segments;   // [start, end) -> its resolves
+  for (const auto& m : markers) {
+    std::size_t start = 0;
+    for (const auto& other : resolves)
+      if (other.source == object && (other.flags & 0x300u) != 0u && other.index < m.index) start = std::max(start, other.index);
+    segments[{start, m.index}].push_back(m);
+  }
+  for (const auto& [range, segment_markers] : segments) {
+    std::vector<DrawPacket> segment;
+    for (std::size_t i = 0; i < packets.size(); ++i)
+      if (scene_indices[i] >= range.first && scene_indices[i] < range.second) segment.push_back(packets[i]);
+    if (segment.empty()) continue;   // nothing drawn since the last clear: the resolve copies a cleared target (the native target starts cleared)
+    if (segments.size() > 1u && !segment.front().initial_clear)
+      segment.front().initial_clear = DrawPacket::AttachmentClear{};   // the clearing resolve before it left the target cleared
+    RenderOffscreenSegment(session, segment, segment_markers, frame_template, next_id,
+                           segments.size() > 1u ? std::format(" segment [{},{}) of {}", range.first, range.second, segments.size()) : std::string());
   }
   return true;
 }
@@ -2973,10 +3211,25 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
   // destination holds nothing and the quad draws black (with the UI layer off the black rectangle disappears, so the quad is a UI packet).
   // Rendering the pass here and handing its result to the packet that samples it is what makes the inset show the scene.
   if (REXCVAR_GET(native_inset_pass)) {
+    // native_inset_batch_submit: the frame's other colour passes and their resolves go to the GPU as one submission, as the ordered chain's do.
+    // One submission and one fence each (the koi pre-pass alone is 2 passes and 2 resolves, the ripple pass 1 + 1) filled the session's
+    // in-flight window (8): the reap then waited for the previous frame's GPU work every frame.
+    struct InsetSubmitBatch {
+      thps::native_renderer::RenderSession& session;
+      bool on;
+      InsetSubmitBatch(thps::native_renderer::RenderSession& s, bool enabled) : session(s), on(enabled) { if (on) session.begin_submit_batch(); }
+      ~InsetSubmitBatch() {
+        if (!on) return;
+        try { session.end_submit_batch(); } catch (...) {}   // a failed submit marks the session failed; it recovers as for the chain's batch
+      }
+    } inset_batch(session, REXCVAR_GET(native_inset_batch_submit));
     for (const auto& group : groups) {
       if (identity && group.target == *identity) continue;
       std::vector<DrawPacket> group_packets;
+      std::vector<std::size_t> group_indices;   // each packet's index in the scene (resolve markers count scene packets)
+      std::size_t scene_index = 0;
       for (const auto& source : scene) {
+        const std::size_t source_index = scene_index++;
         if (IsDepthScenePacket(source) || !source.attachment_target || !(*source.attachment_target == group.target) || source.chain_op) continue;
         DrawPacket copy = source;   // a copy: the scene itself is retained and recomposed, so it must come back unchanged
         thps::native_scene_draw::UndoConvertStretch(copy);   // stretched for the view a frame ago (native_convert_stretch): this pass is not it
@@ -2990,6 +3243,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
           copy.initial_depth.clear();
         }
         group_packets.push_back(std::move(copy));
+        group_indices.push_back(source_index);
       }
       if (group_packets.empty()) continue;
       if (!group_packets.front().initial_clear) {
@@ -3012,7 +3266,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
       // to the title's own path, as it was in effect before (its pass never completed).
       if (group_packets.front().samples <= 1u) {
         // native_offscreen_pass: drawn at the frame's sample count and resolved where the title resolves it, when a scene draw samples that.
-        if (REXCVAR_GET(native_offscreen_pass) && resolves != nullptr && RenderOffscreenPass(session, group_packets, *resolves, frame_template, next_id))
+        if (REXCVAR_GET(native_offscreen_pass) && resolves != nullptr && RenderOffscreenPass(session, group_packets, group_indices, *resolves, frame_template, next_id))
           continue;
         static std::atomic<std::uint32_t> single_logged{0};
         if (single_logged.fetch_add(1, std::memory_order_relaxed) < 4u)
@@ -3155,6 +3409,76 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
       }
     }
   }
+  // Issue 20: a cascade the title drew no casters into (the pause menu's camera 35-55 units up, the NPC dialogue and map cameras) leaves no
+  // depth packet, so no pass, and the backend then skips every draw that samples the cascades: the ground, the terrain and most buildings
+  // went, and the clear colour showed through. On the console the title still clears and resolves that cascade, and its receivers read
+  // "nothing in front": lit. native_shadow_empty_cascades stands in an empty pass for each missing cascade: the first packet of that
+  // cascade's last real pass (its target, size and the title's clear), reduced to one degenerate triangle, so only the clear lands.
+  std::vector<DrawPacket> empty_cascades;
+  if (REXCVAR_GET(native_shadow_passes) && REXCVAR_GET(native_shadow_empty_cascades)) {
+    static std::vector<DrawPacket> s_templates;   // one per cascade, in pass order: the last frame with both
+    const auto same_shape = [](const DrawPacket& a, const DrawPacket& b) {
+      return a.attachment_target && b.attachment_target && *a.attachment_target == *b.attachment_target && a.width == b.width &&
+             a.height == b.height && a.samples == b.samples;
+    };
+    if (shadow_passes.size() == 2u) {
+      if (s_templates.size() != 2u || !same_shape(s_templates[0], *shadow_passes[0].front()) ||
+          !same_shape(s_templates[1], *shadow_passes[1].front()) || g_presents % 600u == 0u) {
+        s_templates.clear();
+        for (const auto& group : shadow_passes) {
+          DrawPacket copy = *group.front();   // a copy owns no heap block: it binds its own bytes (LeanHeapBlock)
+          copy.execution_ticket.reset();
+          copy.indices.assign(3u, 0u);        // one degenerate triangle on vertex 0: nothing rasterises, the pass's clear stays
+          copy.indices_view = nullptr;
+          copy.indices_view_count = 0;
+          copy.indices_heap_view = nullptr;
+          copy.indices_heap_offset = 0;
+          copy.indices_heap_generation = 0;
+          copy.highest_index_known = true;
+          copy.highest_index = 0;
+          s_templates.push_back(std::move(copy));
+        }
+      }
+    } else if (shadow_passes.size() < 2u && s_templates.size() == 2u) {
+      bool receivers = false;
+      for (std::size_t i = 0; i < scene.size() && !receivers; ++i) {
+        const auto& packet = scene[i];
+        if (IsDepthScenePacket(packet)) continue;
+        for (const auto& texture : packet.textures)
+          if (texture.format == thps::native_renderer::TexturePacket::Format::d24fs8_bits && texture.rgba.size() == 4u) {
+            receivers = true;
+            break;
+          }
+      }
+      // The passes present must be the templates' cascades, in order; anything else is left as it was.
+      std::vector<int> plan;   // per template: the index of the frame's pass for that cascade, or -1 for an empty one
+      std::size_t next = 0;
+      for (const auto& t : s_templates)
+        plan.push_back(next < shadow_passes.size() && same_shape(t, *shadow_passes[next].front()) ? int(next++) : -1);
+      if (receivers && next == shadow_passes.size()) {
+        std::vector<std::vector<DrawPacket*>> filled;
+        empty_cascades.reserve(2u);   // no reallocation: the passes hold pointers into it
+        for (std::size_t i = 0; i < plan.size(); ++i) {
+          if (plan[i] >= 0) {
+            filled.push_back(std::move(shadow_passes[std::size_t(plan[i])]));
+          } else {
+            empty_cascades.push_back(s_templates[i]);
+            filled.push_back({&empty_cascades.back()});
+          }
+        }
+        for (auto& group : filled)   // draw identities in the new pass order, still below the main pass's
+          for (DrawPacket* packet : group) {
+            packet->frame_id = 1;
+            packet->resource_generation = 1;
+            packet->draw_id = next_id++;
+          }
+        static std::atomic<std::uint32_t> logged{0};
+        if (logged.fetch_add(1, std::memory_order_relaxed) < 12u)
+          REXLOG_INFO("native scene: {} of the frame's 2 shadow cascades had no casters; drawn as empty (cleared) passes", empty_cascades.size());
+        shadow_passes = std::move(filled);
+      }
+    }
+  }
   if (shadow_passes.size() != 2) {
     // The scene's materials sample two cascades; any other count and the renderer skips the draws that need them. Say what was found.
     static std::atomic<std::uint32_t> odd{0};
@@ -3203,6 +3527,7 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
   std::vector<DrawPacket> late;   // copies: the UI pass rewrites them, and a retained scene is composed again later
   std::vector<std::int32_t> late_positions;   // native_late_retained_ui_order: the positions this present gave its late draws
   std::size_t late_in_ui = 0;
+  std::uint32_t chainless_late_count = 0;   // native_late_scene_chainless
   std::int32_t last_late_position = -1;   // native_late_ui_monotonic     // native_chain_late_scene_ui_order: late scene draws placed among the UI packets
   // native_offscreen_movie: a Bink strip the title drew into a target of its own, resolved into a texture, and composited through a scene quad that
   // samples that texture (Skater Selection: the skatepark movie into 40060EA0, resolved to E656B000, sampled by the backdrop quad
@@ -3336,10 +3661,14 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
     packet.initial_color.clear();
     packet.initial_depth.clear();
     packet.initial_clear_order = 0;
-    if (last_chain_op != SIZE_MAX && scene_index > last_chain_op) {
+    // native_late_scene_chainless: with no chain op in the frame, a draw recorded after UI batches is late as well.
+    const bool chainless_late = last_chain_op == SIZE_MAX && packet.ui_batches > 0 && packet.ui_position < 0 && new_scene &&
+                                REXCVAR_GET(native_chain_late_scene_ui_order) && REXCVAR_GET(native_late_scene_chainless);
+    if (chainless_late) ++chainless_late_count;
+    if ((last_chain_op != SIZE_MAX && scene_index > last_chain_op) || chainless_late) {
       // native_chain_late_scene_ui_order: among the UI packets, at the title's place for it (a copy: a retained scene is composed again later).
       // Only in a present with a new scene: a retained scene composed again under a later present's UI (the loading thread's frames, which
-      // carry the loading screen's text alone) has positions counted in another frame's UI list (host N2: the backdrop at 0 or 12 of the
+      // carry the loading screen's text alone) has positions counted in another frame's UI list (the backdrop at 0 or 12 of the
       // same 12-packet layout from present to present, the tip text hidden in some), and goes under the whole UI as before.
       if (packet.ui_batches >= 0 && new_scene && REXCVAR_GET(native_chain_late_scene_ui_order)) {
         DrawPacket layered = packet;
@@ -3361,6 +3690,13 @@ thps::native_renderer::Image ComposeSceneFrame(thps::native_renderer::RenderSess
       continue;
     }
     first.push_back(&packet);
+  }
+  if (chainless_late_count != 0u) {
+    static std::atomic<std::uint32_t> logged{0};
+    const std::uint32_t n = logged.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (n <= 32u || (n & (n - 1u)) == 0u)
+      REXLOG_INFO("native late scene chainless: present {} has no postfx chain; {} scene draws recorded after UI batches placed among the UI (#{})", g_presents,
+                  chainless_late_count, n);
   }
   if (late_in_ui != 0u && !late_positions.empty()) {
     // native_late_retained_ui_order: where the late draws sat in the list this present composed.
@@ -4753,6 +5089,24 @@ bool UiPacketCoversFrameOpaque(const thps::native_renderer::DrawPacket& packet) 
 bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInputs& inputs) {
   using thps::native_renderer::DrawPacket;
   if (!inputs.bootstrap_ok) return false;
+  // native_flicker_capture: whether this present is in a capture window (the boot window from the cvar, later ones from flicker_capture N).
+  if (!g_flicker.boot_armed) {
+    g_flicker.boot_armed = true;
+    g_flicker.left = REXCVAR_GET(native_flicker_capture);
+    if (g_flicker.left != 0u) REXLOG_INFO("flicker capture: window 1 opens at present {} for {} presents", g_presents, g_flicker.left);
+    if (g_flicker.left != 0u) g_flicker.window = 1;
+  }
+  if (const std::uint32_t n = ::g_flicker_request.exchange(0u, std::memory_order_acq_rel); n != 0u) {
+    g_flicker.left = n;
+    ++g_flicker.window;
+    REXLOG_INFO("flicker capture: window {} opens at present {} for {} presents", g_flicker.window, g_presents, n);
+  }
+  const bool flk_on = g_flicker.left != 0u && !REXCVAR_GET(native_flicker_capture_dir).empty();
+  // The window side (WindowPresenter::present, right after this): what the blit shows, shrunk on the GPU, without a wait.
+  thps::native_renderer::request_present_capture(flk_on ? std::clamp<std::uint32_t>(REXCVAR_GET(native_flicker_capture_scale), 1u, 8u) : 0u);
+  FlickerNote fnote;
+  fnote.has_clear = inputs.has_clear;
+  fnote.clear = inputs.clear_state;
   DrawPacket bootstrap = std::move(inputs.bootstrap);
   std::vector<DrawPacket> ui_packets = std::move(inputs.ui_packets);
   // Present without a CPU readback; only a capture asks for pixels. `render_pass` resolves RGBA8 to the CPU on every
@@ -4833,6 +5187,33 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
     g_ui_retained.clear();
   }
   const bool ui_live = !g_ui_retained.empty();
+  // native_ui_retained_needs_chain: whether the retained list arrived with a chained frame; a new chainless scene without UI does not compose it.
+  // The scene this present shows is its new one, or the retained one when it brings none.
+  static bool ui_list_chained = false, scene_chainless = false;
+  const std::uint32_t chain_draws = thps::native_scene_draw::BatchChainDraws(inputs.batch);
+  if (!thps::native_scene_draw::BatchIsEmpty(inputs.batch)) scene_chainless = chain_draws == 0u;
+  if (ui_arrived) ui_list_chained = chain_draws != 0u;
+  const bool ui_unchained_skip = ui_live && !ui_arrived && scene_chainless && ui_list_chained && REXCVAR_GET(native_ui_retained_needs_chain);
+  if (ui_unchained_skip) {
+    static std::atomic<std::uint32_t> logged{0};
+    const std::uint32_t n = logged.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (n <= 32u || (n & (n - 1u)) == 0u)
+      REXLOG_INFO("native ui: present {} has a scene without chain draws or UI; the list from present {} ({} packets, a chained frame's) is not "
+                  "composed (#{})", g_presents, g_ui_retained_present, g_ui_retained.size(), n);
+  }
+  fnote.chain_draws = chain_draws;
+  fnote.ui_unchained_skip = ui_unchained_skip;
+  fnote.new_scene = new_scene;
+  fnote.ui_arrived = ui_arrived;
+  fnote.ui_expired = ui_expired;
+  fnote.ui_list = g_ui_retained_present;
+  fnote.ui_list_size = g_ui_retained.size();
+  fnote.ui_age = RetentionClock() - g_ui_retained_present;
+  fnote.bare_run = bare_run;
+  fnote.movie_run = movie_run;
+  fnote.movie_frame = movie_frame;
+  fnote.movie_quads = movie_quads;
+  fnote.late_first = g_late_placed_list == g_ui_retained_present ? g_late_placed_first : -1;
   if (const std::uint32_t every = REXCVAR_GET(native_ui_trace_every); every != 0 && g_presents % every == 0) {
     REXLOG_INFO("native ui trace: present={} arrived={} live={} packets={} age={} expired={}", g_presents, ui_arrived ? 1 : 0,
                 ui_live ? 1 : 0, g_ui_retained.size(), RetentionClock() - g_ui_retained_present, ui_expired ? 1 : 0);
@@ -4976,7 +5357,31 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
     REXLOG_INFO("report pack: SELECT+LB held, capturing present {}", g_presents);
     thps::native_scene_draw::RequestPackFrameTrace(g_presents + 1);
   }
-  const bool needs_submit = report_capture || (!(nothing_new && REXCVAR_GET(native_skip_unchanged_presents)) &&
+  // native_movie_open_hold / native_movie_gap_hold: a frame whose movie is an undecoded open, or the gap between two movies, shows the last
+  // frame again (no submit). Counted on the batch where the title recorded the quads; a capture still composes.
+  bool movie_hold = false;
+  {
+    static bool prev_decoded = false;   // the last batch with draws had a drawn Bink quad
+    static std::uint32_t held_run = 0;
+    if (!thps::native_scene_draw::BatchIsEmpty(inputs.batch)) {
+      const auto movie = thps::native_scene_draw::BatchMovieDraws(inputs.batch);
+      const bool open_only = movie.open_skips != 0u && movie.open_skips == movie.quads;
+      const bool gap = movie.quads == 0u && prev_decoded;
+      const bool want = (open_only && REXCVAR_GET(native_movie_open_hold)) || (gap && REXCVAR_GET(native_movie_gap_hold));
+      movie_hold = want && submissions.load() != 0 && held_run < REXCVAR_GET(native_movie_hold_max) && !want_pixels && !report_capture;
+      held_run = movie_hold ? held_run + 1u : 0u;
+      prev_decoded = movie.quads > movie.open_skips;
+      if (movie_hold) {
+        static std::atomic<std::uint32_t> logged{0};
+        const std::uint32_t n = logged.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (n <= 32u || (n & (n - 1u)) == 0u)
+          REXLOG_INFO("native movie hold: present {} shows the last frame again ({}; quads {}, undrawn opens {}) (#{})", g_presents,
+                      open_only ? "the movie's open" : "the gap between movies", movie.quads, movie.open_skips, n);
+      }
+    }
+  }
+  fnote.movie_hold = movie_hold;
+  const bool needs_submit = report_capture || (!movie_hold && !(nothing_new && REXCVAR_GET(native_skip_unchanged_presents)) &&
                             (want_pixels || state_now != last_submitted_state || submissions.load() == 0 || ui_changed ||
                              REXCVAR_GET(native_ui_every_present) || g_force_submit));
   thps::native_renderer::Image frame{};
@@ -4985,6 +5390,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
   // Only native_capture_inset_frames writes marks/inset-<present>.png. A pack or a pack's burst also reads the frame back (frame_pixels), and
   // writing those as inset frames too put a 4 MB PNG per burst frame into marks/ (gigabytes over a long session).
   bool inset_capture = false;
+  fnote.submitted = needs_submit;
   if (needs_submit) {
     last_submitted_state = state_now;
     submissions.fetch_add(1, std::memory_order_relaxed);
@@ -5001,6 +5407,10 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
         g_inset_dumps.load(std::memory_order_relaxed) < REXCVAR_GET(native_capture_inset_frames))
       frame_pixels = inset_capture = true;
     if (!frame_pixels && g_pack_burst_left > 0 && !scene.empty()) frame_pixels = true;
+    // native_flicker_capture reads every present back; the readback's other consumers (the packet list, the capture log) keep their own reason.
+    const bool frame_pixels_own = frame_pixels;
+    if (flk_on && REXCVAR_GET(native_flicker_capture_readback)) frame_pixels = true;
+    fnote.scene_new = scene.size();
     if (PresentTimings::current != nullptr) PresentTimings::current->NoteScene(scene);
     if (REXCVAR_GET(native_draw_rect_census)) LogDrawRectCensus(scene);
     if (REXCVAR_GET(native_draw_order_trace)) LogDrawOrder(scene);
@@ -5045,6 +5455,9 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
     }
     const auto retain_started = std::chrono::steady_clock::now();
     RetainScene(scene, resolves);
+    fnote.scene = scene.size();
+    fnote.scene_frame = scene.empty() ? 0u : scene.front().frame_id;
+    fnote.chain = chain.size();
     if (!mark_label.empty()) LogMarkPairs(mark_label, scene);
     // The scene goes back into the store when this present is done with it, on every way out of the block.
     struct StoreScene {
@@ -5067,7 +5480,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
     // Draw identities are ordered through the pass: the clear is 1, the list follows (2 + index, as it was built), and the RT0
     // mark, when on, is last, so the menu's own draws keep their ids and their order.
     std::uint64_t next_id = 2;
-    if (ui_live) {
+    if (ui_live && !ui_unchained_skip) {
       const bool stale_cover_skip = REXCVAR_GET(native_ui_stale_cover_skip) && new_scene && !ui_arrived;
       // native_late_retained_ui_order: the packets under the late draws' place in this same list, on a present that brings a scene and no UI.
       const bool under_late = new_scene && !ui_arrived && g_late_placed_list == g_ui_retained_present && g_late_placed_first > 0;
@@ -5083,9 +5496,12 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
                       REXCVAR_GET(native_late_retained_ui_order) ? "not composed" : "composed", n);
       }
       for (const auto& packet : g_ui_retained) {
-        if (under_late_count != 0u && REXCVAR_GET(native_late_retained_ui_order) && packet.ui_position >= 0 && packet.ui_position < g_late_placed_first)
+        if (under_late_count != 0u && REXCVAR_GET(native_late_retained_ui_order) && packet.ui_position >= 0 && packet.ui_position < g_late_placed_first) {
+          ++fnote.ui_skip_under;
           continue;
+        }
         if (stale_cover_skip && UiPacketCoversFrameOpaque(packet)) {
+          ++fnote.ui_skip_cover;
           static std::atomic<std::uint32_t> logged{0};
           const std::uint32_t n = logged.fetch_add(1, std::memory_order_relaxed) + 1;
           if (n <= 8u || (n & (n - 1u)) == 0u)
@@ -5117,6 +5533,43 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
     // The chain path: a present with a new scene and chain ops composes the chain; one without a new scene composes the UI over the
     // retained chain output. Otherwise the composition below is the one it always was.
     std::optional<thps::native_renderer::Image> chained;
+    fnote.ui_composed = pass.size() - 1u;
+    fnote.path = !scene.empty() ? (has_new_scene ? "scene" : "scene-retained") : "ui-only";
+    if (flk_on && REXCVAR_GET(native_flicker_capture_packets)) {
+      std::string& list = fnote.packets;
+      list += std::format("present {} scene {} (new {}) ui {}\n", g_presents, scene.size(), has_new_scene ? 1 : 0, pass.size());
+      const auto one = [&](const char* from, const DrawPacket& packet) {
+        float x0 = 0.f, y0 = 0.f, x1 = 0.f, y1 = 0.f;
+        bool spanned = false;
+        if (packet.stride >= 16u && packet.vertices.size() >= packet.stride)
+          for (std::size_t at = 0; at + 15u < packet.vertices.size(); at += packet.stride) {
+            float x = 0.f, y = 0.f;
+            std::memcpy(&x, packet.vertices.data() + at, sizeof(x));
+            std::memcpy(&y, packet.vertices.data() + at + 4u, sizeof(y));
+            if (!spanned) { x0 = x1 = x; y0 = y1 = y; spanned = true; }
+            else { x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
+          }
+        const unsigned alpha = packet.stride >= 20u && packet.vertices.size() >= 20u ? packet.vertices[19] : 256u;
+        list += std::format(" {} id={} abi={} vs={:016X} ps={:016X} tgt={:08X} {}x{} idx={} verts=({:.0f},{:.0f}..{:.0f},{:.0f}) a0={} uipos={} uib={} tex=[", from,
+                            packet.draw_id, unsigned(packet.abi), packet.vertex_shader.source_hash, packet.pixel_shader.source_hash,
+                            packet.attachment_target ? packet.attachment_target->surface : 0u, packet.width, packet.height, packet.indices.size(), x0, y0,
+                            x1, y1, alpha, packet.ui_position, packet.ui_batches);
+        for (std::size_t i = 0; i < packet.textures.size(); ++i)
+          list += std::format("{}{}x{}@{:08X}", i ? "," : "", packet.textures[i].width, packet.textures[i].height, packet.textures[i].guest_address);
+        list += "]\n";
+      };
+      // Depth-only (shadow) packets are counted, not listed: the colour passes and the UI decide what the frame shows. A level's scene (over 96
+      // packets) lists only its UI-placed and late draws.
+      std::size_t depth = 0, unlisted = 0;
+      const bool small = scene.size() <= 96u;
+      for (const auto& packet : scene) {
+        if (IsDepthScenePacket(packet)) { ++depth; continue; }
+        if (!small && packet.ui_position < 0 && packet.ui_batches < 0) { ++unlisted; continue; }
+        one(packet.chain_op ? "chain" : "scene", packet);
+      }
+      if (depth != 0u || unlisted != 0u) list += std::format(" depth packets {}, other scene packets not listed {}\n", depth, unlisted);
+      for (const auto& packet : pass) one("ui", packet);
+    }
     if (native_chain && has_new_scene && !chain.empty()) {
       // The chain is parked (native_chain_compose=false): the records are kept and the scene composition below presents the frame.
       if (REXCVAR_GET(native_chain_compose))
@@ -5125,6 +5578,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
       chained = ComposeChainUiOnly(session, pass, frame_pixels, g_presents + 1);
     }
     if (REXCVAR_GET(native_root_snapshot) && scene.empty()) DropRootPlaceholders(pass);
+    if (chained) fnote.path = has_new_scene ? "chain" : "chain-ui";
     if (chained) {
       frame = std::move(*chained);
     } else if (!scene.empty()) {
@@ -5254,7 +5708,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
       // The frame's packets, written beside the PNG: which draw drew the black rectangle (or the noisy patch) is read from this list - its rectangle and
       // the guest surface its texture was copied from - not guessed from a texture size several families share. Written for the first inset frame and for
       // every mark, because a mark is how a user points at a surface: the label names the packets of the very present the image came from.
-      if (frame_pixels || want_pixels) {
+      if (frame_pixels_own || want_pixels) {
         std::string list;
         const auto note = [&](const char* from, const thps::native_renderer::DrawPacket& packet) {
           // A UI packet's vertices are host-order floats at 0,4,8,12 with a 28-byte stride, so their span is where the packet actually draws - the viewport of every
@@ -5287,8 +5741,9 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
     } else if (frame_pixels) {
       // Per-capture state, logged before the pass, so a zero image can be attributed rather than guessed at: how many packets the
       // frame built and at which present. "Nothing non-black" is only meaningful next to the packet count.
-      REXLOG_INFO("native capture: present={} capt={} packets={}", g_presents,
-                  g_capture_count.load(std::memory_order_relaxed), pass.size() - 1);
+      if (frame_pixels_own)
+        REXLOG_INFO("native capture: present={} capt={} packets={}", g_presents,
+                    g_capture_count.load(std::memory_order_relaxed), pass.size() - 1);
       try {
         frame = session.render_pass(std::span(pass.data(), pass.size()));
         static std::atomic<std::uint32_t> logged{0};
@@ -5300,7 +5755,7 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
         REXLOG_WARN("native ui: capture pass rejected: {}", error.what());
       }
       // Once per run: the first captured frame's glyph quads, for matching each captured glyph to its sheet cell.
-      if (g_capture_count.load(std::memory_order_relaxed) == 0)
+      if (frame_pixels_own && g_capture_count.load(std::memory_order_relaxed) == 0)
         DumpCapturePackets(pass, REXCVAR_GET(native_mark_capture_dir) + "/capture-packets.txt");
     } else {
       try {
@@ -5372,6 +5827,69 @@ bool SubmitBringupPass(thps::native_renderer::RenderSession& session, PresentInp
         }
       }
     }
+  }
+  if (flk_on) {
+    // One row per present: the frame shrunk (box filter) into frames.raw, or the offset of an identical earlier frame (dup_of), or none for a
+    // present that showed the last composed frame again (submitted=0) or whose pass gave no pixels.
+    std::vector<std::uint8_t> rgb;
+    std::uint32_t tw = 0, th = 0;
+    double luma = -1.0, dark = -1.0;
+    std::int64_t offset = -1, dup_of = -1;
+    if (!frame.rgba.empty() && frame.width != 0u && frame.height != 0u && frame.rgba.size() >= std::size_t(frame.width) * frame.height * 4u) {
+      const std::uint32_t s = std::clamp<std::uint32_t>(REXCVAR_GET(native_flicker_capture_scale), 1u, 8u);
+      tw = frame.width / s;
+      th = frame.height / s;
+      std::vector<std::uint8_t> thumb(std::size_t(tw) * th * 4u, 255u);
+      for (std::uint32_t y = 0; y < th; ++y)
+        for (std::uint32_t x = 0; x < tw; ++x)
+          for (std::uint32_t c = 0; c < 3u; ++c) {
+            std::uint32_t sum = 0;
+            for (std::uint32_t dy = 0; dy < s; ++dy) {
+              const std::uint8_t* row = frame.rgba.data() + (std::size_t(y * s + dy) * frame.width + x * s) * 4u + c;
+              for (std::uint32_t dx = 0; dx < s; ++dx) sum += row[dx * 4u];
+            }
+            thumb[(std::size_t(y) * tw + x) * 4u + c] = std::uint8_t(sum / (s * s));
+          }
+      // The window shows the frame through the display ramp; a mark's readback already went through it above.
+      if (!want_pixels) thps::native_renderer::apply_display_gamma(thumb);
+      rgb.resize(std::size_t(tw) * th * 3u);
+      std::uint64_t hash = 1469598103934665603ull, dark_px = 0, luma_sum = 0;
+      for (std::size_t i = 0, n = std::size_t(tw) * th; i < n; ++i) {
+        const std::uint8_t r = thumb[i * 4u], g = thumb[i * 4u + 1u], b = thumb[i * 4u + 2u];
+        rgb[i * 3u] = r;
+        rgb[i * 3u + 1u] = g;
+        rgb[i * 3u + 2u] = b;
+        const std::uint32_t l = (54u * r + 183u * g + 19u * b) >> 8;
+        luma_sum += l;
+        if (l < 16u) ++dark_px;
+        hash = (hash ^ (std::uint64_t(r) | std::uint64_t(g) << 8 | std::uint64_t(b) << 16)) * 1099511628211ull;
+      }
+      const double n = double(std::size_t(tw) * th);
+      luma = double(luma_sum) / n;
+      dark = double(dark_px) / n;
+      if (hash == g_flicker.last_hash && tw == g_flicker.last_w && th == g_flicker.last_h && g_flicker.last_present >= 0) {
+        dup_of = std::int64_t(g_flicker.last_offset);
+        rgb.clear();
+      } else {
+        offset = std::int64_t(g_flicker.raw_offset);
+        g_flicker.raw_offset += rgb.size();
+        g_flicker.last_hash = hash;
+        g_flicker.last_offset = std::uint64_t(offset);
+        g_flicker.last_w = tw;
+        g_flicker.last_h = th;
+        g_flicker.last_present = std::int64_t(g_presents);
+      }
+    }
+    const double ms = double(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()) / 1000.0;
+    std::string row = std::format(
+        "{},{},{:.3f},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:08X},{},{},{:.2f},{:.4f},{},{},{},{}\n", g_flicker.window,
+        g_presents, ms, g_swaps_issued.load(std::memory_order_relaxed), g_light_presents_dropped.load(std::memory_order_relaxed), fnote.submitted ? 1 : 0,
+        fnote.path, fnote.new_scene ? 1 : 0, fnote.scene_new, fnote.scene, fnote.scene_frame, fnote.chain, fnote.ui_arrived ? 1 : 0, fnote.ui_list,
+        fnote.ui_list_size, fnote.ui_age, fnote.ui_expired ? 1 : 0, fnote.ui_composed, fnote.ui_skip_cover, fnote.ui_skip_under, fnote.late_first,
+        fnote.bare_run, fnote.movie_run, fnote.movie_frame ? 1 : 0, fnote.movie_quads, fnote.movie_hold ? 1 : 0, fnote.chain_draws, fnote.ui_unchained_skip ? 1 : 0, fnote.has_clear ? 1 : 0, fnote.clear, frame.width, frame.height, luma,
+        dark, offset, tw, th, dup_of);
+    FlickerWriter::Get().Push(std::move(row), std::move(rgb), std::move(fnote.packets));
+    if (--g_flicker.left == 0u) REXLOG_INFO("flicker capture: window {} closes at present {}", g_flicker.window, g_presents);
   }
   return true;
 }
@@ -5837,9 +6355,13 @@ void RunPresent(PresentInputs& inputs) {
   }
   if (!g_session) CreateSession();
   if (!g_session) return;
+  thps::native_renderer::set_present_capture_tag(g_presents);   // native_flicker_capture: the number presents.csv and the mark logs give this present
+  struct DrainCaptures {
+    ~DrainCaptures() { DrainPresentCaptures(); }
+  } drain_captures;
   // Nothing has been submitted into this session yet, so there is no completed target to present from.
   // Rather than skip - which leaves a window that is up and showing nothing - produce the cleared frame
-  // the playbook's first milestone asks for: an empty ordered pass clears the target and completes a
+  // the presenter needs: an empty ordered pass clears the target and completes a
   // submission, which is what `present()` requires. This is the native path presenting a frame it owns,
   // not a stand-in for one it does not.
   // Submit on **every** present, not only the first.
@@ -5936,8 +6458,8 @@ void RunPresent(PresentInputs& inputs) {
         }
       }
     }
-    // The playbook's Step 1 done condition is "PresentedFrames() rising with SkippedPresents() flat",
-    // and a count nobody prints is not evidence. First frame plus every 300th, so a rising count is
+    // "PresentedFrames() rising with SkippedPresents() flat" is the health check, and a count nobody prints
+    // is no evidence. First frame plus every 300th, so a rising count is
     // visible in the log without turning a 60 Hz loop into a log flood.
     // The first few frames and then every 300th. Printing only the first and every 300th made the
     // count unreadable while the title loads: a guest that presents five frames and one that presents

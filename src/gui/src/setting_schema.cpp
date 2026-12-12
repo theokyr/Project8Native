@@ -20,6 +20,7 @@ constexpr std::string_view kOutputFitValues[] = {"preserve_aspect"sv,
 constexpr std::string_view kFramePacingValues[] = {"smooth"sv, "classic"sv};
 constexpr std::string_view kAspectValues[] = {"fill"sv, "letterbox"sv,
                                               "stretch"sv};
+constexpr std::string_view kMovieGapHoldValues[] = {"false"sv, "true"sv};
 constexpr std::string_view kCompatibilitySyncValues[] = {"false"sv, "true"sv};
 constexpr std::string_view kPerformanceValues[] = {"false"sv, "true"sv};
 constexpr std::string_view kGamepadPromptLabelValues[] = {
@@ -265,6 +266,29 @@ constexpr SettingDefinition kProductSettings[] = {
      {},
      "unset follows the product default; every value emits --native_aspect=<value>; emulated stages never receive the flag",
      "launcher.aspect.native_aspect_argv"},
+    {kSchemaVersion,
+     "graphics.movie_gap_hold",
+     "performance",
+     20,
+     3,
+     Domain::Graphics,
+     ValueType::Boolean,
+     Widget::Toggle,
+     Validator::Boolean,
+     kMovieGapHoldValues,
+     {DefaultSemantics::ProductDefault, "true"},
+     Owner::Host,
+     Scope::SignedInProfile,
+     Lifecycle::ProcessRestart,
+     "settings.graphics.movie_gap_hold.label",
+     "settings.graphics.movie_gap_hold.help",
+     "always",
+     "launcher argv: --native_movie_gap_hold (native stages only; true holds the last frame over the gap between two movies, false is the console's black frame)",
+     {},
+     RequestedEffectivePresentation::RequestedOnly,
+     {},
+     "unset follows the product default On; every value emits --native_movie_gap_hold=<value>; emulated stages never receive the flag",
+     "launcher.movie_gap_hold.native_movie_gap_hold_argv"},
     {kSchemaVersion,
      "controls.gamepad_prompt_labels",
      "controls",
@@ -514,8 +538,8 @@ constexpr SettingDefinition kProductSettings[] = {
      "title-settings-hud-trick-string-save-slot-contract"},
 };
 
-constexpr std::size_t kCurrentLauncherSettingCount = 13;
-static_assert(sizeof(kProductSettings) / sizeof(kProductSettings[0]) == 18);
+constexpr std::size_t kCurrentLauncherSettingCount = 14;
+static_assert(sizeof(kProductSettings) / sizeof(kProductSettings[0]) == 19);
 static_assert(kProductSettings[kCurrentLauncherSettingCount - 1].stable_id ==
               "launcher.quick_start");
 static_assert(kProductSettings[kCurrentLauncherSettingCount].stable_id ==
@@ -883,6 +907,30 @@ bool IsLauncherFramePacingContract(const SettingDefinition& definition) {
          definition.default_value.semantics ==
              DefaultSemantics::ProductDefault &&
          definition.default_value.value == "smooth" &&
+         definition.owner == Owner::Host &&
+         definition.scope == Scope::SignedInProfile &&
+         definition.lifecycle == Lifecycle::ProcessRestart &&
+         definition.capability_predicate == "always" &&
+         definition.requested_effective ==
+             RequestedEffectivePresentation::RequestedOnly &&
+         definition.migration_aliases.empty();
+}
+
+bool IsLauncherMovieGapHoldContract(const SettingDefinition& definition) {
+  return definition.schema_version == kSchemaVersion &&
+         definition.stable_id == "graphics.movie_gap_hold" &&
+         definition.domain == Domain::Graphics &&
+         definition.value_type == ValueType::Boolean &&
+         definition.widget == Widget::Toggle &&
+         definition.validator == Validator::Boolean &&
+         definition.allowed_values.size() == std::size(kMovieGapHoldValues) &&
+         std::equal(definition.allowed_values.begin(),
+                    definition.allowed_values.end(),
+                    std::begin(kMovieGapHoldValues),
+                    std::end(kMovieGapHoldValues)) &&
+         definition.default_value.semantics ==
+             DefaultSemantics::ProductDefault &&
+         definition.default_value.value == "true" &&
          definition.owner == Owner::Host &&
          definition.scope == Scope::SignedInProfile &&
          definition.lifecycle == Lifecycle::ProcessRestart &&

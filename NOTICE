@@ -2,7 +2,7 @@
 NOTICE
 ================================================================================
 
-Project8Native 1.0.0-beta3.
+Project8Native 1.0.0-beta4.
 
 Third-party software in, or linked into, the Project8Native binaries, with the
 licence texts those licences require. Each release archive carries this notice;
@@ -2733,7 +2733,7 @@ Upstream: https://github.com/notofonts/latin-greek-cyrillic
 Licensed under the SIL Open Font License, Version 1.1.
 Full text: https://openfontlicense.org/
 
-Taken from a distribution font package on 2026-08-02. OFL-1.1 permits
+Taken from a distribution font package. OFL-1.1 permits
 redistribution, including inside a bundled application, provided this notice
 travels with the font files and they are not sold on their own. Both conditions
 are met by shipping this file alongside the .ttf files in the same directory.

@@ -1,4 +1,4 @@
-"""Catalog and copy gate for the launcher (plan M7 catalog diff + copy review).
+"""Catalog and copy gate for the launcher.
 
 Pure Python over the checked-in sources; needs no GUI binary.
 

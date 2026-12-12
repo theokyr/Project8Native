@@ -11,6 +11,10 @@
 
 namespace thps {
 
+// Frozen. Every launcher shipped (1.0.0-beta .. 1.0.0-beta3) moves a file with a higher
+// schema_version aside as "newer" and runs on defaults, so a bump would wipe the settings of a
+// player who keeps an older version beside a newer one. Grow the store additively instead (see
+// the forward rule in settings_store.cpp); a format that cannot be additive needs a new file name.
 inline constexpr std::uint32_t kSettingsStoreSchemaVersion = 2;
 
 enum class SettingsLoadStatus {
@@ -40,6 +44,10 @@ struct SettingsLoadResult {
   SettingsLoadStatus status = SettingsLoadStatus::Missing;
   SettingsStoreDocument document;
   std::vector<SettingsDiagnostic> diagnostics;
+  // Settings this build knows whose value it does not (a newer version wrote a value it added).
+  // Not an error: this build uses its default for them and keeps the line in the file, so the
+  // version that wrote it still finds it. Only a player's own change to that setting replaces it.
+  std::vector<SettingsDiagnostic> ignored;
   // Invalid and newer documents are moved aside before this result is
   // returned. An empty path means quarantine itself failed; the original was
   // left in place and the failure is present in diagnostics.

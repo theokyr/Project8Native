@@ -45,7 +45,7 @@ void EveryScreenAndRoleYieldsAPromptSetForEverySource() {
       const auto role = static_cast<PromptRole>(r);
       for (const bool armed : {false, true}) {
         const auto actions = PromptActionsFor(screen, role, armed);
-        // The settings incident (plan M6) has no Back: B is not a way out of it.
+        // The settings incident has no Back: B is not a way out of it.
         Check(!actions.empty() &&
                   (HasBack(actions) || screen == NavScreenId::Recovery),
               "every screen/role offers at least Back/Cancel in the abstract set");

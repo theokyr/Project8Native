@@ -1,4 +1,4 @@
-"""Design-token tests (plan M1): contrast pairs, type floor, no alpha text,
+"""Design-token tests: contrast pairs, type floor, no alpha text,
 generated sheets in sync with tools/tokens.toml. Pure Python, no GUI binary."""
 from __future__ import annotations
 

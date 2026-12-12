@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <iterator>
 #include <utility>
@@ -24,6 +25,11 @@
 
 namespace thps {
 namespace {
+// This version still has its Prepare graphics step ahead of it (the set or its cook).
+bool PrepareNeeded(TranslationStatus status) {
+  return status == TranslationStatus::Needed || status == TranslationStatus::Stale ||
+         status == TranslationStatus::Damaged;
+}
 
 // The shell's own click listener: tab buttons and modal choices announce
 // themselves by id.
@@ -406,7 +412,7 @@ void LauncherApp::ScanForNearbyDisc() {
   if (candidates.size() > kMaxNearbyDiscs) candidates.resize(kMaxNearbyDiscs);
 
   // The probes (about 58 ms each, at most four) run on the verifier's worker:
-  // the first frame no longer waits for them (audit item 20). The result is
+  // the first frame no longer waits for them. The result is
   // picked up by PollVerifier(), which reveals the "install this disc" shortcut.
   std::vector<std::string> paths;
   for (const auto& [size, path] : candidates) paths.push_back(path.string());
@@ -655,6 +661,7 @@ void LauncherApp::FocusShellElement(const std::string& id,
                                            [&](const TroubleRow& r) { return r.id == id; });
       else if (top_screen == NavPushed::Files)
         usable = remembered && (id == "files_body" || id == files_first_id_ ||
+                                (id == "files_clean" && CleanupUsable()) ||
                                 std::any_of(files_rows_.begin(), files_rows_.end(),
                                             [&](const FileLocation& r) {
                                               return r.can_open && "files_open_" + r.id == id;
@@ -762,6 +769,30 @@ void LauncherApp::RenderShell() {
         danger.clear();
         safe_text = localization_.Translate("launcher.modal.quit_launcher.keep");
         danger_text = localization_.Translate("launcher.action.quit");
+      } else if (*modal == NavModal::RemoveOldGraphics) {
+        using graphics_cleanup::Kind;
+        using graphics_cleanup::Reason;
+        stem = "launcher.modal.remove_old_graphics.";
+        std::size_t sets = 0, cooks = 0, unfinished = 0;
+        for (const graphics_cleanup::Entry& entry : cleanup_scan_.stale) {
+          if (entry.kind == Kind::Work || entry.reason == Reason::Unfinished) ++unfinished;
+          else if (entry.kind == Kind::Set) ++sets;
+          else ++cooks;
+        }
+        const std::string days = std::to_string(graphics_cleanup::kStaleAfterDays);
+        std::string what;
+        const auto part = [&](const char* key, std::size_t count) {
+          if (!count) return;
+          if (!what.empty()) what += ", ";
+          what += localization_.Format(stem + key, {{"days", days}, {"count", std::to_string(count)}});
+        };
+        part("sets", sets);
+        part("cooks", cooks);
+        part("unfinished", unfinished);
+        body_text = localization_.Format(stem + "body", {{"what", what},
+                                                         {"size", PrepareBytesText(cleanup_scan_.bytes)}});
+        safe_text = localization_.Translate("launcher.action.cancel");
+        danger_text = localization_.Translate("launcher.files.old_graphics.remove");
       } else if (*modal == NavModal::SwitchProfile) {
         const bool creating = profile_switch_intent_.creating();
         stem = creating ? "launcher.modal.create_profile." : "launcher.modal.switch_profile.";
@@ -886,6 +917,8 @@ void LauncherApp::ApplyNavResult(const NavResult& result) {
         translation_->Cancel();
       if (result.confirmed && result.modal == NavModal::QuitLauncher)
         quit_requested_ = true;
+      if (result.confirmed && result.modal == NavModal::RemoveOldGraphics)
+        StartCleanupRemove();
       if (result.modal == NavModal::SwitchProfile) {
         // Only an explicit confirm hands off; B leaves everything as it was.
         if (result.confirmed) ConfirmProfileAction();
@@ -902,6 +935,10 @@ void LauncherApp::ApplyNavResult(const NavResult& result) {
       }
       RenderShell();
       FocusShellElement(result.focus, nav_.section());
+      // Remove went dim while the removal runs: the focus goes to the stop above it,
+      // where the player was, not back to the top of the screen.
+      if (result.confirmed && result.modal == NavModal::RemoveOldGraphics && shell_)
+        if (Rml::Element* above = shell_->GetElementById(files_clean_above_)) above->Focus();
       return;
     case NavEvent::ModalOpened:
       RenderShell();
@@ -1122,6 +1159,23 @@ std::string LauncherApp::DebugNavSummary() const {
       out += (i ? "," : "") + files_rows_[i].id + "=" + path;
     }
     if (files_rows_.empty()) out += "none";
+    // Old graphics files: hidden | checking | removing | <stale entries>:<bytes>:<last result>.
+    out += " clean=";
+    if (!cleanup_shown_) {
+      out += "hidden";
+    } else if (!cleanup_gate_open_) {
+      out += "ready";
+    } else if (cleanup_.removing()) {
+      out += "removing";
+    } else if (cleanup_checking_) {
+      out += "checking";
+    } else {
+      static const char* const kResult[] = {"removed", "partial", "nothing", "running",
+                                            "nocheck", "busy",    "failed",  "ready"};
+      out += std::to_string(cleanup_scan_.stale.size()) + ":" +
+             std::to_string(cleanup_scan_.bytes) + ":" +
+             (cleanup_result_ ? kResult[static_cast<int>(cleanup_result_->status)] : "none");
+    }
     out += " ts=";
     for (std::size_t i = 0; i < trouble_rows_.size(); ++i)
       out += (i ? "," : "") + trouble_rows_[i].id.substr(3) + (trouble_rows_[i].applies_now ? "!" : "");
@@ -1279,7 +1333,7 @@ void LauncherApp::VerifyPicked(const std::string& path) {
   SetState(State::kVerifying);
   // Identity is answered by the SDK-side worker, never here: this process links
   // no SDK and must not learn to read a disc image. It runs on the verifier's
-  // thread so frames keep being drawn while a slow disc is read (audit item 20).
+  // thread so frames keep being drawn while a slow disc is read.
   if (!verifier_->RequestVerify(path, verify_token_)) pending_verify_ = path;
   if (shell_) {
     ApplySetupNav();
@@ -1356,6 +1410,7 @@ void LauncherApp::PollVerifier() {
 
 void LauncherApp::Poll() {
   PollHomeStatus();
+  PollCleanup();
   PollTranslation();
   PollStarting();
   PollQuickStart();
@@ -3048,6 +3103,7 @@ std::vector<std::string> LauncherApp::LaunchArgv() {
   if (profile_switch_authority_.original.shader_preparation.configured())
     argv = shader_preparation_session_.TakeLaunchArgv(argv);
   if (argv.empty()) return {};
+  RecordGraphicsUse();
   std::error_code ec;
   std::filesystem::create_directories(paths_.diagnostics_root(), ec);
   return argv;
@@ -3065,7 +3121,9 @@ std::vector<std::string> LauncherApp::HeadlessLaunchArgv() {
   if (profile_switch_authority_.original.shader_preparation.configured()) return {};
   ApplyAuthoritativeSettings();
   InitTranslation();
-  return BuildLaunchArgv();
+  std::vector<std::string> argv = BuildLaunchArgv();
+  if (!argv.empty()) RecordGraphicsUse();  // thps-p8-run game starts the game with this
+  return argv;
 }
 
 std::vector<std::string> LauncherApp::BuildLaunchArgv() const {
@@ -3870,14 +3928,25 @@ bool LauncherApp::OpenFolderPath(const std::filesystem::path& path) {
 void LauncherApp::OpenFilesScreen() {
   if (!shell_ || nav_.mode() != NavMode::Shell || nav_.modal_depth() > 0) return;
   InitTranslation();
+  if (translation_) translation_->Evaluate();  // the row's gate reads it
   std::filesystem::path set;
   if (translation_required_ && translation_) {
     const TranslationEvaluation& evaluation = translation_->evaluation();
     // The expected set's own folder; before anything is prepared, the store.
     set = evaluation.set_dir.empty() ? translation_->config().store : evaluation.set_dir;
   }
-  files_rows_ = BuildFileLocations(paths_, set, CanOpenFolderNow(), RealFileProbe());
+  files_rows_ = BuildFileLocations(paths_, set, GameLogDir(paths_, ProcessEnvironment()),
+                                   CanOpenFolderNow(), RealFileProbe());
   files_signature_.clear();
+  // Old graphics files: only where this build prepares graphics at all. A fresh
+  // look every time the screen opens; the last removal's line is not repeated.
+  cleanup_shown_ = translation_required_ && translation_ != nullptr;
+  // Offered only while this version still needs Prepare graphics: that is when the
+  // space is about to be needed. Ready graphics: the row offers nothing.
+  cleanup_gate_open_ = cleanup_shown_ && PrepareNeeded(translation_->evaluation().status);
+  cleanup_result_.reset();
+  cleanup_scan_ = {};
+  if (cleanup_gate_open_) StartCleanupScan();
   files_first_id_ = "files_body";
   for (const FileLocation& row : files_rows_) {
     if (row.can_open) {
@@ -3901,7 +3970,67 @@ void LauncherApp::RenderFiles() {
                   any_open ? std::string{} : localization_.Translate("launcher.files.nofolders"));
   SetVisible(shell_->GetElementById("files_nofolders"), !any_open, "block");
 
+  const bool clean_usable = CleanupUsable();
+  // The focus stops, top to bottom: the text box (only when no folder can be opened,
+  // so a pad can still scroll it), the Open folder buttons, and Remove when usable.
+  std::vector<std::string> stops;
+  if (!any_open) stops.push_back("files_body");
+  std::size_t clean_position = 0;  // where Remove sits among the stops
   std::string rml;
+  const auto cleanup_row = [&] {
+    using graphics_cleanup::RemoveStatus;
+    const auto caption = [](const std::string& text, const char* tone = "fg-text-2") {
+      return "<span class=\"t-caption " + std::string(tone) + "\">" +
+             Rml::StringUtilities::EncodeRml(text) + "</span>";
+    };
+    std::string lines;
+    if (!cleanup_gate_open_) {
+      lines += caption(localization_.Translate("launcher.files.old_graphics.ready"));
+    } else if (cleanup_.removing()) {
+      lines += caption(localization_.Translate("launcher.files.old_graphics.removing"));
+    } else if (cleanup_checking_) {
+      lines += caption(localization_.Translate("launcher.files.old_graphics.checking"));
+    } else {
+      if (cleanup_result_) {
+        const char* key = "launcher.files.old_graphics.result.failed";
+        switch (cleanup_result_->status) {
+          case RemoveStatus::Removed: key = "launcher.files.old_graphics.result.removed"; break;
+          case RemoveStatus::Partial: key = "launcher.files.old_graphics.result.partial"; break;
+          case RemoveStatus::Nothing: key = "launcher.files.old_graphics.result.nothing"; break;
+          case RemoveStatus::GameRunning: key = "launcher.files.old_graphics.result.running"; break;
+          case RemoveStatus::CheckFailed: key = "launcher.files.old_graphics.result.nocheck"; break;
+          case RemoveStatus::Busy: key = "launcher.files.old_graphics.result.busy"; break;
+          case RemoveStatus::Failed: break;
+          case RemoveStatus::NotNeeded: break;  // the gate closed; the row says why
+        }
+        lines += caption(localization_.Format(key, {{"size", PrepareBytesText(cleanup_result_->freed)}}),
+                         "fg-accent");
+      }
+      if (cleanup_scan_.stale.empty()) {
+        lines += caption(localization_.Translate("launcher.files.old_graphics.none"));
+      } else {
+        lines += caption(localization_.Format(
+            "launcher.files.old_graphics.found",
+            {{"size", PrepareBytesText(cleanup_scan_.bytes)},
+             {"days", std::to_string(graphics_cleanup::kStaleAfterDays)}}));
+        lines += caption(localization_.Translate("launcher.files.old_graphics.note"));
+      }
+    }
+    rml += "<div class=\"file-row bg-1 bd-line\"><div class=\"file-text\">"
+           "<span class=\"t-label fg-accent\">" +
+           Rml::StringUtilities::EncodeRml(
+               localization_.Translate("launcher.files.row.old_graphics.label")) +
+           "</span>" + lines + "</div>";
+    // Always laid out (the row keeps its shape); dimmed and out of the focus order
+    // when there is nothing to remove or a scan or removal is running.
+    rml += std::string("<button id=\"files_clean\" class=\"btn file-open t-label bg-2 fg-text-1") +
+           (clean_usable ? "" : " off") + "\" data-role=\"button\">" +
+           Rml::StringUtilities::EncodeRml(localization_.Translate("launcher.files.old_graphics.remove")) +
+           "</button></div>";
+    clean_position = stops.size();
+    if (clean_usable) stops.push_back("files_clean");
+  };
+  bool cleanup_placed = false;
   for (const FileLocation& row : files_rows_) {
     const std::string stem = "launcher.files.row." + row.id;
     std::string note;
@@ -3929,35 +4058,62 @@ void LauncherApp::RenderFiles() {
            Rml::StringUtilities::EncodeRml(row.path.string()) +
            "</span><span class=\"t-caption fg-text-2\">" + Rml::StringUtilities::EncodeRml(note) +
            "</span></div>";
-    if (row.can_open)
+    if (row.can_open) {
       rml += "<button id=\"files_open_" + row.id +
              "\" class=\"btn file-open t-label bg-2 fg-text-1\" data-role=\"list-item\">" +
              Rml::StringUtilities::EncodeRml(localization_.Translate("launcher.files.open")) +
              "</button>";
+      stops.push_back("files_open_" + row.id);
+    }
     rml += "</div>";
+    // The old graphics files sit right under this version's own prepared graphics.
+    if (row.id == "graphics" && cleanup_shown_) {
+      cleanup_row();
+      cleanup_placed = true;
+    }
   }
+  if (cleanup_shown_ && !cleanup_placed) cleanup_row();
+  // The rows are rebuilt when their text changes (a scan or a removal answering), which
+  // drops the focus with the old elements: it goes back to the same id afterwards.
+  const std::string focused = FocusedShellId();
+  bool rebuilt = false;
   if (rml != files_signature_) {
     files_signature_ = rml;
     if (Rml::Element* rows = shell_->GetElementById("files_rows")) rows->SetInnerRML(rml);
+    rebuilt = true;
   }
   // With buttons, they are the focus stops (the right stick scrolls the box);
   // without any, the box itself is, so a pad can still scroll the text.
   SetTabbable(shell_->GetElementById("files_body"), !any_open);
-  std::string previous;
-  for (const FileLocation& row : files_rows_) {
-    if (!row.can_open) continue;
-    const std::string id = "files_open_" + row.id;
-    WireNav(shell_, id.c_str(), "nav-up", previous);
-    WireNav(shell_, id.c_str(), "nav-down", "");
-    if (!previous.empty()) WireNav(shell_, previous.c_str(), "nav-down", id);
-    previous = id;
+  SetUsable(shell_->GetElementById("files_clean"), clean_usable);
+  for (std::size_t i = 0; i < stops.size(); ++i) {
+    WireNav(shell_, stops[i].c_str(), "nav-up", i ? stops[i - 1] : std::string{});
+    WireNav(shell_, stops[i].c_str(), "nav-down", i + 1 < stops.size() ? stops[i + 1] : std::string{});
   }
+  // Remove just became unusable under the focus (a press, or a scan that found
+  // nothing): the stop above it takes the focus, so the pad is never stranded.
+  files_clean_above_ = clean_position > 0 ? stops[clean_position - 1]
+                       : stops.empty()    ? std::string("files_body")
+                                          : stops.front();
+  std::string target;
+  if (focused == "files_clean" && !clean_usable)
+    target = files_clean_above_;
+  else if (rebuilt && std::find(stops.begin(), stops.end(), focused) != stops.end())
+    target = focused;
+  if (!target.empty())
+    if (Rml::Element* element = shell_->GetElementById(target)) element->Focus();
 }
 
 bool LauncherApp::OnFilesAction(const std::string& id) {
-  if (!id.starts_with("files_open_") || nav_.mode() != NavMode::Shell ||
-      nav_.top_pushed() != NavPushed::Files || nav_.modal_depth() > 0)
+  if (nav_.mode() != NavMode::Shell || nav_.top_pushed() != NavPushed::Files ||
+      nav_.modal_depth() > 0)
     return false;
+  if (id == "files_clean") {
+    // Asks first (Cancel focused): the dialog says what goes and what it costs.
+    if (CleanupUsable()) ApplyNavResult(nav_.OpenModal(NavModal::RemoveOldGraphics, id));
+    return true;
+  }
+  if (!id.starts_with("files_open_")) return false;
   const std::string wanted = id.substr(std::strlen("files_open_"));
   for (const FileLocation& row : files_rows_) {
     // Re-asked at the press, not only when the screen was built.
@@ -3968,6 +4124,97 @@ bool LauncherApp::OnFilesAction(const std::string& id) {
     }
   }
   return true;
+}
+
+graphics_cleanup::ScanInput LauncherApp::CleanupInput() const {
+  graphics_cleanup::ScanInput input;
+  input.data_root = paths_.shared_user_data_root();
+  if (translation_) {
+    const TranslationEvaluation& e = translation_->evaluation();
+    input.own_set_key = e.key;
+    input.own_cook_key = e.cook.key;
+    // Asked again under the store lock: another launcher may have prepared since.
+    input.prepare_needed = [config = translation_->config()] {
+      return PrepareNeeded(EvaluateTranslation(config).status);
+    };
+  }
+  input.now = static_cast<std::int64_t>(std::time(nullptr));
+#ifdef THPS_P8_GUI_TEST_HOOKS
+  // Scripted runs move the clock instead of the files (seconds, may be negative).
+  if (const char* shift = SDL_getenv("THPS_P8_GUI_TEST_CLOCK_SHIFT"))
+    input.now += std::strtoll(shift, nullptr, 10);
+#endif
+  return input;
+}
+
+void LauncherApp::StartCleanupRemove() {
+  if (!CleanupUsable()) return;
+  const std::filesystem::path launcher =
+      platform::SiblingExe(paths_.program_root(), "thps_p8_launch");
+  // The single source of truth for a running game, as for Play and the shm sweep.
+  auto game_check = [launcher] {
+    const ProbeOutcome probe =
+        RunProbeWithTimeout({launcher.string(), "--check", "--json"}, 5000, 64 * 1024);
+    if (!probe.ran || probe.timed_out || probe.overflowed || probe.out.empty())
+      return graphics_cleanup::GameCheck::Unknown;
+    const CheckResult check = ParseCheckJson(probe.out);
+    if (!check.ran) return graphics_cleanup::GameCheck::Unknown;
+    return check.live_instances > 0 ? graphics_cleanup::GameCheck::Running
+                                     : graphics_cleanup::GameCheck::Clear;
+  };
+  if (cleanup_.RequestRemove(CleanupInput(), std::move(game_check))) {
+    cleanup_result_.reset();
+    std::fprintf(stderr, "thps_p8_gui: removing %zu old graphics entries (%llu bytes)\n",
+                 cleanup_scan_.stale.size(), (unsigned long long)cleanup_scan_.bytes);
+  }
+}
+
+void LauncherApp::StartCleanupScan() {
+  if (cleanup_.RequestScan(CleanupInput())) cleanup_checking_ = true;
+}
+
+void LauncherApp::PollCleanup() {
+  // Focus scrolls only the button into view; on arriving at Remove the whole row
+  // is brought in, so its lines (what goes, what it costs) are read with it.
+  const bool on_clean = shell_ && nav_.top_pushed() == NavPushed::Files &&
+                        FocusedShellId() == "files_clean";
+  if (on_clean && !cleanup_focus_seen_)
+    if (Rml::Element* button = shell_->GetElementById("files_clean"))
+      if (Rml::Element* row = button->GetParentNode())
+        row->ScrollIntoView(Rml::ScrollIntoViewOptions(Rml::ScrollAlignment::Nearest));
+  cleanup_focus_seen_ = on_clean;
+  auto update = cleanup_.Take();
+  if (!update) return;
+  cleanup_checking_ = false;
+  cleanup_scan_ = std::move(update->scan);
+  if (update->removal) {
+    cleanup_result_ = update->removed;
+    if (update->removed.status == graphics_cleanup::RemoveStatus::NotNeeded) {
+      cleanup_gate_open_ = false;
+      cleanup_result_.reset();
+      cleanup_scan_ = {};
+    }
+    std::fprintf(stderr,
+                 "thps_p8_gui: old graphics files: %zu removed, %zu not, %llu bytes freed\n",
+                 update->removed.removed, update->removed.failed,
+                 (unsigned long long)update->removed.freed);
+    // The expected set may have gone with an old selector (never this version's own);
+    // re-read what is on disk before Play trusts it.
+    if (translation_) translation_->Evaluate();
+  }
+  if (shell_ && nav_.top_pushed() == NavPushed::Files) RenderShell();
+}
+
+bool LauncherApp::CleanupUsable() const {
+  return cleanup_shown_ && cleanup_gate_open_ && !cleanup_checking_ && !cleanup_.busy() &&
+         !cleanup_scan_.stale.empty();
+}
+
+void LauncherApp::RecordGraphicsUse() const {
+  if (!translation_required_ || !translation_) return;
+  const TranslationEvaluation& e = translation_->evaluation();
+  if (e.set_ready) graphics_cleanup::TouchLastUsed(e.set_dir);
+  if (e.cook.state == pipeline_cook::CookState::Ready) graphics_cleanup::TouchLastUsed(e.cook.dir);
 }
 
 void LauncherApp::OpenTroubleshooting() {
@@ -4163,6 +4410,9 @@ bool LauncherApp::OnScrollerKey(int key_identifier) {
   if (!focus || focus->GetAttribute<Rml::String>("data-role", "") != "scroller")
     return false;
   const bool down = key_identifier == Rml::Input::KI_DOWN;
+  // Where are my files? with no folder to open (Game Mode): down from the text box
+  // goes straight to Remove while it is usable; the right stick still scrolls.
+  if (down && focus->GetId() == "files_body" && CleanupUsable()) return false;
   const float top = focus->GetScrollTop();
   const float range = focus->GetScrollHeight() - focus->GetClientHeight();
   // At the end of the text the key is navigation again (the Save button sits

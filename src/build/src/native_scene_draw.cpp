@@ -1065,6 +1065,11 @@ REXCVAR_DEFINE_BOOL(native_scene_bound_translations, true, "Native",
                     "object's copy) runs the offline translation of that bound program when the stage ships one for its pixel stage "
                     "(translated_<bound>_<ps>; bound_vertex_programs.py). Off keeps every draw on the hook copy's pair.");
 
+REXCVAR_DEFINE_BOOL(native_shadow_empty_cascades, true, "Native",
+                    "A frame whose title drew no casters into a shadow cascade (issue 20: the pause menu, NPC dialogue and map cameras high "
+                    "above the ground) gets an empty, cleared pass for that cascade, as the title's own clear and resolve give it on the "
+                    "console, so the draws that sample the cascades are drawn lit. Off: such a frame has fewer than two cascades and every "
+                    "shadow-receiving draw (the ground, terrain, most buildings) is skipped, showing the clear colour.");
 REXCVAR_DEFINE_BOOL(native_shadow_passes, true, "Native",
                     "Capture the title's depth-only passes (the shadow maps its render walks draw before the scene, with no colour target "
                     "bound) and render them natively before the scene, so the scene's shadow-sampling materials (the ground among them) "
@@ -15385,6 +15390,7 @@ namespace {
 // (Skater Selection's strip target is also resolved into the frame's depth copy page 077FF000, which RT0's depth resolve writes every frame).
 std::atomic<std::uint32_t> g_movie_target{0}, g_scene_target{0};
 std::atomic<std::uint64_t> g_movie_quads{0};   // Bink quads the title drew (MovieQuadsDrawn: native_ui_drop_on_bare_scene)
+std::atomic<std::uint64_t> g_movie_open_skips{0};   // of them, opens native_movie_skip_open_draw did not draw (BatchMovieDraws)
 struct MoviePageEntry {
   std::atomic<std::uint32_t> page{0}, source{0};
   std::atomic<bool> shared{false};
@@ -15752,8 +15758,10 @@ bool SubmitDrawPrimitive(std::uint32_t device, std::uint32_t primitive, std::uin
     g_movie_target.store(render_target, std::memory_order_relaxed);   // native_offscreen_movie: the Bink strip's target
     g_movie_quads.fetch_add(1, std::memory_order_relaxed);
     if (REXCVAR_GET(native_movie_planes_at_draw) != 0u && record->refusal.empty()) CopyMoviePlanesAtDraw(*record, device);
-    if (REXCVAR_GET(native_movie_skip_open_draw) && record->refusal.empty() && MovieOpenDraw(device))
+    if (REXCVAR_GET(native_movie_skip_open_draw) && record->refusal.empty() && MovieOpenDraw(device)) {
       record->refusal = "native_movie_skip_open_draw: the first draw of a newly opened movie (planes not decoded yet)";
+      g_movie_open_skips.fetch_add(1, std::memory_order_relaxed);
+    }
   }
   // DrawPrimitiveUP: the vertices are the call's argument (r6, stride r7). The title's D3D copies them into the command buffer and points the
   // hardware's fetch 95 there, so the device's fetch block still names whatever it held (address 0 for the Bink quad). The stream
@@ -16156,6 +16164,8 @@ struct SceneBatch {
   std::uint8_t stream_set = 0;
   std::uint64_t stream_frame = 0;
   std::chrono::steady_clock::time_point released{};
+  BatchMovie movie;   // the Bink quads drawn into this frame (BeginFrame, on the title's thread)
+  std::uint32_t chain_draws = 0;   // postfx chain draws in this frame (BeginFrame): native_ui_retained_needs_chain
 };
 void CompleteStreamTail(SceneBatch& batch);
 void ReleaseBatch(SceneBatch* batch) {
@@ -16762,6 +16772,8 @@ bool HelpReleasedTail(std::int64_t due_ns) {
 }
 
 bool BatchIsEmpty(const SceneBatchPtr& batch) { return !batch || (batch->records.empty() && batch->markers.empty()); }
+BatchMovie BatchMovieDraws(const SceneBatchPtr& batch) { return batch ? batch->movie : BatchMovie{}; }
+std::uint32_t BatchChainDraws(const SceneBatchPtr& batch) { return batch ? batch->chain_draws : 0u; }
 void MarkPresenterThread() { t_on_presenter_thread = true; }
 std::uint64_t PresenterGuestReads() { return g_presenter_guest_reads.load(std::memory_order_relaxed); }
 
@@ -16788,6 +16800,17 @@ SceneBatchPtr BeginFrame() {
     batch->stream_set = g_stream_set;
   }
   batch->stream_frame = closing_epoch;
+  {
+    // The frame's Bink quads, counted where they are recorded (this thread): native_movie_open_hold / native_movie_gap_hold.
+    static std::uint64_t quads_seen = 0, skips_seen = 0;
+    const std::uint64_t quads = g_movie_quads.load(std::memory_order_relaxed), skips = g_movie_open_skips.load(std::memory_order_relaxed);
+    batch->movie.quads = std::uint32_t(quads - quads_seen);
+    batch->movie.open_skips = std::uint32_t(skips - skips_seen);
+    quads_seen = quads;
+    skips_seen = skips;
+  }
+  for (const auto& record : records)
+    if (record->chain) ++batch->chain_draws;
   batch->serial = REXCVAR_GET(native_scene_probe) || REXCVAR_GET(native_scene_verify) || REXCVAR_GET(native_scene_memo) ||
                   REXCVAR_GET(native_convert_threads) == 1 || records.size() < 24;
   const bool serial = batch->serial;
@@ -17910,6 +17933,11 @@ REXCVAR_DEFINE_BOOL(native_chain_ordered, true, "Native",
                     "Capture the title's postfx chain (bloom, blur, exposure, the final grading draw) as ordered passes after the scene. On by "
                     "default (off, the native frame lacks the grade and the horizon haze).");
 bool ChainOrdered() { return REXCVAR_GET(native_chain_ordered); }
+namespace {
+thread_local bool t_ripple_pass = false;
+}
+void SetRipplePass(bool active) { t_ripple_pass = active; }
+bool RipplePass() { return t_ripple_pass; }
 
 bool ChainRectProgramBound() {
   const auto named = IdentifyPair(thps::guest_d3d_state::State().vertex.load(std::memory_order_relaxed),

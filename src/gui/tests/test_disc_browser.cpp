@@ -1,4 +1,4 @@
-// The in-app disc browser's listing (plan M5): bounds, hidden files, symlink
+// The in-app disc browser's listing: bounds, hidden files, symlink
 // loops, permission errors, huge directories capped, size sort, starting roots.
 
 #include <unistd.h>

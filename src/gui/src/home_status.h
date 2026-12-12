@@ -1,5 +1,5 @@
 // The launcher's answer to "is anything in the way of pressing Play?", asked
-// off the UI thread (plan M3).
+// off the UI thread.
 //
 // `thps_p8_launch --check --json` is the single source of truth for live game
 // instances and orphaned shared-memory segments; this module only runs it,

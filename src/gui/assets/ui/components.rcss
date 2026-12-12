@@ -66,6 +66,6 @@ button.btn {
  * gives back the 7 dp and the row content does not move. The vendored RmlUi
  * draws neither `outline` nor `box-shadow` through the SDL renderer, so the
  * design's outside ring and the primary button's crimson halo are carried by
- * the border instead (docs/p8-native/branding/launcher-style.html). */
+ * the border instead. */
 button.btn.row:focus { border-left-width: 10dp; padding-left: 9dp; }
 button.btn.row.off:focus { border-left-width: 3dp; padding-left: 16dp; }

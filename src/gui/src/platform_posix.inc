@@ -229,19 +229,35 @@ std::vector<std::filesystem::path> RemovableMediaRoots() {
   return roots;
 }
 
-bool OpenFolder(const std::filesystem::path& path) {
-  // posix_spawn, not system("xdg-open ... &"): the shell's exit status is not
-  // the opener's, so the old failure branch could never fire. Detached by
-  // design - xdg-open returns quickly but the file manager it starts should
-  // outlive this call, and this process is about to exit anyway.
-  const std::string target = path.string();
-  const char* argv[] = {"xdg-open", target.c_str(), nullptr};
-  pid_t pid = -1;
-  const int rc = ::posix_spawnp(&pid, "xdg-open", nullptr, nullptr,
-                                const_cast<char* const*>(argv), environ);
-  if (rc != 0) return false;
-  // Do not block on it, but do not leave a zombie either: a second-long wait is
-  // longer than xdg-open takes to hand off and shorter than a user notices.
+namespace {
+
+#if defined(__linux__)
+// SteamOS Desktop Mode: thps-p8-run wraps this launcher in its own gamescope,
+// whose DISPLAY is gamescope's Xwayland (WAYLAND_DISPLAY is unset and
+// XDG_CURRENT_DESKTOP says gamescope), so a plain xdg-open would start the file
+// manager INSIDE the launcher's window. The session bus is untouched by
+// gamescope, so the folder is asked for there first: the freedesktop
+// FileManager1.ShowFolders call, which Dolphin answers in the desktop's own
+// session (an already running Dolphin opens the window; otherwise the bus
+// starts one with the session's activation environment). busctl (systemd) and
+// dbus-send are both on SteamOS's read-only image; either one is enough. Only
+// when neither reaches a file manager does xdg-open run, and then with the
+// desktop's display variables that thps-p8-run saved before wrapping
+// (OuterSessionEnvironment), never gamescope's. Local IPC only: no network.
+// The path and its URI are positional parameters, never part of the script.
+constexpr const char kDesktopOpenScript[] =
+    "uri=$1; dir=$2\n"
+    "busctl --user --timeout=10 call org.freedesktop.FileManager1 /org/freedesktop/FileManager1 "
+    "org.freedesktop.FileManager1 ShowFolders ass 1 \"$uri\" '' >/dev/null 2>&1 && exit 0\n"
+    "dbus-send --session --print-reply --reply-timeout=10000 --dest=org.freedesktop.FileManager1 "
+    "--type=method_call /org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowFolders "
+    "\"array:string:$uri\" string: >/dev/null 2>&1 && exit 0\n"
+    "exec xdg-open \"$dir\"\n";
+#endif
+
+// Waits up to a second for the opener, so a fast failure is reported and no
+// zombie is left; one still running after that is not a failure.
+bool AwaitOpener(pid_t pid) {
   int status = 0;
   for (int i = 0; i < 100; ++i) {
     const pid_t done = ::waitpid(pid, &status, WNOHANG);
@@ -249,7 +265,44 @@ bool OpenFolder(const std::filesystem::path& path) {
     if (done < 0) return true;
     ::usleep(10 * 1000);
   }
-  return true;  // still running after a second, which is not a failure
+  return true;
+}
+
+}  // namespace
+
+bool OpenFolder(const std::filesystem::path& path) {
+  // posix_spawn, not system("xdg-open ... &"): the shell's exit status is not
+  // the opener's, so the old failure branch could never fire. Detached by
+  // design - xdg-open returns quickly but the file manager it starts should
+  // outlive this call, and this process is about to exit anyway.
+  const std::string target = path.string();
+#if defined(__linux__)
+  if (InDesktopWrapper(ProcessEnvironment())) {
+    std::vector<std::string> entries;
+    for (char** e = environ; e && *e; ++e) entries.emplace_back(*e);
+    const std::vector<std::string> outer = OuterSessionEnvironment(entries);
+    std::vector<char*> envp;
+    envp.reserve(outer.size() + 1);
+    for (const std::string& entry : outer) envp.push_back(const_cast<char*>(entry.c_str()));
+    envp.push_back(nullptr);
+    const std::string uri = FileUri(target);
+    const char* argv[] = {"/bin/sh", "-c", kDesktopOpenScript, "thps-p8-open-folder",
+                          uri.c_str(), target.c_str(), nullptr};
+    pid_t pid = -1;
+    if (::posix_spawn(&pid, "/bin/sh", nullptr, nullptr, const_cast<char* const*>(argv),
+                      envp.data()) != 0)
+      return false;
+    return AwaitOpener(pid);
+  }
+#endif
+  const char* argv[] = {"xdg-open", target.c_str(), nullptr};
+  pid_t pid = -1;
+  const int rc = ::posix_spawnp(&pid, "xdg-open", nullptr, nullptr,
+                                const_cast<char* const*>(argv), environ);
+  if (rc != 0) return false;
+  // Do not block on it, but do not leave a zombie either: a second-long wait is
+  // longer than xdg-open takes to hand off and shorter than a user notices.
+  return AwaitOpener(pid);
 }
 
 [[noreturn]] void ExecReplace(const std::vector<std::string>& argv) {

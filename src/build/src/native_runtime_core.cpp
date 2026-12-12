@@ -97,6 +97,10 @@ REXCVAR_DEFINE_BOOL(guest_native_job_arena, true, "Guest",
 REXCVAR_DEFINE_BOOL(native_scene_user_pointer, true, "Native",
                     "Record DrawPrimitiveUP triangle-strip quads into RT0 (the Bink movie frame) as scene draws. The call's own stream binding is "
                     "taken after it returns, as for DrawPrimitive.");
+REXCVAR_DEFINE_BOOL(native_ripple_quads, true, "Native",
+                    "Record the water ripple pass's DrawPrimitiveUP quad lists (sub_82331008: one camera-facing sprite per live ripple, materials "
+                    "sys_ripple3 / sys_fastripple) as scene draws into the ripple target, as the console draws them, instead of UI batches. The water "
+                    "surfaces sample the resolved target at fetch 12: the wake and the idle rings (issue #22).");
 REXCVAR_DEFINE_BOOL(native_rect_panels, false, "Native",
                     "Draw the title's rect-list panels (DrawPrimitiveUP, primitive 8, three vertices, stride 24) through the UI batch "
                     "path, sampling their 8888 sheets. Opt-in: the 8888 upload stalls the presenter.");
@@ -1604,6 +1608,15 @@ extern "C" REX_FUNC(sub_823B42A8) {
       scene_quad = thps::native_scene_draw::SubmitDrawPrimitive(ctx.r3.u32, 6u, 0u, 4u, rt0, std::int32_t(thps::ui_batch::Pending()), ctx.r6.u32,
                                                                 ctx.r7.u32);
   }
+  // native_ripple_quads: inside the water ripple pass a quad list into RT0 is a ripple sprite (a world-space quad the vertex program projects),
+  // drawn into the ripple target under the pass's stencil; it goes to the scene like a DrawPrimitive, never to the UI layer.
+  if (!scene_quad && REXCVAR_GET(native_ripple_quads) && thps::native_scene_draw::RipplePass() && ctx.r4.u32 == 13u && count != 0u &&
+      (count % 4u) == 0u && ctx.r3.u32 != 0u && ctx.r6.u32 != 0u) {
+    std::uint32_t raw = 0;
+    std::memcpy(&raw, base + ctx.r3.u32 + 12168u, sizeof(raw));
+    const std::uint32_t rt0 = __builtin_bswap32(raw);
+    if (rt0 != 0u) scene_quad = thps::native_scene_draw::SubmitDrawPrimitive(ctx.r3.u32, 13u, 0u, count, rt0, -1, ctx.r6.u32, ctx.r7.u32);
+  }
   // native_chain_ordered: the postfx chain's rect draws (primitive 8, three corners, stride 24, the chain's vertex program) into whatever the RT0
   // slot holds - the chain's own targets and RT0 itself - are recorded as chain ops, with the call's vertices.
   if (!scene_quad && thps::native_scene_draw::ChainOrdered() && ctx.r4.u32 == 8u && count == 3u && ctx.r7.u32 == 24u && ctx.r3.u32 != 0u &&
@@ -1614,7 +1627,7 @@ extern "C" REX_FUNC(sub_823B42A8) {
     if (target != 0u && thps::native_scene_draw::ChainRectProgramBound())
       scene_quad = thps::native_scene_draw::SubmitDrawPrimitive(ctx.r3.u32, 8u, 0u, 3u, target, -1, ctx.r6.u32, 24u, true);
   }
-  if (ctx.r4.u32 == 13u && count != 0 && (count % 4u) == 0u && count <= 4096u) {
+  if (!scene_quad && ctx.r4.u32 == 13u && count != 0 && (count % 4u) == 0u && count <= 4096u) {
     auto* runtime = rex::Runtime::instance();
     auto* memory = runtime != nullptr ? runtime->memory() : nullptr;
     const auto* source = (memory != nullptr && ctx.r6.u32 != 0)

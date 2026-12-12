@@ -41,7 +41,7 @@ bool IsRuntimeManagedArgument(std::string_view argument) {
   constexpr std::string_view display_names[] = {
       "resolution", "window_width", "window_height", "video_mode_width",
       "video_mode_height", "monitor", "fullscreen", "present_letterbox",
-      "native_present_mode", "native_aspect"};
+      "native_present_mode", "native_aspect", "native_movie_gap_hold"};
   for (const auto name : display_names) {
     const std::string prefix = "--" + std::string(name) + "=";
     if (argument.starts_with(prefix)) return true;
@@ -91,6 +91,16 @@ class RuntimeProjectionBuilder {
       if (setting_schema::IsLauncherAspectContract(definition)) {
         admitted.emplace(definition.stable_id);
         result.settings_.aspect_ = std::string(definition.default_value.value);
+      }
+      continue;
+    }
+    if (definition.stable_id == "graphics.movie_gap_hold") {
+      if (setting_schema::IsLauncherMovieGapHoldContract(definition)) {
+        const auto default_value = setting_schema::ResolveBooleanDefault(definition);
+        if (default_value) {
+          admitted.emplace(definition.stable_id);
+          result.settings_.movie_gap_hold_ = *default_value;
+        }
       }
       continue;
     }
@@ -144,6 +154,8 @@ class RuntimeProjectionBuilder {
     else if (id == "display.output_fit") result.settings_.output_fit_ = value;
     else if (id == "graphics.frame_pacing") result.settings_.frame_pacing_ = value;
     else if (id == "display.aspect") result.settings_.aspect_ = value;
+    else if (id == "graphics.movie_gap_hold")
+      result.settings_.movie_gap_hold_ = value == "true";
     else if (id == "internal.compatibility_sync") {
       if (!capabilities.diagnostic_build)
         result.diagnostics_.push_back({id, "internal compatibility setting requires a diagnostic build"});
@@ -199,6 +211,9 @@ std::vector<std::string> RuntimeProjectionResult::RenderManagedArguments() const
   if (settings.native_stage_ && settings.frame_pacing_)
     argv.push_back(std::string("--native_present_mode=") +
                    (*settings.frame_pacing_ == "classic" ? "0" : "1"));
+  if (settings.native_stage_ && settings.movie_gap_hold_)
+    argv.push_back(std::string("--native_movie_gap_hold=") +
+                   (*settings.movie_gap_hold_ ? "true" : "false"));
   if (settings.compatibility_sync_) argv.push_back(std::string("--vsync=") + (*settings.compatibility_sync_ ? "true" : "false"));
   if (settings.performance_preset_)
     for (const auto& [name, value] : RuntimePerformanceFlags()) argv.push_back("--" + name + "=" + value);

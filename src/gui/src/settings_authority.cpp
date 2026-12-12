@@ -2,6 +2,7 @@
 #include "runtime_launch_settings.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <utility>
 
 namespace thps::settings_authority {
@@ -120,6 +121,11 @@ ValidationResult Authority::Validate(const Values &requested) const {
 
 LoadResult Authority::Reload() {
   SettingsLoadResult loaded = loader_(file_);
+  for (const SettingsDiagnostic &ignored : loaded.ignored)
+    std::fprintf(stderr,
+                 "thps_p8_gui: settings [%s] line %zu: %s; using the default and "
+                 "keeping it in the file\n",
+                 ignored.key.c_str(), ignored.line, ignored.message.c_str());
   LoadResult result;
   result.store_status = loaded.status;
   if (loaded.status != SettingsLoadStatus::Missing &&

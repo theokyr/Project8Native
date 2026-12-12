@@ -65,8 +65,14 @@ PROFILES_ROOT="$USER_DATA/profiles"
 LEGACY_USER_DATA="${THPS_P8_LEGACY_USER_DATA_ROOT:-$XDG_DATA/thps_p8}"
 # Launcher-owned config was historically stabilized here by this wrapper.
 LAUNCHER_STATE="${THPS_P8_LAUNCHER_STATE_ROOT:-$USER_DATA}"
+# An unpacked archive started directly (./Project8Native, no install) keeps its disc copy in the
+# user data instead. Players may run several versions in both ways: use that copy rather than
+# setting up a second one, when it is the only one there is.
+if [ -z "${THPS_P8_GAME_DATA:-}" ] && [ ! -f "$GAME_DATA/default.xex" ] && [ -f "$USER_DATA/game/default.xex" ]; then
+  GAME_DATA="$USER_DATA/game"
+fi
 # Per-device cache: stable but profile-neutral (keeping it outside default/ also means
-# profile migration never copies or mistakes derived cache bytes for saves). A dev
+# profile migration never copies or mistakes derived cache bytes for saves). An
 # install that already has a populated $ROOT/cache keeps using it - derived data is
 # never copied, and re-deriving a translated set would be minutes.
 if [ -n "${THPS_P8_CACHE_ROOT:-}" ]; then
@@ -126,6 +132,10 @@ if [ "$PROGRAM_READONLY" = 0 ]; then
   link_stable config
   link_stable logs
 fi
+# The game's own log (thps_p8_NNN.log) goes to the same folder in both modes. Without this the SDK writes
+# <program dir>/logs: the link above in an installed copy, but the AppImage's read-only mount has no link and
+# no room, so it wrote no log file at all. Passed through `env` on the game's side of gamescope like the rest.
+export THPS_P8_LOG_DIR="$LAUNCHER_STATE/logs"
 
 # One-time COPY-ONLY adoption of the pre-XDG Deck layout, <install root>/userdata/. Guarded by
 # a marker written only after the copy succeeded; the source is never modified or deleted (a
@@ -261,10 +271,46 @@ case "${THPS_P8_GAMESCOPE:-auto}" in
      fi ;;
 esac
 
+# The nested gamescope's window is the one the desktop sees, and it says app id "gamescope" with no
+# icon. Plasma's task manager maps a window it cannot match by app id to a desktop entry through the
+# window process's environment: BAMF_DESKTOP_FILE_HINT names the entry (the installed copy's, written
+# by install.sh), and an AppImage's APPDIR (set by its runtime) holds project8native.desktop and .png.
+APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+if [ "${#WRAP[@]}" -gt 0 ] && [ "$PROGRAM_READONLY" = 0 ] && [ -z "${BAMF_DESKTOP_FILE_HINT:-}" ] &&
+   [ -f "$APPS_DIR/thps-p8.desktop" ]; then
+  export BAMF_DESKTOP_FILE_HINT="$APPS_DIR/thps-p8.desktop"
+fi
+# Launched straight onto the desktop compositor (no gamescope, e.g. a desktop without one): our own SDL windows
+# are the visible ones, and their app id names the installed entry (SDL reads SDL_APP_ID from the environment).
+if [ "${#WRAP[@]}" -eq 0 ] && ! in_gamescope && [ -z "${SDL_APP_ID:-}" ]; then
+  export SDL_APP_ID=thps-p8
+fi
+
+# Desktop Mode under OUR gamescope: the launcher's Open folder buttons work there (the desktop's file
+# manager is reachable over the session bus, which gamescope leaves alone), while in Game Mode's gamescope a
+# file manager would open where nobody can see it. The launcher cannot tell the two apart (both set
+# GAMESCOPE_WAYLAND_DISPLAY), so the wrapper says which: THPS_P8_DESKTOP_SESSION=1 only when it added the
+# gamescope itself, outside any other. Inside, gamescope points DISPLAY at its own Xwayland, unsets
+# WAYLAND_DISPLAY and sets XDG_CURRENT_DESKTOP=gamescope, so the desktop's values are saved here for the
+# launcher's xdg-open fallback (a file manager started with gamescope's would open inside its window).
+# Always passed through `env`, empty when not wrapping, so an inherited value never leaks into Game Mode.
+DESKTOP_SESSION=
+OUTER_DISPLAY='' OUTER_WAYLAND_DISPLAY='' OUTER_XDG_CURRENT_DESKTOP='' OUTER_XDG_SESSION_TYPE=''
+if [ "${#WRAP[@]}" -gt 0 ] && ! in_gamescope; then
+  DESKTOP_SESSION=1
+  OUTER_DISPLAY="${DISPLAY:-}"
+  OUTER_WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}"
+  OUTER_XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-}"
+  OUTER_XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-}"
+fi
+
 run_launcher() {
   # The launcher execs thps_p8_launch itself on Play, so Steam keeps tracking
   # one process tree either way.
-  exec "${WRAP[@]}" env LD_LIBRARY_PATH="$LD_LIBRARY_PATH" LD_PRELOAD="$GAME_PRELOAD" ./thps_p8_gui \
+  exec "${WRAP[@]}" env LD_LIBRARY_PATH="$LD_LIBRARY_PATH" LD_PRELOAD="$GAME_PRELOAD" THPS_P8_LOG_DIR="$THPS_P8_LOG_DIR" \
+    THPS_P8_DESKTOP_SESSION="$DESKTOP_SESSION" THPS_P8_OUTER_DISPLAY="$OUTER_DISPLAY" \
+    THPS_P8_OUTER_WAYLAND_DISPLAY="$OUTER_WAYLAND_DISPLAY" THPS_P8_OUTER_XDG_CURRENT_DESKTOP="$OUTER_XDG_CURRENT_DESKTOP" \
+    THPS_P8_OUTER_XDG_SESSION_TYPE="$OUTER_XDG_SESSION_TYPE" ./thps_p8_gui \
     "${PROFILE_ARGS[@]}" -- "--cache_root=$CACHE_ROOT"
 }
 
@@ -308,7 +354,7 @@ case "$mode" in
     # like a crash, so that one status opens the launcher, whose Play screen does
     # the preparation. Every other status is passed through unchanged, and
     # termination signals are forwarded so Steam still stops the game.
-    "${WRAP[@]}" env LD_LIBRARY_PATH="$LD_LIBRARY_PATH" LD_PRELOAD="$GAME_PRELOAD" "${LAUNCH_ARGV[@]}" &
+    "${WRAP[@]}" env LD_LIBRARY_PATH="$LD_LIBRARY_PATH" LD_PRELOAD="$GAME_PRELOAD" THPS_P8_LOG_DIR="$THPS_P8_LOG_DIR" "${LAUNCH_ARGV[@]}" &
     game_pid=$!
     trap 'kill -TERM "$game_pid" 2>/dev/null' TERM INT HUP
     while :; do

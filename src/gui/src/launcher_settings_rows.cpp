@@ -72,6 +72,8 @@ std::optional<LauncherSettingAdapter> LauncherSettingAdapterFor(
   if (stable_id == "graphics.frame_pacing")
     return LauncherSettingAdapter::FramePacing;
   if (stable_id == "display.aspect") return LauncherSettingAdapter::Aspect;
+  if (stable_id == "graphics.movie_gap_hold")
+    return LauncherSettingAdapter::MovieGapHold;
   if (stable_id == "controls.gamepad_prompt_labels")
     return LauncherSettingAdapter::GamepadPromptLabels;
   if (stable_id == "launcher.ui_scale") return LauncherSettingAdapter::UiScale;

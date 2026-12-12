@@ -1,4 +1,4 @@
-"""Settings section flows, offscreen (plan M4).
+"""Settings section flows, offscreen.
 
 Drives the real thps_p8_gui (THPS_P8_GUI_TEST_HOOKS, SDL_VIDEODRIVER=offscreen)
 through the scripted M0 driver against a throwaway synthetic install whose
@@ -186,8 +186,8 @@ def test_native_stage_hides_rows_the_native_renderer_does_not_use():
     native = run('m4-native-rows', ENTER, stub=CLEAR,
                  files={'launch.args': driver.NATIVE_LAUNCH_ARGS})
     assert plain['steps'][-2]['rows'] == '10'
-    assert native['steps'][-2]['rows'] == '10', \
-        'Performance boost and Picture shape are not offered on a native stage; Aspect is'
+    assert native['steps'][-2]['rows'] == '11', \
+        'Performance boost and Picture shape are not offered on a native stage; Aspect and Smooth video transitions are'
     # Walking the native list never lands on a hidden row.
     walk = run('m4-native-walk', ENTER + ['nav:down'] * 5, stub=CLEAR,
                files={'launch.args': driver.NATIVE_LAUNCH_ARGS})
@@ -247,3 +247,26 @@ def test_aspect_is_native_only_and_maps_to_native_aspect():
     plain = run('m4-aspect-plain', ENTER + PLAY, stub=CLEAR, stub_other=RECORD_ARGV)
     assert not any(f.startswith('--native_aspect') for f in argv(plain))
     assert not any(s.get('sel') == 'display.aspect' for s in plain['steps'])
+
+
+def test_movie_gap_hold_is_native_only_defaults_on_and_off_is_the_original_game():
+    # Native stage rows: size, monitor, mode, aspect, frame pacing, smooth video transitions (6th).
+    default = run('m4-gap-default', ENTER + PLAY, stub=CLEAR, stub_other=RECORD_ARGV,
+                  files={'launch.args': driver.NATIVE_LAUNCH_ARGS})
+    assert requested(default) == {}
+    flags = argv(default)
+    assert '--native_movie_gap_hold=true' in flags and \
+        sum(f.startswith('--native_movie_gap_hold=') for f in flags) == 1, 'the hold is the native default'
+    off = run('m4-gap-off', ENTER + ['nav:down'] * 5 + ['press:a', 'wait:2'] + PLAY,
+              stub=CLEAR, stub_other=RECORD_ARGV, files={'launch.args': driver.NATIVE_LAUNCH_ARGS})
+    assert requested(off) == {'graphics.movie_gap_hold': 'false'}
+    assert any(s.get('sel') == 'graphics.movie_gap_hold' for s in off['steps'])
+    flags = argv(off)
+    assert '--native_movie_gap_hold=false' in flags and '--native_movie_gap_hold=true' not in flags
+    back = run('m4-gap-back', ENTER + ['nav:down'] * 5 + ['press:a', 'wait:2', 'press:a', 'wait:2'],
+               stub=CLEAR, files={'launch.args': driver.NATIVE_LAUNCH_ARGS})
+    assert requested(back) == {}, 'On is the default: the key is erased'
+    # The emulated stage never shows the row and never gets the flag.
+    plain = run('m4-gap-plain', ENTER + PLAY, stub=CLEAR, stub_other=RECORD_ARGV)
+    assert not any(f.startswith('--native_movie_gap_hold') for f in argv(plain))
+    assert not any(s.get('sel') == 'graphics.movie_gap_hold' for s in plain['steps'])

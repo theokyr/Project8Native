@@ -24,6 +24,7 @@ enum class LauncherSettingAdapter {
   GamepadPromptLabels,
   FramePacing,
   Aspect,
+  MovieGapHold,
   UiScale,
   HighContrast,
   ReduceMotion,

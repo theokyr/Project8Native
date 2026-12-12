@@ -248,6 +248,7 @@ const char* NavModalName(NavModal modal) noexcept {
     case NavModal::StopPreparing: return "stop_preparing";
     case NavModal::ValuePicker: return "value_picker";
     case NavModal::QuitLauncher: return "quit_launcher";
+    case NavModal::RemoveOldGraphics: return "remove_old_graphics";
   }
   return "?";
 }
@@ -330,7 +331,7 @@ std::vector<PromptAction> PromptActionsFor(NavScreenId screen, PromptRole role,
     actions.push_back({PromptButton::X, PromptLabel::Reset, std::nullopt});
     actions.push_back({PromptButton::Y, PromptLabel::Help, std::nullopt});
   }
-  // Profiles and Help explain themselves on Y (plan M6).
+  // Profiles and Help explain themselves on Y.
   if (screen == NavScreenId::Profiles || screen == NavScreenId::Help)
     actions.push_back({PromptButton::Y, PromptLabel::Help, std::nullopt});
 

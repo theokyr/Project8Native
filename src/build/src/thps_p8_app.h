@@ -60,6 +60,7 @@ extern "C" int __llvm_profile_write_file(void) __attribute__((weak));
 #endif
 #include "build_identity.h"
 #include "native_retail_clear_runtime.h"
+#include "unplanned_exit_guard.h"
 // Unconditional: `NativeTitleOutputCaptureCohort` below is used by the published-output capture
 // hook, which is not a UI-geometry diagnostic. Only the include was guarded, so building with
 // `THPS_UI_GEOMETRY_DIAGNOSTICS` off failed on a use of a function whose definition was never
@@ -333,7 +334,21 @@ class ThpsP8App : public rex::ReXApp {
   // a runtime, renderer, game data, or player profile existing yet.
 #if !defined(THPS_P8_SDK_UPSTREAM)
   void OnPostInitLogging() override { LogIdentity(); }
+  void OnConfigureLogging(rex::LogConfig& config) override {
+    if (const auto dir = ThpsP8LogDirFromEnvironment(); !dir.empty()) config.log_dir = dir;
+  }
 #endif
+  // THPS_P8_LOG_DIR: the folder the run's thps_p8_NNN.log goes to, set by thps-p8-run to the player's user-data
+  // logs folder. Without it the SDK writes <executable dir>/logs, which an installed copy links to that same folder
+  // and which the AppImage's read-only mount cannot hold (no log file at all). Upstream sets it on the title layer, so a
+  // log folder from the config file or the command line still wins.
+  static std::filesystem::path ThpsP8LogDirFromEnvironment() {
+    const char* dir = std::getenv("THPS_P8_LOG_DIR");
+    if (!dir || !*dir) return {};
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    return std::filesystem::path(dir);
+  }
   void LogIdentity() {
 #if defined(THPS_TITLE_STATE_DIAGNOSTICS)
     (void)thps8::main_loop_lifetime::ResetCapture();
@@ -522,6 +537,19 @@ class ThpsP8App : public rex::ReXApp {
       // Windows: the SDK's SDL window is an HWND (NativeWindow::window), which the presenter's Win32 path takes as is.
       else if (window->type == rex::NativeWindow::Type::kWin32) {
         native_window = window->window;
+      }
+#endif
+#if defined(__linux__)
+      // The project mark on the game's own window: the titlebar and task bar icon of a launch straight onto a desktop
+      // compositor where no desktop entry claims the window (inside a gamescope the nested window is gamescope's, and
+      // thps-p8-run names the entry instead). The launcher's 64 px BMP beside the executable; best effort.
+      if (window->sdl != nullptr) {
+        if (const char* base = SDL_GetBasePath()) {
+          if (SDL_Surface* icon = SDL_LoadBMP((std::string(base) + "assets/ui/icon.bmp").c_str())) {
+            SDL_SetWindowIcon(static_cast<SDL_Window*>(window->sdl), icon);
+            SDL_DestroySurface(icon);
+          }
+        }
       }
 #endif
     }
@@ -744,6 +772,9 @@ class ThpsP8App : public rex::ReXApp {
     // Let same-user tools (gdb PC sampler) attach under yama ptrace_scope=1.
     prctl(PR_SET_PTRACER, (unsigned long)-1, 0, 0, 0);
     StartRuntimeTerminationWatcher();
+    // From here a library's exit() (libX11 when the display goes away: Desktop Mode's nested gamescope window closed)
+    // must not run the static destructors under the running title. unplanned_exit_guard.h.
+    ArmUnplannedExitGuard();
 #endif
     std::string csv_path = REXCVAR_QUERY(std::string, perf_log_csv);
     if (!csv_path.empty()) {
@@ -1112,6 +1143,10 @@ class ThpsP8App : public rex::ReXApp {
     // graphics system, which with no driver runs no thread and does no work.
     if (auto set = settings.SetText(rex::SettingLayer::kTitle, "gpu.driver", "none"); !set) {
       REXLOG_WARN("thps_p8: gpu.driver not set: {}", set.error().GetDescription());
+    }
+    if (const auto dir = ThpsP8LogDirFromEnvironment(); !dir.empty()) {
+      if (auto set = settings.SetText(rex::SettingLayer::kTitle, "app.log_root", dir.string()); !set)
+        REXLOG_WARN("thps_p8: app.log_root not set: {}", set.error().GetDescription());
     }
     // The fork's log line, "[YYYY-MM-DD HH:MM:SS.mmm] [level] [logger] [tNNN] msg", so log-reading tools
     // read an upstream run.log without conversion. Title layer: a config file or --log.pattern still overrides.
@@ -1837,6 +1872,39 @@ class ThpsP8App : public rex::ReXApp {
   }
 
 #if defined(__linux__)
+  void ArmUnplannedExitGuard() {
+    thps::unplanned_exit::Hooks hooks;
+    hooks.context = this;
+    // The SIGTERM path: the watcher queues title termination on the UI thread, which ends in OnTitleStopping.
+    hooks.request_orderly_stop = [](void* context) {
+      auto& app = *static_cast<ThpsP8App*>(context);
+      if (!app.runtime_termination_watcher_active_.load(std::memory_order_acquire)) return false;
+      if (g_thps_p8_cooperative_terminate_state.load(std::memory_order_acquire) ==
+          ThpsP8CooperativeTerminateState::Canceled)
+        return false;
+      g_thps_p8_cooperative_terminate = 1;
+      return true;
+    };
+    hooks.on_orderly_thread = [](void* context) {
+#if defined(THPS_P8_SDK_UPSTREAM)
+      return static_cast<ThpsP8App*>(context)->GetUI().IsUIThread();
+#else
+      (void)context;
+      return false;
+#endif
+    };
+    hooks.log = [](void*, const char* line) {
+      try { REXLOG_WARN("{}", line); }
+      catch (...) {}
+    };
+    hooks.flush = [](void*) {
+      thps::async_io::Writer::Get().DrainAndGoSynchronous();
+      try { rex::FlushLogging(); }
+      catch (...) {}
+    };
+    thps::unplanned_exit::Arm(hooks);
+  }
+
   void StartRuntimeTerminationWatcher() {
     runtime_termination_watcher_active_.store(true,
                                               std::memory_order_release);

@@ -31,8 +31,7 @@ would from the same saved settings. If that cannot be built, or the graphics are
 stale after an update, supervisor exit 78), it opens the launcher instead.
 
 `install-deck.sh` is the **developer** path: it installs only the wrapper and entries over a
-tree already staged by `deck_promote.sh` / `make deck-deploy` (those dev stages live in the same
-root and are never touched by `install.sh`).
+program tree already in the install root (`install.sh` never touches such trees).
 
 ## AppImage
 
@@ -40,8 +39,8 @@ root and are never touched by `install.sh`).
 files in one file (`tools/make_appimage.py`, `../appimage/`). Its `AppRun` runs this wrapper against the
 read-only mount (`THPS_P8_PROGRAM_DIR`): no `config/`, `logs/` or `game` links are made there; the
 launcher gets `--install-metadata-root=<user data>` and `--disc-search-dir=<folder holding the
-.AppImage>`, whose disc images the first run offers. Disc copy and data are shared with an installed
-copy. Nothing is installed and there is no update check: replace the file at the same path to update,
+.AppImage>`, whose disc images the first run offers. The game logs to the user-data `logs/` folder
+(`THPS_P8_LOG_DIR`). Disc copy and data are shared with an installed copy. Nothing is installed and there is no update check: replace the file at the same path to update,
 or keep each version as its own file; nothing assumes one path.
 `Project8Native.AppImage game` is `thps-p8-run game`.
 

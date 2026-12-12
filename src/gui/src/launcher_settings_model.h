@@ -49,8 +49,11 @@ class LauncherSettingsModel {
   // "fill", "letterbox" or "stretch" (native_aspect); unset follows the schema default.
   [[nodiscard]] std::string aspect() const;
   [[nodiscard]] static std::string AspectDefault();
+  // native_movie_gap_hold: true (the default) holds the last frame over the
+  // black frame between two movies; false is the original game's behaviour.
+  [[nodiscard]] bool movie_gap_hold() const;
   [[nodiscard]] std::optional<std::string> gamepad_prompt_labels() const;
-  // Launcher presentation (plan 2.8): text size 100/130/150, high contrast and
+  // Launcher presentation: text size 100/130/150, high contrast and
   // reduce motion. Absent means 100 / off. Applied immediately.
   [[nodiscard]] int ui_scale_percent() const;
   [[nodiscard]] bool high_contrast() const;
@@ -84,7 +87,7 @@ class LauncherSettingsModel {
                                                    bool current) const;
   [[nodiscard]] ModelEditResult SeedDeckDefaults() const;
 
-  // --- v1 Settings (plan M4) -------------------------------------------------
+  // --- v1 Settings -------------------------------------------------
   // The ordered values a row can take. `nullopt` means "the key is absent": the
   // schema's own default (Game default, Automatic, On, Preserve aspect). The
   // first entry is always `nullopt` except for two-state rows whose other state

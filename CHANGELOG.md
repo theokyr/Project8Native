@@ -1,11 +1,29 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-beta4: fixes
 
+All platforms unless marked. **Prepare graphics** runs once after updating.
+
+- Suburbia's koi pond shows the wake behind the skater and the ripples
+  around a skater standing in it again; the backyard pool and fountain ripple
+  too (#22).
+- The world no longer disappears near the camera in the pause menu, some NPC
+  dialogues and the map (#20).
+- No black or stale frames between menu screens and videos. New launcher
+  setting **Smooth video transitions** (On): Off keeps the original game's
+  black frame between two videos.
+- **Help > Where are my files?** has **Open folder** buttons, a **Game logs**
+  row and **Old graphics files**: after an update, graphics prepared for
+  versions you no longer use can be removed (it asks first).
+- Several versions can be kept side by side: they share the disc copy, saves
+  and settings, and each finds its own prepared graphics.
 - Linux / Steam Deck: `Project8Native-<version>-linux-x86_64.AppImage`, one
   file with nothing to install, beside the archive (#21). Recommended on
   SteamOS. A disc image in the same folder as the AppImage is offered on the
-  first start. Update by replacing the file.
+  first start. Update by replacing the file, or keep each version as its own
+  file.
+- Linux / Steam Deck: closing the game window in Desktop Mode no longer
+  crashes; the windows show the project's icon.
 - Setup offers every supported disc image it finds, not only the first.
 - When no system file picker is available, the launcher says so instead of
   doing nothing.

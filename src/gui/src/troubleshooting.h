@@ -1,4 +1,4 @@
-// The Troubleshooting list (plan M6, Help section): the common problems from
+// The Troubleshooting list: the common problems from
 // KNOWN_ISSUES.md / REPORTING.md, each with exactly one action. Pure: what the
 // launcher knows goes in, an ordered list of rows comes out; the app maps an
 // action to the screen or modal that already does that job.

@@ -345,28 +345,51 @@ void TestStaleKeysAndCleanup() {
   NativeTranslationSession session(f.config);
   Check(RunOnce(session).state == PrepareState::Succeeded, "first set");
   const std::string first_key = session.evaluation().key;
+  const std::string recipe_v1 = Slurp(f.config.recipe);
 
   // The shipped recipe changes (an update): the key moves, the old set is stale.
-  Write(f.config.recipe, Slurp(f.config.recipe) + "00000000000000aa\t0000000000000002\t-1\n");
+  Write(f.config.recipe, recipe_v1 + "00000000000000aa\t0000000000000002\t-1\n");
   const auto& e = session.Evaluate();
   Check(e.status == TranslationStatus::Stale, "changed recipe makes the selected set Stale");
   Check(e.key != first_key && e.active_key == first_key, "keys differ");
   Check(RunOnce(session).state == PrepareState::Succeeded, "second set");
   const std::string second_key = session.evaluation().key;
-  Check(session.Evaluate().status == TranslationStatus::Ready && session.evaluation().active_key == second_key,
-        "the new set is active");
+  Check(session.Evaluate().status == TranslationStatus::Ready && session.evaluation().set_ready &&
+            session.evaluation().set_dir == nt::SetDirectory(f.config.store, second_key),
+        "the new set is Ready, found by its key");
+  Check(nt::ReadActiveKey(f.config.store) == first_key,
+        "the older version's valid selection is left in active.json (side by side)");
   Check(fs::is_directory(nt::SetDirectory(f.config.store, first_key)), "the old set is left in place");
+
+  // Side by side: the older version (the first recipe) runs again. Its set is still
+  // there, so it is Ready at once: nothing is re-prepared, nothing re-selected.
+  fs::remove(f.RanMarker());
+  Write(f.config.recipe, recipe_v1);
+  NativeTranslationSession older(f.config);
+  Check(older.Evaluate().status == TranslationStatus::Ready && older.evaluation().key == first_key,
+        "switching back to the older version finds its own set Ready");
+  Write(f.config.recipe, recipe_v1 + "00000000000000aa\t0000000000000002\t-1\n");
+  Check(session.Evaluate().status == TranslationStatus::Ready && session.evaluation().key == second_key,
+        "and switching forward again finds the newer set Ready");
+  Check(!fs::exists(f.RanMarker()), "...with no tool run either way");
+
   const auto stale = thps::ListStaleSets(f.config.store, second_key);
   Check(stale.size() == 1 && stale[0] == first_key, "only the old key is listed as stale");
   Check(thps::RemoveStaleSets(f.config.store, second_key) == 1, "cleanup removes it");
   Check(!fs::exists(nt::SetDirectory(f.config.store, first_key)) && fs::is_directory(nt::SetDirectory(f.config.store, second_key)),
         "cleanup keeps the active set");
+  // The selector now names a removed set: the next publish replaces it.
+  Check(session.Evaluate().status == TranslationStatus::Ready, "the kept set is still Ready");
 
   // Translator or game-data changes move the key too.
   f.SetStub("ok", 0);
   Write(f.config.translator, Slurp(f.config.translator) + "# new build\n");
   ::chmod(f.config.translator.c_str(), 0755);
-  Check(session.Evaluate().status == TranslationStatus::Stale, "a new translator build is Stale");
+  Check(session.Evaluate().status != TranslationStatus::Ready, "a new translator build needs its own set");
+  Check(RunOnce(session).state == PrepareState::Succeeded, "third set");
+  Check(nt::ReadActiveKey(f.config.store) == session.evaluation().key,
+        "a selector naming no valid set is replaced by the new one");
+  Check(session.Evaluate().status == TranslationStatus::Ready, "third set Ready");
   Write(f.config.game_data / "FXFILES" / "MaterialLibrary.bin.xen", "different disc\n");
   Check(session.Evaluate().status == TranslationStatus::Stale, "different game data is Stale");
 }
@@ -487,12 +510,15 @@ void TestAdoptAfterCrashBeforePublish() {
   NativeTranslationSession session(f.config);
   RunOnce(session);
   fs::remove(f.config.store / nt::kActiveName);  // died between rename and publish
-  Check(session.Evaluate().status == TranslationStatus::Needed, "an unselected set is Needed");
+  Check(session.Evaluate().status == TranslationStatus::Ready,
+        "a valid set is found by its key, selected or not (its receipt is written last)");
   fs::remove(f.RanMarker());
   const auto snap = RunOnce(session);
   Check(snap.state == PrepareState::Succeeded && snap.adopted, "the existing valid set is adopted");
   Check(!fs::exists(f.RanMarker()), "...without running the tool");
-  Check(session.Evaluate().status == TranslationStatus::Ready, "and selected");
+  Check(session.Evaluate().status == TranslationStatus::Ready &&
+            nt::ReadActiveKey(f.config.store) == session.evaluation().key,
+        "and selected, since nothing valid was");
 }
 
 void TestCancel() {

@@ -35,7 +35,7 @@ enum class NavPushed : std::uint8_t {
   ProfileDetail,
   DiscBrowser,
   ShaderReview,
-  HelpTopic,  // Help > controls and "what does this do" (plan M6)
+  HelpTopic,  // Help > controls and "what does this do"
   Files,           // Help > Where are my files?
   Troubleshooting, // Help > Troubleshooting
 };
@@ -47,12 +47,13 @@ enum class NavModal : std::uint8_t {
   ResetSettings,
   LaunchProblem,
   ShaderConsent,
-  ValuePicker,  // Settings: pick one value of a row from a list (plan M4)
+  ValuePicker,  // Settings: pick one value of a row from a list
   StopPreparing,  // the graphics preparation is running; B asks, never stops
-  QuitLauncher,   // "Not now" on the welcome step asks before it leaves (plan M6)
+  QuitLauncher,   // "Not now" on the welcome step asks before it leaves
+  RemoveOldGraphics,  // Where are my files? > Old graphics files: Remove asks first
 };
 
-// Recovery is the pre-title settings incident (plan M6): no tabs, nothing to
+// Recovery is the pre-title settings incident: no tabs, nothing to
 // push, and Back is not a way out of it.
 enum class NavMode : std::uint8_t { Setup = 0, Shell, Recovery };
 

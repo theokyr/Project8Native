@@ -1,4 +1,4 @@
-// The v1 Settings view model and its RML (plan M4). Pure: no RmlUi, no SDL, no
+// The v1 Settings view model and its RML. Pure: no RmlUi, no SDL, no
 // clock. It joins four things the launcher already owns -
 //
 //   * the composed schema rows (ComposeLauncherSettingsRows: which rows exist

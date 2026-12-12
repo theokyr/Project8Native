@@ -1,5 +1,5 @@
 <partial>
-	<!-- First-launch graphics preparation (native stage, plan M5). Not a
+	<!-- First-launch graphics preparation (native stage). Not a
 	     document: LauncherApp reads this file and mounts everything between the
 	     <partial> tags into #shell_prepare of shell.rml, then drives it from the
 	     NativeTranslationSession snapshot (consent / running / failed / blocked).

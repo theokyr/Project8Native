@@ -1,6 +1,7 @@
 // "Where are my files?": rows come only from the resolver's own paths; Open
 // folder needs the environment's yes AND an existing folder; the cache row
-// exists only where the launcher passes --cache_root.
+// exists only where the launcher passes --cache_root; the game's own logs are a
+// row apart from the launcher's, unless both are one folder.
 
 #include <unistd.h>
 
@@ -8,6 +9,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 #include <string>
 
@@ -54,7 +56,8 @@ void ExplicitXdgLayout() {
                                 "/data/p8/native-translations/abc123", "/opt/p8",
                                 "/data/p8/profiles/default/config"},
                                {"/data/p8/profiles/default/config/settings.toml"});
-  const auto rows = thps::BuildFileLocations(paths, set, /*env_can_open=*/true, probe);
+  const fs::path game_logs = "/data/p8/logs";
+  const auto rows = thps::BuildFileLocations(paths, set, game_logs, /*env_can_open=*/true, probe);
 
   const auto* data = Find(rows, "data");
   Check(data && data->path == paths.shared_user_data_root(), "data row is the resolver's shared root");
@@ -78,6 +81,12 @@ void ExplicitXdgLayout() {
         "the cache row exists, is safe, and offers no Open while it has not been created");
   const auto* logs = Find(rows, "logs");
   Check(logs && logs->path == paths.diagnostics_root(), "logs are the diagnostics root");
+  const auto* game_log_row = Find(rows, "game_logs");
+  Check(game_log_row && game_log_row->path == game_logs && !game_log_row->exists &&
+            !game_log_row->can_open && game_log_row->safety == thps::FileSafety::Safe,
+        "the game's logs are their own row, safe to delete, with no Open until they exist");
+  Check(game_log_row && logs && game_log_row + 1 == logs,
+        "the game's logs come just before the launcher's");
   const auto* reports = Find(rows, "reports");
   Check(reports && reports->path == paths.diagnostics_root() / "support",
         "reports are where ExportSupportReport writes");
@@ -87,9 +96,9 @@ void ExplicitXdgLayout() {
   const auto* install = Find(rows, "install");
   Check(install && install->path == paths.program_root() && !install->inside_install,
         "the install folder is the program root");
-  Check(rows.size() == 9, "nine rows on a native explicit-root layout");
+  Check(rows.size() == 10, "ten rows on a native explicit-root layout");
 
-  const auto closed = thps::BuildFileLocations(paths, set, /*env_can_open=*/false, probe);
+  const auto closed = thps::BuildFileLocations(paths, set, game_logs, /*env_can_open=*/false, probe);
   bool any_open = false;
   for (const auto& row : closed) any_open = any_open || row.can_open;
   Check(!any_open, "no row offers Open folder when the environment cannot open folders");
@@ -101,8 +110,9 @@ void PortableLayoutHasNoCacheRowAndFlagsTheInstall() {
   thps::ProfilePathRequest request;
   request.program_root = "/opt/fixture/p8";
   const auto paths = thps::ResolveProfilePaths(request);
-  const auto rows = thps::BuildFileLocations(paths, {}, true, FakeProbe({"/opt/fixture/p8"}));
+  const auto rows = thps::BuildFileLocations(paths, {}, {}, true, FakeProbe({"/opt/fixture/p8"}));
   Check(!Find(rows, "cache"), "no --cache_root, so no cache row");
+  Check(!Find(rows, "game_logs") && Find(rows, "logs"), "no game log folder given, no game_logs row");
   Check(!Find(rows, "graphics"), "no graphics step, no graphics row");
   const auto* data = Find(rows, "data");
   Check(data && data->inside_install && data->path == paths.shared_user_data_root(),
@@ -115,10 +125,57 @@ void TrailingSeparatorIsDropped() {
   thps::ProfilePathRequest request;
   request.program_root = "/opt/fixture/p8/";
   const auto paths = thps::ResolveProfilePaths(request);
-  const auto rows = thps::BuildFileLocations(paths, {}, true, FakeProbe({"/opt/fixture/p8"}));
+  const auto rows = thps::BuildFileLocations(paths, {}, {}, true, FakeProbe({"/opt/fixture/p8"}));
   const auto* install = Find(rows, "install");
   Check(install && install->path.string() == "/opt/fixture/p8" && install->can_open,
         "the install folder is shown without a trailing slash and still opens");
+}
+
+thps::EnvLookup Env(std::map<std::string, std::string> vars) {
+  return [vars = std::move(vars)](const char* name) -> const char* {
+    const auto it = vars.find(name);
+    return it == vars.end() ? nullptr : it->second.c_str();
+  };
+}
+
+void GameLogFolder() {
+  thps::ProfilePathRequest request;
+  request.program_root = "/opt/p8";
+  request.profiles_root = "/data/p8/profiles";
+  const auto paths = thps::ResolveProfilePaths(request);
+  Check(thps::GameLogDir(paths, Env({{"THPS_P8_LOG_DIR", "/data/p8/logs"}})) == "/data/p8/logs",
+        "THPS_P8_LOG_DIR (thps-p8-run's, which the game honours) is the authority");
+  Check(thps::GameLogDir(paths, Env({})) == fs::path("/opt/p8/logs"),
+        "without it, the SDK default: logs beside the game executable, the program root");
+  Check(thps::GameLogDir(paths, Env({{"THPS_P8_LOG_DIR", ""}})) == fs::path("/opt/p8/logs"),
+        "an empty THPS_P8_LOG_DIR does not count");
+  Check(thps::GameLogDir(paths, nullptr) == fs::path("/opt/p8/logs"), "an empty lookup is the default");
+
+  const auto probe = FakeProbe({"/data/p8/logs", "/data/p8/profiles/default/logs"});
+  const auto rows =
+      thps::BuildFileLocations(paths, {}, thps::GameLogDir(paths, Env({{"THPS_P8_LOG_DIR", "/data/p8/logs"}})),
+                               true, probe);
+  const auto* game_logs = Find(rows, "game_logs");
+  const auto* logs = Find(rows, "logs");
+  Check(game_logs && game_logs->exists && game_logs->can_open &&
+            game_logs->open_target == fs::path("/data/p8/logs"),
+        "an existing game log folder opens");
+  Check(logs && logs->path == fs::path("/data/p8/profiles/default/logs") && logs->can_open,
+        "the launcher's logs stay their own row");
+
+  // The portable layout: the profile root is the program root, so the launcher's
+  // logs folder IS the folder the game writes to. One row, the game's.
+  thps::ProfilePathRequest portable;
+  portable.program_root = "/opt/fixture/p8";
+  const auto portable_paths = thps::ResolveProfilePaths(portable);
+  const auto shared = thps::BuildFileLocations(
+      portable_paths, {}, thps::GameLogDir(portable_paths, Env({})), true,
+      FakeProbe({"/opt/fixture/p8", "/opt/fixture/p8/logs"}));
+  Check(Find(shared, "game_logs") && !Find(shared, "logs"),
+        "one folder, one row: game_logs, no duplicate launcher logs row");
+  const auto trailing = thps::BuildFileLocations(portable_paths, {}, "/opt/fixture/p8/logs/", true,
+                                                 FakeProbe({"/opt/fixture/p8"}));
+  Check(!Find(trailing, "logs"), "a trailing separator is still the same folder");
 }
 
 void PathInside() {
@@ -180,6 +237,7 @@ int main() {
   ExplicitXdgLayout();
   PortableLayoutHasNoCacheRowAndFlagsTheInstall();
   TrailingSeparatorIsDropped();
+  GameLogFolder();
   PathInside();
   DirectoryBytesCountsRegularFilesOnly();
   TroubleRows();
