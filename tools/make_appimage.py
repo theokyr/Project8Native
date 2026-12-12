@@ -3,7 +3,8 @@
 
 The AppImage carries exactly the archive's program files (checked against its FILES.sha256), plus the AppImage entry files from
 src/dist/appimage: AppRun (runs install/thps-p8-run against the read-only mount), project8native.desktop, the icon (a copy of
-install/icon.png) and .DirIcon. It is a type 2 AppImage: the pinned static runtime (no libfuse2 needed) followed by a zstd squashfs.
+install/icon.png), .DirIcon (a link to it) and the same icon at usr/share/icons/hicolor/256x256/apps/project8native.png, where the
+AppImage desktop-integration spec (and tools that follow it) look. Identical files: the squashfs stores the bytes once. It is a type 2 AppImage: the pinned static runtime (no libfuse2 needed) followed by a zstd squashfs.
 No update information is embedded: the launcher makes no network requests, and updating is replacing the file.
 
 Reproducible: the squashfs is made by the pinned squashfs-tools (tools/ci/squashfs_tools.sh) with every inode owned by
@@ -34,7 +35,8 @@ HERE = Path(__file__).resolve().parent
 DIST = next((d for d in (HERE.parent / "dist" / "appimage", HERE.parent / "src" / "dist" / "appimage") if d.is_dir()),
             HERE.parent / "dist" / "appimage")
 TOOLS = Path(os.environ.get("APPIMAGE_TOOLS") or Path.home() / ".cache" / "project8native-appimage-tools")
-ENTRY_FILES = ("AppRun", "project8native.desktop", "project8native.png", ".DirIcon")
+HICOLOR_ICON = "usr/share/icons/hicolor/256x256/apps/project8native.png"
+ENTRY_FILES = ("AppRun", "project8native.desktop", "project8native.png", ".DirIcon", "usr")
 SQUASHFS_OPTIONS = ["-noappend", "-comp", "zstd", "-Xcompression-level", "19", "-b", "1M", "-all-root", "-no-xattrs",
                     "-reproducible", "-no-progress", "-quiet"]
 
@@ -166,6 +168,9 @@ def add_entry_files(root: Path, dist: Path) -> None:
     shutil.copyfile(root / "install" / "icon.png", root / "project8native.png")
     os.chmod(root / "project8native.png", 0o644)
     os.symlink("project8native.png", root / ".DirIcon")
+    (root / HICOLOR_ICON).parent.mkdir(parents=True)
+    shutil.copyfile(root / "install" / "icon.png", root / HICOLOR_ICON)
+    os.chmod(root / HICOLOR_ICON, 0o644)
     for dirpath, dirnames, _ in os.walk(root):
         for d in dirnames:
             os.chmod(Path(dirpath) / d, 0o755)

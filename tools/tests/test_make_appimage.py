@@ -84,7 +84,7 @@ def test_two_builds_are_identical_and_hold_the_program_files(tmp_path: Path):
                              capture_output=True, text=True, check=True, env={**os.environ, "TZ": "UTC"}).stdout
     names = {line.split()[-1] if "->" not in line else line.split()[-3] for line in listing.splitlines() if "squashfs-root" in line}
     for rel in ("AppRun", "project8native.desktop", "project8native.png", ".DirIcon", "thps_p8_gui", "install/thps-p8-run",
-                "FILES.sha256", "libx.so"):
+                "FILES.sha256", "libx.so", "usr/share/icons/hicolor/256x256/apps/project8native.png"):
         assert f"squashfs-root/{rel}" in names, rel
     assert " 0/0 " in listing and "2026-12-10 22:07" in listing  # root-owned, time stamps = the archive's
 
