@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Request a feature or give feedback
+    url: https://github.com/theokyr/Project8Native/discussions/new?category=ideas
+    about: Post it under Discussions > Ideas, or upvote one that is already there.
+  - name: Ask a question
+    url: https://github.com/theokyr/Project8Native/discussions/new?category=q-a
+    about: Setup and how-to questions go under Discussions > Q&A.
   - name: Adding support for another release of the disc
     url: https://github.com/theokyr/Project8Native/blob/main/docs/SETUP.md
     about: >

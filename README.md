@@ -100,6 +100,12 @@ Deck, about a minute on an M1.
 
 Full list: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 
+## Feedback
+
+- Bugs: [open an issue](https://github.com/theokyr/Project8Native/issues/new/choose).
+- Feature requests: [Discussions > Ideas](https://github.com/theokyr/Project8Native/discussions/categories/ideas).
+- Questions: [Discussions > Q&A](https://github.com/theokyr/Project8Native/discussions/categories/q-a).
+
 ## Documentation
 
 | | |

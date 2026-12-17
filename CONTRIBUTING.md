@@ -30,6 +30,10 @@ working or not. Use the Windows or bug report template.
 
 **Fixes.** See the open issues.
 
+**Feature requests and questions.** These go in
+[Discussions](https://github.com/theokyr/Project8Native/discussions), under
+Ideas and Q&A. Issues are for bugs and accepted work.
+
 ## Where your change lands
 
 `src/` is synchronised from the project's development
