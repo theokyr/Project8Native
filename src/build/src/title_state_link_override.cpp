@@ -84,6 +84,8 @@ REX_EXTERN(__imp__sub_820D7C08);
 #include "viewport_registry_membership_v59.h"
 #include "producer_allocator_capture_v63.h"
 #include "thp8_seed_guest_load.h"
+#include "native_exit.h"
+#include "native_exit_guest.h"
 #include "guest_call.h"
 #include "live_pc_sampler.h"
 #include "native_runtime_core.h"
@@ -2454,6 +2456,8 @@ extern "C" REX_FUNC(sub_822109A0) {
     // script's complete post-retail result remains authoritative.
     ctx=retail_result;
   }
+  // The native exit's row (native_exit.h): after the stock options pages are built.
+  thps::native_exit::AfterRunScript(key, ctx, base);
 }
 
 extern "C" REX_FUNC(sub_82228628) {
@@ -2468,6 +2472,8 @@ extern "C" REX_FUNC(sub_82228628) {
         event, target, entry_owner);
   }
   __imp__sub_82228628(ctx, base);
+  if (thps::native_exit::IsWatchedEvent(event, target))
+    thps::native_exit::AfterMenuEvent(event, target);
   if (!settings_candidate)
     return;
   const auto retail_result = ctx;

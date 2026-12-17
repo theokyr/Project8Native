@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <thread>
 
@@ -87,6 +88,12 @@ while [ $i -lt $N ]; do
     [ "$MODE" = exit4 ] && { rm -rf "$OUT"; echo "result error 4"; exit 4; }
     [ "$MODE" = sigkill ] && kill -9 $$
     [ "$MODE" = nores ] && exit 0
+    # The real tool's write failure: 4 MB into the store (a 2 MB tmpfs in the
+    # disk-full test fills; elsewhere it fits), exit 4 when a write fails.
+    if [ "$MODE" = fill ]; then
+      dd if=/dev/zero of="$OUT/fill" bs=65536 count=64 2>/dev/null || { rm -rf "$OUT"; echo "result error 4"; exit 4; }
+      rm -f "$OUT/fill"
+    fi
   fi
 done
 (cd "$OUT" && sha256sum translated_* | awk '{print $2"\t"$1}' | LC_ALL=C sort) > "$M"
@@ -559,6 +566,89 @@ void TestNoSpace() {
   Check(RunOnce(unknown).state == PrepareState::Succeeded, "unknown free space does not block");
 }
 
+// A disk that fills during the run (the up-front check passed): a write failure
+// or a tool that stopped without a result is "not enough disk space" in the
+// store's folder, never a tool failure.
+void TestDiskFullMidRun() {
+  for (const char* mode : {"exit4", "nores", "sigkill"}) {
+    Fixture f(std::string("diskfull-") + mode, mode);
+    auto calls = std::make_shared<int>(0);
+    f.config.free_space = [calls](const fs::path&) {
+      return ++*calls == 1 ? std::uint64_t{50} * 1000 * 1000 * 1000 : std::uint64_t{4} * 1000 * 1000;
+    };
+    NativeTranslationSession session(f.config);
+    const auto snap = RunOnce(session);
+    const std::string what = std::string("disk full mid-run (") + mode + "): ";
+    Check(snap.state == PrepareState::Failed && snap.failure == PrepareFailure::NoSpace,
+          (what + "reported as no space").c_str());
+    Check(snap.space_folder == f.config.store, (what + "names the store folder").c_str());
+    Check(snap.free_bytes == 4'000'000 && snap.needed_bytes > snap.free_bytes,
+          (what + "the numbers are the ones after the failure").c_str());
+    Check(fs::exists(f.RanMarker()), (what + "the tool ran").c_str());
+    Check(!fs::exists(f.config.store / nt::kActiveName), (what + "nothing is selected").c_str());
+  }
+  // With room left, a write failure stays a write failure, and names the folder.
+  Fixture f("diskfull-room", "exit4");
+  f.config.free_space = [](const fs::path&) { return std::uint64_t{50} * 1000 * 1000 * 1000; };
+  NativeTranslationSession session(f.config);
+  const auto snap = RunOnce(session);
+  Check(snap.failure == PrepareFailure::WriteError && snap.space_folder == f.config.store,
+        "a write failure with room left is a write error in the store folder");
+}
+
+// A real full disk: the store sits on a 2 MB tmpfs (tests/disk_full_tmpfs.sh
+// mounts it in a private mount namespace). The up-front check is told there is
+// room, so the tool's own write hits ENOSPC; what the player reads is decided by
+// the free space the session measures for real afterwards.
+void TestRealDiskFull(const char* root) {
+  Fixture f("real-diskfull", "fill");
+  f.config.store = fs::path(root) / nt::kStoreDirName;
+  auto calls = std::make_shared<int>(0);
+  f.config.free_space = [calls](const fs::path& p) {
+    return ++*calls == 1 ? std::uint64_t{50} * 1000 * 1000 * 1000 : thps::platform::FreeSpaceBytes(p);
+  };
+  // Fill the tmpfs to under the step's need first, as a nearly full disk is.
+  {
+    std::ofstream ballast(fs::path(root) / "ballast", std::ios::binary);
+    const std::string block(64 * 1024, '\0');
+    for (int i = 0; i < 16; ++i) ballast << block;  // 1 MB of 2
+  }
+  NativeTranslationSession session(f.config);
+  const auto snap = RunOnce(session);
+  Check(snap.state == PrepareState::Failed, "real ENOSPC: the run fails");
+  Check(snap.tool_exit == 4, "real ENOSPC: the tool's write failed (exit 4)");
+  Check(snap.failure == PrepareFailure::NoSpace, "real ENOSPC: reported as not enough disk space");
+  Check(snap.space_folder == f.config.store, "real ENOSPC: the store folder is named");
+  Check(snap.free_bytes > 0 && snap.free_bytes < snap.needed_bytes, "real ENOSPC: measured free space reported");
+  std::error_code ec;
+  fs::remove(fs::path(root) / "ballast", ec);
+}
+
+// The space check counts the pipeline cook on an install that cooks.
+void TestNoSpaceCountsTheCook() {
+  Fixture f("nospace-cook");
+  Write(f.install / "recipe" / "native-pipeline-recipe-v1.tsv",
+        "# comment\n# comment\n1\tkey-a\n1\tkey-b\n0\tkey-c\n");
+  Write(f.install / "translator" / "thps_p8_pipeline_cook", "#!/bin/sh\nexit 6\n");
+  ::chmod((f.install / "translator" / "thps_p8_pipeline_cook").c_str(), 0755);
+  f.config.cook = thps::pipeline_cook::DescribeCookInstall(f.install);
+  f.config.pipelines_store = f.root / "user" / thps::pipeline_cook::kStoreDirName;
+  Check(thps::EstimateCookBytes(f.config.cook) == 3 * thps::kBytesPerPipelineRow + thps::kCookMarginBytes,
+        "cook estimate: data rows at 48 KB plus the margin");
+  Check(thps::EstimatePrepareBytes(f.config) ==
+            thps::EstimateRequiredBytes(f.config.recipe) + thps::EstimateCookBytes(f.config.cook),
+        "the prepare estimate is the set plus the cook");
+  // Room for the set alone, not for the set and the cook.
+  const std::uint64_t room = thps::EstimateRequiredBytes(f.config.recipe) + 1000;
+  f.config.free_space = [room](const fs::path&) { return room; };
+  NativeTranslationSession session(f.config);
+  const auto snap = RunOnce(session);
+  Check(snap.state == PrepareState::Failed && snap.failure == PrepareFailure::NoSpace &&
+            snap.needed_bytes == thps::EstimatePrepareBytes(f.config) && snap.space_folder == f.config.store,
+        "the up-front check needs room for the set and the cook");
+  Check(!fs::exists(f.RanMarker()), "the tool never ran");
+}
+
 void TestSecondInstance() {
   Fixture f("second", "ok", 20);
   NativeTranslationSession first(f.config);
@@ -765,6 +855,16 @@ void TestPipelineCook() {
 }  // namespace
 
 int main() {
+  if (const char* tmpfs = std::getenv("THPS_P8_DISK_FULL_ROOT")) {
+    // tests/disk_full_tmpfs.sh: only the real ENOSPC case, on a 2 MB tmpfs.
+    TestRealDiskFull(tmpfs);
+    if (g_failures) {
+      std::cerr << g_failures << " check(s) failed\n";
+      return 1;
+    }
+    std::cout << "native_translation_session (real disk full): ok\n";
+    return 0;
+  }
   TestSha256();
   TestKey();
   TestReceipt();
@@ -780,6 +880,8 @@ int main() {
   TestAdoptAfterCrashBeforePublish();
   TestCancel();
   TestNoSpace();
+  TestDiskFullMidRun();
+  TestNoSpaceCountsTheCook();
   TestSecondInstance();
   TestCasConflict();
   TestActiveSelector();

@@ -1596,8 +1596,22 @@ void LauncherApp::CollectSupportPreview() {
             .out = result.out,
         };
       });
+  InitTranslation();
+  GraphicsPreflightSummary preflight;
+  if (graphics_preflight_.ran) {
+    const graphics_preflight::Capabilities& caps = graphics_preflight_.caps;
+    preflight.status = graphics_preflight_.passed ? GraphicsPreflightSummary::Status::Passed
+                                                  : GraphicsPreflightSummary::Status::Failed;
+    preflight.device = caps.device;
+    preflight.vendor_id = caps.vendor_id;
+    preflight.device_id = caps.device_id;
+    preflight.driver_version = caps.driver_version;
+    preflight.api_version = caps.api_version;
+    for (const graphics_preflight::Requirement r : graphics_preflight_.missing)
+      preflight.missing.push_back(graphics_preflight::RequirementId(r));
+  }
   support_report_preview_ = BuildSupportReportPreview(
-      paths_, settings_authority_.snapshot(), dump_probe);
+      paths_, settings_authority_.snapshot(), dump_probe, preflight);
   support_report_note_key_ = "launcher.support.note.ready";
 }
 
@@ -1870,7 +1884,8 @@ void LauncherApp::AfterInstall() {
   // player; nothing runs by itself).
   nav_.EnterShell(NavSection::Play);
   if (translation_) translation_->Evaluate();
-  const bool graphics = translation_required_ && translation_ && !TranslationGateOpen();
+  // Preparing graphics runs the translator, built for the same CPU level as the game: not on a CPU that lacks it.
+  const bool graphics = cpu_refusal_.empty() && translation_required_ && translation_ && !TranslationGateOpen();
   setup_chain_ = graphics;
   RefreshHomeState();
   if (graphics) {
@@ -2444,9 +2459,11 @@ void LauncherApp::RenderPlay() {
   const bool quick = state_ == State::kQuickStart;
   const bool starting = state_ == State::kStarting || quick;
   const bool checking = state_ == State::kChecking;
-  const bool blocked = state_ == State::kBlocked;
-  const bool debris = state_ == State::kDebris;
-  const bool ready = !checking && !blocked && !debris;  // Ready or Starting
+  // A CPU that cannot run the game outranks every other state: nothing it could clear would make Play work.
+  const bool cpu = !cpu_refusal_.empty();
+  const bool blocked = cpu || state_ == State::kBlocked;
+  const bool debris = !cpu && state_ == State::kDebris;
+  const bool ready = !cpu && !checking && !blocked && !debris;  // Ready or Starting
 
   // The Starting layer covers the whole shell and is independent of the section.
   SetVisible(shell_->GetElementById("shell_starting"), starting, "flex");
@@ -2479,6 +2496,7 @@ void LauncherApp::RenderPlay() {
                                : nullptr) {
     const char* key = starting ? "launcher.play.chip.starting"
                       : checking ? "launcher.play.chip.checking"
+                      : cpu ? "launcher.play.chip.unsupported"
                       : blocked ? "launcher.play.chip.blocked"
                       : debris ? "launcher.play.chip.debris"
                                : "launcher.play.chip.ready";
@@ -2495,7 +2513,7 @@ void LauncherApp::RenderPlay() {
   SetVisible(play, show, "flex");
   if (!show || !play_partial_mounted_) return;
 
-  const char* phase = checking ? "checking" : blocked ? "blocked"
+  const char* phase = cpu ? "unsupported" : checking ? "checking" : blocked ? "blocked"
                       : debris ? "debris" : "ready";
   SetDocumentText(shell_, "play_title",
                   localization_.Translate(std::string("launcher.play.hero.") + phase));
@@ -2515,15 +2533,17 @@ void LauncherApp::RenderPlay() {
     SetDocumentText(shell_, "play_problem_label",
                     localization_.Translate("launcher.play.banner.problem"));
     SetDocumentText(shell_, "play_problem_title",
-                    localization_.Translate(blocked ? "launcher.play.blocked.title"
-                                                    : "launcher.play.debris.title"));
+                    cpu ? cpu_refusal_
+                        : localization_.Translate(blocked ? "launcher.play.blocked.title"
+                                                          : "launcher.play.debris.title"));
     SetDocumentText(shell_, "play_problem_body",
                     localization_.Translate(
-                        blocked ? "launcher.play.blocked.body"
+                        cpu ? "launcher.play.unsupported.body"
+                        : blocked ? "launcher.play.blocked.body"
                         : play_cleaning_ ? "launcher.play.cleaning.body"
                                          : "launcher.play.debris.body"));
     SetDocumentText(shell_, "play_problem_poll",
-                    localization_.Translate("launcher.play.polling"));
+                    cpu ? std::string() : localization_.Translate("launcher.play.polling"));
   }
 
   // Primary: Play when it can be pressed, otherwise the reason it cannot.
@@ -2531,16 +2551,17 @@ void LauncherApp::RenderPlay() {
   SetDocumentText(shell_, "play_primary",
                   localization_.Translate(
                       ready ? "launcher.play.button.play"
+                      : cpu ? "launcher.play.button.unsupported"
                       : checking ? "launcher.play.button.checking"
                       : blocked ? "launcher.play.button.blocked"
                                 : "launcher.play.button.debris"));
   SetUsable(primary, ready);
 
   // Remedies, shown only for the problem they answer.
-  SetVisible(shell_->GetElementById("play_actions"), blocked || debris, "flex");
+  SetVisible(shell_->GetElementById("play_actions"), (blocked && !cpu) || debris, "flex");
   Rml::Element* stop = shell_->GetElementById("play_stop");
   Rml::Element* cleanup = shell_->GetElementById("play_cleanup");
-  SetVisible(stop, blocked, "block");
+  SetVisible(stop, blocked && !cpu, "block");
   SetVisible(cleanup, debris, "block");
   SetDocumentText(shell_, "play_stop",
                   localization_.Translate("launcher.play.action.stop"));
@@ -2578,7 +2599,12 @@ void LauncherApp::RenderPlay() {
   const bool prepare_notice = (ready || checking) && translation_required_ &&
                               translation_ && !TranslationGateOpen();
   SetVisible(shell_->GetElementById("play_prepare"), prepare_notice, "flex");
-  if (prepare_notice) {
+  if (prepare_notice && GraphicsBlocked()) {
+    SetDocumentText(shell_, "play_prepare_label",
+                    localization_.Translate("launcher.play.graphics.label"));
+    SetDocumentText(shell_, "play_prepare_body",
+                    localization_.Translate("launcher.play.graphics.body"));
+  } else if (prepare_notice) {
     SetDocumentText(shell_, "play_prepare_label",
                     localization_.Translate("launcher.play.prepare.label"));
     SetDocumentText(shell_, "play_prepare_body",
@@ -2669,6 +2695,7 @@ bool LauncherApp::TryQuickStart() {
   // on the Play section, the game is installed, nothing runs or needs cleaning, the
   // graphics set is prepared (or not required) and the launch argv builds.
   if (!shell_ || !settings_model_.quick_start() || user_input_seen_) return false;
+  if (!cpu_refusal_.empty()) return false;
   if (state_ != State::kReady || !IsInstalled()) return false;
   if (settings_recovery_gate_.unresolved()) return false;
   if (nav_.mode() != NavMode::Shell || nav_.section() != NavSection::Play ||
@@ -2733,6 +2760,11 @@ std::string LauncherApp::QuickStartBackGlyph() const {
 
 void LauncherApp::StartPlay() {
   if (!shell_) return;
+  if (!cpu_refusal_.empty()) {
+    // The game cannot run on this CPU (the Play screen says why); nothing is started.
+    play_when_ready_ = false;
+    return;
+  }
   if (state_ == State::kChecking) {
     // `--play` and scripted runs can arrive before the first answer; honour the
     // intent once the check says Ready rather than racing it.
@@ -2868,6 +2900,14 @@ NativeTranslationConfig MakeTranslationConfig(const ResolvedProfilePaths& paths)
   // the sets and shared by every profile; Play waits for it.
   config.cook = pipeline_cook::DescribeCookInstall(paths.program_root());
   config.pipelines_store = paths.shared_user_data_root() / pipeline_cook::kStoreDirName;
+#ifdef THPS_P8_GUI_TEST_HOOKS
+  // Test-only: a fixed free-space figure for the step's own check, so the
+  // "not enough disk space" screen reads the same on every machine.
+  if (const char* fake = SDL_getenv("THPS_P8_GUI_TEST_PREPARE_FREE_BYTES")) {
+    const std::uint64_t bytes = std::strtoull(fake, nullptr, 10);
+    config.free_space = [bytes](const std::filesystem::path&) { return bytes; };
+  }
+#endif
   return config;
 }
 
@@ -2886,11 +2926,34 @@ void LauncherApp::InitTranslation() {
     (void)AdoptLegacyTranslationStore(
         paths_.runtime_user_data_root() / native_translation::kStoreDirName,
         config.store);
+  // Graphics preflight: a stage that ships the pipeline cook runs the native
+  // renderer for players, so check the Vulkan device before Prepare and Play.
+  const bool native_renderer = config.cook.required();
   translation_ = std::make_unique<NativeTranslationSession>(std::move(config));
+  std::optional<graphics_preflight::Capabilities> fake;
+#ifdef THPS_P8_GUI_TEST_HOOKS
+  if (const char* spec = SDL_getenv("THPS_P8_GUI_TEST_GRAPHICS_PROBE")) {
+    fake = graphics_preflight::FakeCapabilities(spec);
+    if (!fake) std::fprintf(stderr, "thps_p8_gui: bad THPS_P8_GUI_TEST_GRAPHICS_PROBE '%s'\n", spec);
+  }
+#endif
+  if (native_renderer || fake) {
+    graphics_preflight_ = graphics_preflight::Evaluate(
+        fake ? *fake : graphics_preflight::QueryCapabilities(),
+        graphics_preflight::LaunchArgsUseDepthUnorm24(paths_.program_root()));
+    graphics_preflight_.faked = fake.has_value();
+    std::fprintf(stderr, "thps_p8_gui: graphics preflight %s\n",
+                 graphics_preflight::LogLine(graphics_preflight_).c_str());
+  }
   translation_->Evaluate();
 }
 
+bool LauncherApp::GraphicsBlocked() const {
+  return translation_required_ && graphics_preflight_.ran && !graphics_preflight_.passed;
+}
+
 bool LauncherApp::TranslationGateOpen() const {
+  if (GraphicsBlocked()) return false;
   return !translation_required_ || !translation_ ||
          translation_->evaluation().status == TranslationStatus::Ready;
 }
@@ -2942,7 +3005,7 @@ void LauncherApp::MountPreparePartial() {
 }
 
 void LauncherApp::OpenPrepareScreen() {
-  if (!translation_) return;
+  if (!translation_ || !cpu_refusal_.empty()) return;
   translation_->Evaluate();
   if (!translation_->BeginReview()) return;
   prepare_signature_.clear();
@@ -2961,8 +3024,8 @@ void LauncherApp::RenderPrepare() {
   if (!open || !prepare_partial_mounted_) return;
   const PrepareSnapshot snap = translation_->Snapshot();
   const PrepareView view = BuildPrepareView(
-      snap, translation_->evaluation(),
-      EstimateRequiredBytes(translation_->config().recipe), localization_);
+      snap, translation_->evaluation(), EstimatePrepareBytes(translation_->config()),
+      localization_, &graphics_preflight_);
   prepare_view_ = view;
   SetDocumentText(doc, "prep_title", view.title);
   // The last step of first-run setup, when this screen was chained after the copy.
@@ -3027,7 +3090,8 @@ bool LauncherApp::OnPrepareAction(const std::string& id) {
   if (!translation_ || !PrepareScreenOpen()) return false;
   const PrepareSnapshot snap = translation_->Snapshot();
   if (id == "prep_start") {
-    if (snap.state == PrepareState::Running) return true;
+    if (snap.state == PrepareState::Running || !cpu_refusal_.empty()) return true;
+    if (GraphicsBlocked()) return true;  // the screen offers no start; a stray press does nothing
     // The visible affirmative action: the only place a run can begin. A retry
     // after a failure is a fresh review and a fresh click on the same screen.
     if (snap.state == PrepareState::Failed || snap.state == PrepareState::Idle)
@@ -3121,6 +3185,14 @@ std::vector<std::string> LauncherApp::HeadlessLaunchArgv() {
   if (profile_switch_authority_.original.shader_preparation.configured()) return {};
   ApplyAuthoritativeSettings();
   InitTranslation();
+  if (GraphicsBlocked()) {
+    // No window here: the reason goes to stderr (the wrapper's log), in the
+    // same words the launcher shows.
+    std::fprintf(stderr, "thps_p8_gui: not starting the game. %s %s\n",
+                 localization_.Translate("launcher.graphics.title").c_str(),
+                 graphics_preflight::ProblemText(graphics_preflight_, localization_).c_str());
+    return {};
+  }
   std::vector<std::string> argv = BuildLaunchArgv();
   if (!argv.empty()) RecordGraphicsUse();  // thps-p8-run game starts the game with this
   return argv;

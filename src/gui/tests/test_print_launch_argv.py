@@ -372,3 +372,11 @@ def test_a_vulkan_layer_printing_to_stdout_cannot_reach_the_printed_argv(keep):
     # Both kinds of layer output still reach the user, on stderr.
     assert b'NOISY-LAYER raw vkCreateInstance' in noisy.stderr
     assert b'NOISY-LAYER stdio vkCreateInstance' in noisy.stderr
+
+
+def test_a_cpu_without_avx2_refuses_and_the_wrapper_opens_the_launcher_instead(keep):
+    # THPS_P8_CPU_MISSING forces the missing branch on any machine (it can only take features away).
+    box = Sandbox('cpu', 'native', {})
+    result = box.print_result(env={'THPS_P8_CPU_MISSING': 'avx2'})
+    assert result.returncode == 4 and result.stdout == b'', 'nothing is printed on a CPU the game cannot run on'
+    assert b'This CPU lacks AVX2, which Project 8 Native requires.' in result.stderr

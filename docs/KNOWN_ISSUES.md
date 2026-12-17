@@ -39,7 +39,6 @@ every platform; see [SETUP](SETUP.md#where-your-files-live).
 - Controller hot-plug during play; two controllers.
 - AMD and Intel desktop GPUs on Linux; distributions other than Arch and
   SteamOS.
-- CPUs without AVX2: unsupported, and the error shown is unverified.
 
 ## Windows
 
@@ -63,6 +62,5 @@ every platform; see [SETUP](SETUP.md#where-your-files-live).
 ## Other
 
 - Some launcher layouts at unusual window sizes or mixed display scaling.
-- Developer overlay keys (F3, F4, F7, backtick console) may still respond.
 - The disc check distinguishes "this game, another release" from "another
   game" by the size of `default.xex` alone.

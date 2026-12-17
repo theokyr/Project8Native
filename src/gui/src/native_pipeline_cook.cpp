@@ -82,7 +82,7 @@ using PFN_DestroyInstance = void(THPS_VKAPI*)(VkInstance, const void*);
 using PFN_EnumeratePhysicalDevices = VkResult(THPS_VKAPI*)(VkInstance, std::uint32_t*, VkPhysicalDevice*);
 using PFN_GetPhysicalDeviceProperties = void(THPS_VKAPI*)(VkPhysicalDevice, void*);
 
-std::optional<DeviceIdentity> QueryOnce(std::string* error) {
+std::optional<DeviceIdentity> QueryOnce(std::string* error, const DeviceVisitor* visit = nullptr) {
   const auto fail = [&](const char* why) -> std::optional<DeviceIdentity> {
     if (error) *error = why;
     return std::nullopt;
@@ -151,6 +151,7 @@ std::optional<DeviceIdentity> QueryOnce(std::string* error) {
   auto properties = reinterpret_cast<PFN_GetPhysicalDeviceProperties>(
       get_instance_proc(instance, "vkGetPhysicalDeviceProperties"));
   std::optional<DeviceIdentity> chosen;
+  VkPhysicalDevice chosen_handle = nullptr;
   if (enumerate && properties) {
     std::uint32_t count = 0;
     if (enumerate(instance, &count, nullptr) == 0 && count > 0) {
@@ -184,10 +185,13 @@ std::optional<DeviceIdentity> QueryOnce(std::string* error) {
           head.deviceName[255] = '\0';
           id.name = head.deviceName;
           chosen = std::move(id);
+          chosen_handle = device;
         }
       }
     }
   }
+  if (chosen && visit && *visit)
+    (*visit)(reinterpret_cast<void*>(get_instance_proc), instance, chosen_handle);
   if (destroy_instance) destroy_instance(instance, nullptr);
   if (!chosen) return fail("no Vulkan physical device");
   return chosen;
@@ -229,6 +233,10 @@ std::optional<DeviceIdentity> QueryVulkanDevice(std::string* error) {
   std::call_once(once, [] { cached = QueryOnce(&cached_error); });
   if (!cached && error) *error = cached_error;
   return cached;
+}
+
+std::optional<DeviceIdentity> VisitVulkanDevice(const DeviceVisitor& visit, std::string* error) {
+  return QueryOnce(error, &visit);
 }
 
 std::string IdentityText(const DeviceIdentity& id) {

@@ -61,6 +61,7 @@ extern "C" int __llvm_profile_write_file(void) __attribute__((weak));
 #include "build_identity.h"
 #include "native_retail_clear_runtime.h"
 #include "unplanned_exit_guard.h"
+#include "native_exit.h"
 // Unconditional: `NativeTitleOutputCaptureCohort` below is used by the published-output capture
 // hook, which is not a UI-geometry diagnostic. Only the include was guarded, so building with
 // `THPS_UI_GEOMETRY_DIAGNOSTICS` off failed on a use of a function whose definition was never
@@ -79,6 +80,7 @@ extern "C" int __llvm_profile_write_file(void) __attribute__((weak));
 #endif
 #include "dev_cheats.h"
 #include "dev_console.h"
+#include "dev_overlay_keys.h"
 #include "dump_gate.h"
 #include "guest_call.h"
 #if defined(THPS_PERF_DIAGNOSTICS) || defined(THPS_NATIVE_REPLACEMENT)
@@ -149,7 +151,8 @@ REXCVAR_DEFINE_BOOL(thps_dev_surfaces, false, "Dev",
                     "Arm the developer surfaces a player must not reach by accident: the F1 debug panel, "
                     "F5 residency toggle, F9 input mark, F10 parity capture and the SELECT+LB report pack "
                     "(which writes a pack under <user_data_root>/reports). Off by default; dev and bench "
-                    "stages pass --thps_dev_surfaces=true. SDK F3/F4/F7 and the console are not covered.");
+                    "stages pass --thps_dev_surfaces=true. Also gives the SDK's overlay keys back (F3 debug, "
+                    "Backtick console, F4 settings, F7 achievements), which have no key otherwise.");
 REXCVAR_DEFINE_BOOL(sdl_joystick_background_events, true, "Input",
                     "Let SDL deliver gamepad events while the window does not have focus (SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS), so a pad drives the title without the window having to be "
                     "clicked first.");
@@ -184,6 +187,11 @@ REXCVAR_DEFINE_BOOL(thp8_ui_seed, false, "Guest",
                     "Load the recomp_ui_seed package at the title-state boundary: a THP8 settings row in the title's options menus. "
                     "Off: the package is not enqueued and the menus are the title's own (settings live in the launcher); "
                     "the log says 'recomp_ui_seed not loaded'.");
+// The native exit (native_exit.h): a QUIT TO DESKTOP row in the title's OPTIONS page and the in-game
+// pause OPTIONS page, behind a confirmation; QUIT ends the game through the orderly stop (status 0).
+REXCVAR_DEFINE_BOOL(thp8_native_exit, true, "Guest",
+                    "Add QUIT TO DESKTOP to the title's OPTIONS menu and the in-game pause OPTIONS menu, with a confirmation. "
+                    "Off: those menus are the game's own.");
 #if defined(THPS_TITLE_STATE_DIAGNOSTICS)
 REXCVAR_DEFINE_BOOL(title_state_probe, false, "Guest",
                     "Diagnostic only: install the evidence-bound title-state "
@@ -583,6 +591,7 @@ class ThpsP8App : public rex::ReXApp {
   void OnPostSetup() override { PostSetup(); }
 #endif
   void PostSetup() {
+    ConfigureNativeExit();
     const std::string backend_gpu_record =
         REXCVAR_QUERY(std::string, thps_backend_gpu_record);
     // With no GPU plugin there is no graphics system at all - that is the zero-emulation
@@ -1154,6 +1163,15 @@ class ThpsP8App : public rex::ReXApp {
     if (auto set = settings.SetText(rex::SettingLayer::kTitle, "log.pattern", "[%Y-%m-%d %H:%M:%S.%e] [%l] [%n] [%j] %v"); !set) {
       REXLOG_WARN("thps_p8: log.pattern not set: {}", set.error().GetDescription());
     }
+    // The SDK's developer overlays (F3 debug, Backtick console, F4 settings, F7 achievements) get no key before any window
+    // opens; OnInit gives the keys back with --thps_dev_surfaces=true (dev_overlay_keys.h).
+    (void)thps::dev_overlay_keys::Apply(false, [&settings](std::string_view name, std::string_view chord) {
+      if (auto set = settings.SetText(rex::SettingLayer::kTitle, name, chord); !set) {
+        REXLOG_WARN("thps_p8: {} not set: {}", name, set.error().GetDescription());
+        return false;
+      }
+      return true;
+    });
     thps::upstream_input::SetPollObserverSource([]() -> rexglue_script_input::PollObserver {
       if (REXCVAR_GET(dev_console)) return [] { thps::guest_call::Pump(); };
       return {};
@@ -1194,6 +1212,19 @@ class ThpsP8App : public rex::ReXApp {
     thps::native_presenter::NoteGpuPluginConfigured(false);
 #endif
     NoteOpenedWindow();
+    if (REXCVAR_GET(thps_dev_surfaces)) {
+      const int restored = thps::dev_overlay_keys::Apply(true, [](std::string_view name, std::string_view chord) {
+        if (auto set = REX_SETTINGS().SetText(rex::SettingLayer::kTitle, name, chord); !set) {
+          REXLOG_WARN("thps_dev_surfaces: {} not set: {}", name, set.error().GetDescription());
+          return false;
+        }
+        return true;
+      });
+      REXLOG_INFO("thps_dev_surfaces: {} SDK overlay keys bound (F3 debug, Backtick console, F4 settings, F7 achievements)",
+                  restored);
+    } else {
+      REXLOG_INFO("developer overlay keys: off");
+    }
     if (REXCVAR_GET(thps_dev_surfaces))
       REXLOG_WARN("thps_dev_surfaces: the F1 panel, F5/F9/F10 binds and the indicator are not available on the upstream "
                   "SDK generation; the SELECT+LB report pack and the console command path are");
@@ -1867,6 +1898,42 @@ class ThpsP8App : public rex::ReXApp {
     return true;
 #else
     REXLOG_WARN("thp8-settings-menu: handoff unavailable platform=unsupported");
+    return false;
+#endif
+  }
+
+  void ConfigureNativeExit() {
+    thps::native_exit::HostOps host;
+    host.context = this;
+    host.request_stop = &ThpsP8App::RequestNativeExit;
+    host.log = [](void*, const char* line) {
+      try { REXLOG_INFO("{}", line); }
+      catch (...) {}
+    };
+    const bool enabled = REXCVAR_GET(thp8_native_exit);
+    thps::native_exit::Instance().Configure(enabled, host);
+    REXLOG_INFO("native-exit: {}", enabled ? "on (QUIT TO DESKTOP in the OPTIONS menus)" : "off (thp8_native_exit=false)");
+  }
+
+  // QUIT TO DESKTOP confirmed, on the guest thread. The SIGTERM path: the termination watcher queues title termination on
+  // the UI thread, which ends in OnTitleStopping (logs and measurement files flushed, then _Exit with status 0).
+  static bool RequestNativeExit(void* context) {
+    auto& app = *static_cast<ThpsP8App*>(context);
+#if defined(__linux__)
+    if (app.runtime_termination_watcher_active_.load(std::memory_order_acquire) &&
+        g_thps_p8_cooperative_terminate_state.load(std::memory_order_acquire) !=
+            ThpsP8CooperativeTerminateState::Canceled) {
+      g_thps_p8_cooperative_terminate = 1;
+      return true;
+    }
+#else
+    (void)app;
+#endif
+#if defined(THPS_P8_SDK_UPSTREAM)
+    // No termination watcher (another platform, or it is not running): the SDK's stop, which also ends in OnTitleStopping.
+    rex::app::RequestShutdown(0);
+    return true;
+#else
     return false;
 #endif
   }

@@ -137,6 +137,37 @@ fi
 # no room, so it wrote no log file at all. Passed through `env` on the game's side of gamescope like the rest.
 export THPS_P8_LOG_DIR="$LAUNCHER_STATE/logs"
 
+# ---------------------------------------------------------------- CPU
+#
+# The game, its translator and its pipeline cook are built for x86-64-v3 (AVX2, FMA, BMI1/2, F16C,
+# LZCNT, MOVBE); on an older CPU they die on their first such instruction with no message. The
+# launcher (built for any x86-64) asks the CPU itself and keeps Play closed with the reason on screen;
+# this is the same check for the log and for `game` mode, which then opens the launcher instead.
+# THPS_P8_CPU_MISSING=avx2[,...] marks features missing (tests); it never supplies one.
+cpu_refusal() {
+  [ "$(uname -m 2>/dev/null)" = x86_64 ] || return 0
+  local flags f name missing="" forced
+  flags=$(sed -n 's/^flags[[:space:]]*:\(.*\)$/\1/p' /proc/cpuinfo 2>/dev/null | head -n 1)
+  [ -n "$flags" ] || return 0  # unreadable: the launcher still checks
+  forced=",$(printf '%s' "${THPS_P8_CPU_MISSING:-}" | tr 'A-Z' 'a-z' | tr -d ' '),"
+  for f in avx2 avx fma bmi1 bmi2 f16c abm movbe xsave; do
+    name=$f; [ "$f" = abm ] && name=lzcnt
+    case " $flags " in *" $f "*) case "$forced" in *",$name,"*) ;; *) continue ;; esac ;; esac
+    missing="$missing $name"
+  done
+  [ -n "$missing" ] || return 0
+  case " $missing " in
+    *" avx2 "*) missing=AVX2 ;;
+    *) missing=$(printf '%s\n' $missing | tr 'a-z' 'A-Z' | paste -sd, - | sed 's/,\([^,]*\)$/ and \1/; s/,/, /g') ;;
+  esac
+  printf 'This CPU lacks %s, which Project 8 Native requires.\n' "$missing"
+}
+CPU_REFUSAL=$(cpu_refusal)
+if [ -n "$CPU_REFUSAL" ]; then
+  echo "thps-p8: $CPU_REFUSAL" >&2
+  printf '%s\n' "$CPU_REFUSAL" > "$THPS_P8_LOG_DIR/cpu-check.log" 2>/dev/null || true
+fi
+
 # One-time COPY-ONLY adoption of the pre-XDG Deck layout, <install root>/userdata/. Guarded by
 # a marker written only after the copy succeeded; the source is never modified or deleted (a
 # rollback to an older wrapper keeps working from it). Existing files at the destination win
@@ -320,6 +351,11 @@ case "$mode" in
     run_launcher
     ;;
   game)
+    # A CPU the game cannot run on: the launcher says so on screen (and starts nothing).
+    if [ -n "$CPU_REFUSAL" ]; then
+      echo "thps-p8: not starting the game - opening the launcher" >&2
+      run_launcher
+    fi
     # Through thps_p8_launch, never straight at thps_p8: the launcher reclaims
     # the guest-memory segment after the child exits however it went. /dev/shm
     # is 7.2 GB on this machine, each instance holds a chunk of it, and only a

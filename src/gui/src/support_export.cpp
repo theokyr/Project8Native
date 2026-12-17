@@ -393,7 +393,8 @@ std::string RenderReport(const ResolvedProgramVersion& build,
                          const settings_transaction::Values& requested,
                          const settings_transaction::Values& effective,
                          const SupportDumpProbeResult& dump_probe,
-                         const runtime_graphics::ReadResult& graphics) {
+                         const runtime_graphics::ReadResult& graphics,
+                         const GraphicsPreflightSummary& preflight) {
   const LaunchOutcome& launch = launches.front();
   std::ostringstream out;
   out << "{\n"
@@ -442,6 +443,24 @@ std::string RenderReport(const ResolvedProgramVersion& build,
         << snapshot.vulkan_driver_version_raw
         << ", \"vulkan_api_version_packed\": "
         << snapshot.vulkan_api_version_packed;
+  }
+  out << "},\n"
+      << "  \"graphics_preflight\": {\"status\": \""
+      << (preflight.status == GraphicsPreflightSummary::Status::Passed   ? "passed"
+          : preflight.status == GraphicsPreflightSummary::Status::Failed ? "failed"
+                                                                         : "not_run")
+      << '"';
+  if (preflight.status != GraphicsPreflightSummary::Status::NotRun) {
+    if (preflight.device) {
+      out << ", \"vulkan_vendor_id\": " << preflight.vendor_id
+          << ", \"vulkan_device_id\": " << preflight.device_id
+          << ", \"vulkan_driver_version_raw\": " << preflight.driver_version
+          << ", \"vulkan_api_version_packed\": " << preflight.api_version;
+    }
+    out << ", \"missing\": [";
+    for (std::size_t i = 0; i < preflight.missing.size(); ++i)
+      out << (i ? ", " : "") << JsonString(preflight.missing[i]);
+    out << ']';
   }
   out << "},\n"
       << "  \"last_launch\": {\n"
@@ -636,7 +655,8 @@ LastLaunchDisposition ReadLastLaunchDisposition(
 SupportReportPreview BuildSupportReportPreview(
     const ResolvedProfilePaths& paths,
     const settings_transaction::Snapshot& settings,
-    const SupportDumpProbeResult& dump_probe) {
+    const SupportDumpProbeResult& dump_probe,
+    const GraphicsPreflightSummary& graphics_preflight) {
   std::array<LaunchOutcome, 5> launches;
   for (std::size_t generation = 0; generation < launches.size(); ++generation) {
     std::filesystem::path breadcrumb = paths.launch_breadcrumb();
@@ -647,7 +667,7 @@ SupportReportPreview BuildSupportReportPreview(
       runtime_graphics::Read(paths.runtime_graphics_record());
   return SupportReportPreview(
       RenderReport(paths.program_version(), launches, settings.requested,
-                   settings.effective, dump_probe, graphics),
+                   settings.effective, dump_probe, graphics, graphics_preflight),
       dump_probe);
 }
 

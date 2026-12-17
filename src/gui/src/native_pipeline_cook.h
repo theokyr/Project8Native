@@ -30,6 +30,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -70,6 +71,14 @@ struct DeviceIdentity {
 // through the Vulkan loader opened at run time. Cached for the process. nullopt
 // when there is no loader or no device (error says why).
 [[nodiscard]] std::optional<DeviceIdentity> QueryVulkanDevice(std::string* error = nullptr);
+// Opens a fresh instance, picks the same device and calls `visit` with the
+// loader's vkGetInstanceProcAddr, the instance and that VkPhysicalDevice (Vulkan
+// 1.0 ABI handles as void*) before the instance is destroyed. Not cached; the
+// graphics preflight (graphics_preflight.h) reads the device's capabilities here.
+using DeviceVisitor = std::function<void(void* get_instance_proc_addr, void* instance,
+                                         void* physical_device)>;
+std::optional<DeviceIdentity> VisitVulkanDevice(const DeviceVisitor& visit,
+                                                std::string* error = nullptr);
 // "vendor=1002 device=163f driver=<n> uuid=<32 hex> name=<name with _ for spaces>"
 [[nodiscard]] std::string IdentityText(const DeviceIdentity& id);
 // Parses IdentityText's output (the cook tool prints it as "device <text>").

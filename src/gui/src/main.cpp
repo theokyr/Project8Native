@@ -33,6 +33,7 @@
 #include "RmlUi_Renderer_SDL.h"
 #include "appimage_thumbnail.h"
 #include "launcher_app.h"
+#include "cpu_support.h"
 #include "launcher_input_policy.h"
 #include "launcher_input_source.h"
 #include "launcher_localization.h"
@@ -421,6 +422,14 @@ int main(int argc, char** argv) {
       return 1;
     }
   }
+  // The game, its translator and its pipeline cook need x86-64-v3 (AVX2); this binary does not. Ask the CPU before
+  // anything could start them: the launcher then says why Play is closed, and --print-launch-argv refuses, so
+  // thps-p8-run's game mode opens the launcher instead of a game that would die on its first AVX2 instruction.
+  const std::string cpu_refusal = thps::CpuRefusalSentence(thps::DetectCpuSupport());
+  if (!cpu_refusal.empty()) {
+    std::fprintf(stderr, "thps_p8_gui: %s\n", cpu_refusal.c_str());
+    if (print_launch_argv) return 4;
+  }
   const thps::LauncherLocaleCliResult locale_cli =
       thps::ParseLauncherLocaleCli(arguments);
   if (!locale_cli.ok) {
@@ -673,6 +682,7 @@ int main(int argc, char** argv) {
   app.SetBaseDisplayScale(SDL_GetWindowDisplayScale(window));
   if (!adoption_from.empty()) app.SetAdoptionNotice(adoption_from, desktop_adoption.root);
   if (!profile_cli.disc_search_dir.empty()) app.SetDiscSearchDir(profile_cli.disc_search_dir);
+  if (!cpu_refusal.empty()) app.SetCpuRefusal(cpu_refusal);
   if (!app.Initialise()) {
     std::fprintf(stderr, "thps_p8_gui: could not initialise the launcher\n");
     return 1;

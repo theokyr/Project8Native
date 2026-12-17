@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0
+
+All platforms. From 1.0.0-beta4, **Prepare graphics** does not run again.
+
+- **QUIT TO DESKTOP** in **OPTIONS** (title menu) and **GAME OPTIONS** (pause
+  menu), above **DONE**. It asks first (#23).
+- The launcher checks the CPU (AVX2) and the GPU's Vulkan features before
+  preparing graphics or starting the game, and names anything missing.
+- **Prepare graphics** reports a full disk and names the folder, before it
+  starts and if space runs out partway.
+- Developer keys (F3, F4, F7, backtick) are off in release builds. Backtick
+  could freeze keyboard control of the skater.
+
 ## 1.0.0-beta4: fixes
 
 All platforms unless marked. **Prepare graphics** runs once after updating.

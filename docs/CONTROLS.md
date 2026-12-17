@@ -11,8 +11,12 @@ default keyboard bindings. Until then, the game's own controls screen is the
 reference. Controller hot-plug during play and two controllers at once are
 untested.
 
-Developer shortcuts (F1, F5, F9, F10, and the report-capture button
-combination used during development) are turned off in release builds.
+Developer shortcuts (F1, F3, F4, F5, F7, F9, F10, backtick, and the
+report-capture button combination used during development) are turned off in
+release builds.
+
+To quit, choose **QUIT TO DESKTOP** in **OPTIONS** (title menu) or **GAME
+OPTIONS** (pause menu), then **QUIT**. Unsaved progress is lost.
 
 ## In the launcher
 

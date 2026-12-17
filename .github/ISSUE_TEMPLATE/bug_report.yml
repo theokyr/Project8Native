@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing the Project8Native 1.0.0 beta. Use this template for
+        Thanks for reporting a problem with Project8Native. Use this template for
         the **Steam Deck**, **desktop Linux** and **macOS**. On **Windows**, use the
         Windows report template instead.
 
@@ -35,7 +35,7 @@ body:
     attributes:
       label: Project8Native version
       description: Shown in the launcher under Help > About, and in the archive name.
-      placeholder: "e.g. 1.0.0-beta4"
+      placeholder: "e.g. 1.0.0"
     validations:
       required: true
 

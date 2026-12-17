@@ -363,3 +363,37 @@ def test_an_unwritable_xdg_root_stops_with_a_clear_message():
     assert result['returncode'] != 0
     assert 'cannot write to its save folder' in result['stderr']
     assert 'XDG_DATA_HOME' in result['stderr']
+
+
+# A CPU without x86-64-v3 (THPS_P8_CPU_MISSING forces the branch on any machine; it can only take features away).
+CPU_SENTENCE = 'This CPU lacks AVX2, which Project 8 Native requires.'
+NO_AVX2 = {'THPS_P8_CPU_MISSING': 'avx2'}
+
+
+def test_a_cpu_without_avx2_keeps_play_closed_and_says_why():
+    result = run('cpu-no-avx2', ['wait:6', 'play', 'waitms:1500', 'wait:2'], stub='echo \'%s\'' % clear_json(),
+                 stub_other=HANDOFF, env=NO_AVX2)
+    assert result['returncode'] == 0, result['stderr'][-500:]
+    assert CPU_SENTENCE in result['stderr'], 'the sentence goes to the log (stderr)'
+    assert STARTING not in [s['state'] for s in result['steps']], 'Play does not start'
+    assert 'handing off' not in result['stdout'] and not (result['case'] / 'handoff.json').exists()
+
+
+def test_a_cpu_without_avx2_shows_the_sentence_on_the_play_screen():
+    binary = driver.default_binary()
+    if not binary.exists():
+        pytest.skip(f'GUI binary missing: {binary}')
+    result = driver.run_spec('play_cpu_unsupported-1280x800',
+                             dict(installed=True, stub='clear', actions=['wait:6'], env=NO_AVX2),
+                             '1280x800', None, binary)
+    assert result['returncode'] == 0, result['stderr'][-500:]
+    shown = json.dumps(result['report'], ensure_ascii=False)
+    assert CPU_SENTENCE in shown, 'the Play screen names the reason'
+    assert 'Play — unavailable on this processor' in shown
+
+
+def test_quick_start_never_starts_on_a_cpu_without_avx2():
+    result = qs_run('qs-cpu', ['wait:3', 'waitms:2500', 'wait:2'], env=NO_AVX2)
+    assert result['returncode'] == 0, result['stderr'][-500:]
+    assert QUICKSTART not in [s['state'] for s in result['steps']]
+    assert 'handing off' not in result['stdout'] and not (result['case'] / 'handoff.json').exists()

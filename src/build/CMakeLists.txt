@@ -631,6 +631,15 @@ target_include_directories(thps_p8_restart_request PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_features(thps_p8_restart_request PUBLIC cxx_std_23)
 
+# The native exit's host logic (src/native_exit.h); its guest half (native_exit_guest.cpp) is in the executable.
+add_library(thps_p8_native_exit STATIC
+    src/native_exit.cpp
+    src/native_exit.h
+    src/native_exit_qb.h)
+target_include_directories(thps_p8_native_exit PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_features(thps_p8_native_exit PUBLIC cxx_std_23)
+
 # SDK-facing adapter for the first evidence-bound guest frame hook. Keeping it
 # separate from the executable lets the hook/table/lifecycle contract be tested
 # without activating the hook in a game run.
@@ -855,6 +864,8 @@ target_link_libraries(thps_p8 PRIVATE thps_p8_camera_lifecycle_capture)
 target_link_libraries(thps_p8 PRIVATE thps_p8_camera_registry_producer_capture)
 target_link_libraries(thps_p8 PRIVATE thps_p8_skater_lifetime_capture)
 target_link_libraries(thps_p8 PRIVATE thps_p8_restart_request)
+target_link_libraries(thps_p8 PRIVATE thps_p8_native_exit)
+target_sources(thps_p8 PRIVATE src/native_exit_guest.cpp)
 target_link_libraries(thps_p8 PRIVATE thps_p8_runtime_graphics_record)
 
 # The title's raw-deflate inflate natively (guest_native_inflate, title_replacement_hooks.cpp): zlib's raw inflate plus the guards that keep
@@ -1031,6 +1042,7 @@ thps_p8_anonymise_paths(thps_p8_retail_ui_probe)
 thps_p8_anonymise_paths(thps_p8_title_state_bridge_policy)
 thps_p8_anonymise_paths(thps_p8_runtime_settings)
 thps_p8_anonymise_paths(thps_p8_restart_request)
+thps_p8_anonymise_paths(thps_p8_native_exit)
 
 # rexglue_setup_target creates a separate generated-code target. Its precompiled
 # header expands assertion and logging __FILE__ strings before the final game
@@ -1282,6 +1294,10 @@ if(BUILD_TESTING)
         add_executable(thps_p8_upstream_cvar_shim_test tests/upstream_cvar_shim_test.cpp)
         target_link_libraries(thps_p8_upstream_cvar_shim_test PRIVATE thps_p8_upstream_compat)
         add_test(NAME upstream_cvar_shim COMMAND thps_p8_upstream_cvar_shim_test)
+        # The SDK's F3/Backtick/F4/F7 overlay binds: no key on the player path, the SDK's keys with --thps_dev_surfaces.
+        add_executable(thps_p8_dev_overlay_keys_test tests/dev_overlay_keys_test.cpp)
+        target_link_libraries(thps_p8_dev_overlay_keys_test PRIVATE thps_p8_upstream_compat)
+        add_test(NAME dev_overlay_keys COMMAND thps_p8_dev_overlay_keys_test)
     endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_executable(thps_p8_unplanned_exit_guard_test tests/unplanned_exit_guard_test.cpp src/unplanned_exit_guard.cpp)
@@ -2128,6 +2144,14 @@ if(BUILD_TESTING)
         thps_p8_pause_setter_capture)
     add_test(NAME pause_setter_capture
         COMMAND thps_p8_pause_setter_capture_test)
+
+    add_executable(thps_p8_native_exit_test
+        tests/native_exit_test.cpp)
+    target_link_libraries(thps_p8_native_exit_test PRIVATE
+        thps_p8_native_exit)
+    target_compile_options(thps_p8_native_exit_test PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG> $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>)
+    add_test(NAME native_exit COMMAND thps_p8_native_exit_test)
 
     add_executable(thps_p8_restart_request_test
         tests/restart_request_test.cpp)

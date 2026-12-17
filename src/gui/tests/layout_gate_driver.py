@@ -30,6 +30,8 @@ NATIVE_PREP_ARGS = ('--guest_native_present=true\n'
                     '--native_translation_dir=@TRANSLATIONS@\n'
                     '--native_pair_recipe_file=@STAGE@/recipe/native-pair-recipe-v1.tsv\n')
 RECIPE_ROWS = 12
+# A device without scalar block layout and the D32S8 depth format (graphics preflight).
+GRAPHICS_PROBE_MISSING = 'missing:scalar_block_layout,depth_format'
 STUB_SOURCE = Path(__file__).resolve().parent / 'native_translator_stub.sh'
 IDENTIFY_SOURCE = Path(__file__).resolve().parent / 'identify_stub.sh'
 
@@ -184,6 +186,22 @@ SCREENS = {
     'prepare_blocked': dict(installed=True, stub='clear',
                             **native_prepare(translator=False),
                             actions=['wait:6', 'play', 'wait:4']),
+    # Prepare graphics' own space check refuses (a fixed free-space figure): the
+    # message says "not enough disk space" and names the folder.
+    'prepare_no_space': dict(installed=True, stub='clear',
+                             **native_prepare(),
+                             env={'THPS_P8_GUI_TEST_PREPARE_FREE_BYTES': '20000000'},
+                             actions=['wait:6', 'play', 'wait:3', 'press:a', 'waitms:1500', 'wait:3']),
+    # Graphics preflight: the Vulkan device lacks what the renderer needs (a fake
+    # probe result). The Play notice, and Play leading to the screen that names it.
+    'play_graphics_blocked': dict(installed=True, stub='clear',
+                                  **native_prepare(),
+                                  env={'THPS_P8_GUI_TEST_GRAPHICS_PROBE': GRAPHICS_PROBE_MISSING},
+                                  actions=['wait:6']),
+    'prepare_graphics_blocked': dict(installed=True, stub='clear',
+                                     **native_prepare(),
+                                     env={'THPS_P8_GUI_TEST_GRAPHICS_PROBE': GRAPHICS_PROBE_MISSING},
+                                     actions=['wait:6', 'play', 'wait:4']),
 }
 
 # First-run setup. Every screen is reached by pad presses through the real

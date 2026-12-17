@@ -48,7 +48,8 @@ std::string EtaText(const LocalizationCatalog& catalog, std::int64_t seconds) {
 PrepareView BuildPrepareView(const PrepareSnapshot& snapshot,
                              const TranslationEvaluation& evaluation,
                              std::uint64_t estimated_bytes,
-                             const LocalizationCatalog& catalog) {
+                             const LocalizationCatalog& catalog,
+                             const graphics_preflight::Result* preflight) {
   PrepareView view;
   const auto t = [&](const char* key) { return catalog.Translate(key); };
   view.back_label = t("launcher.prepare.button.back");
@@ -95,8 +96,22 @@ PrepareView BuildPrepareView(const PrepareSnapshot& snapshot,
   view.facts[2] = {t("launcher.prepare.fact.privacy.label"),
                    t("launcher.prepare.fact.privacy.value")};
 
+  // The device cannot run the native renderer: nothing to prepare or play.
+  if (preflight && preflight->ran && !preflight->passed) {
+    view.mode = PrepareView::Mode::Blocked;
+    view.show_facts = false;
+    view.title = t("launcher.graphics.title");
+    view.subtitle = "";
+    view.show_problem = true;
+    view.problem_label = t("launcher.prepare.banner.problem");
+    view.problem_body = graphics_preflight::ProblemText(*preflight, catalog);
+    return view;
+  }
   if (snapshot.state == PrepareState::Failed) {
     view.mode = PrepareView::Mode::Failed;
+    // The reason replaces the facts: a message that names a folder would push
+    // Try again / Not now off a 720-line screen.
+    view.show_facts = false;
     view.show_problem = true;
     view.problem_label = t("launcher.prepare.banner.problem");
     const std::string key =
@@ -104,7 +119,10 @@ PrepareView BuildPrepareView(const PrepareSnapshot& snapshot,
     if (snapshot.failure == PrepareFailure::NoSpace) {
       view.problem_body = catalog.Format(
           key, {{"needed", PrepareBytesText(snapshot.needed_bytes)},
-                {"free", PrepareBytesText(snapshot.free_bytes)}});
+                {"free", PrepareBytesText(snapshot.free_bytes)},
+                {"folder", snapshot.space_folder.string()}});
+    } else if (snapshot.failure == PrepareFailure::WriteError) {
+      view.problem_body = catalog.Format(key, {{"folder", snapshot.space_folder.string()}});
     } else {
       view.problem_body = t(key.c_str());
     }

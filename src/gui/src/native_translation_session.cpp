@@ -99,6 +99,20 @@ std::uint64_t EstimateRequiredBytes(const fs::path& recipe) {
   return RecipeRows(recipe) * kBytesPerRecipeRow + kSpaceMarginBytes;
 }
 
+std::uint64_t EstimateCookBytes(const pipeline_cook::CookInstall& cook) {
+  if (!cook.required()) return 0;
+  // The pipeline recipe has comment lines and no column header.
+  std::ifstream in(cook.recipe);
+  std::uint64_t rows = 0;
+  for (std::string line; std::getline(in, line);)
+    if (!line.empty() && line[0] != '#') ++rows;
+  return rows * kBytesPerPipelineRow + kCookMarginBytes;
+}
+
+std::uint64_t EstimatePrepareBytes(const NativeTranslationConfig& config) {
+  return EstimateRequiredBytes(config.recipe) + EstimateCookBytes(config.cook);
+}
+
 TranslationEvaluation EvaluateTranslation(const NativeTranslationConfig& config) {
   TranslationEvaluation out;
   const fs::path material = config.game_data / "FXFILES" / "MaterialLibrary.bin.xen";
@@ -438,8 +452,12 @@ void NativeTranslationSession::Work() {
   nt::StoreLock lock;
   bool busy = false;
   std::string error;
-  if (!nt::StoreLock::Acquire(config_.store, &lock, &busy, &error))
-    return fail(busy ? PrepareFailure::Busy : PrepareFailure::WriteError);
+  if (!nt::StoreLock::Acquire(config_.store, &lock, &busy, &error)) {
+    if (busy) return fail(PrepareFailure::Busy);
+    return FailWithSpaceCheck(PrepareFailure::WriteError, config_.store,
+                              EstimatePrepareBytes(config_));
+  }
+  const std::uint64_t cook_need = EstimateCookBytes(config_.cook);
 
   const fs::path set_dir = nt::SetDirectory(config_.store, key);
   const std::string active_at_start = nt::ReadActiveKey(config_.store);
@@ -461,7 +479,7 @@ void NativeTranslationSession::Work() {
       return true;
     std::string why;
     if (!nt::WriteActiveAtomic(config_.store, key, &why)) {
-      fail(PrepareFailure::WriteError);
+      FailWithSpaceCheck(PrepareFailure::WriteError, config_.store, kSpaceMarginBytes);
       return false;
     }
     return true;
@@ -486,14 +504,15 @@ void NativeTranslationSession::Work() {
     }
   }
 
-  // 4. Room for it, before anything is written.
-  const std::uint64_t need = EstimateRequiredBytes(config_.recipe);
-  const std::uint64_t free = config_.free_space ? config_.free_space(config_.store)
-                                                 : platform::FreeSpaceBytes(config_.store);
+  // 4. Room for it, before anything is written: the set and, when this install
+  //    cooks, the pipelines too (both stores live under the user data root).
+  const std::uint64_t need = EstimateRequiredBytes(config_.recipe) + cook_need;
+  const std::uint64_t free = FreeBytes(config_.store);
   if (free != 0 && free < need) {
     SetSnapshot([&](PrepareSnapshot& s) {
       s.needed_bytes = need;
       s.free_bytes = free;
+      s.space_folder = config_.store;
     });
     return fail(PrepareFailure::NoSpace);
   }
@@ -588,11 +607,14 @@ void NativeTranslationSession::Work() {
   }
   if (exit_code != 0) {
     discard_work();
-    return fail(FailureForToolExit(exit_code));
+    const PrepareFailure failure = FailureForToolExit(exit_code);
+    if (failure == PrepareFailure::WriteError || failure == PrepareFailure::ToolFailed)
+      return FailWithSpaceCheck(failure, config_.store, need);
+    return fail(failure);
   }
   if (!saw_result || result.kind != ToolLine::Kind::ResultOk) {
     discard_work();
-    return fail(PrepareFailure::ToolFailed);
+    return FailWithSpaceCheck(PrepareFailure::ToolFailed, config_.store, need);
   }
 
   // 7. Finish: manifest into the set, receipt LAST, atomic rename, CAS publish,
@@ -603,12 +625,12 @@ void NativeTranslationSession::Work() {
   if (!nt::Sha256File(manifest_tmp, &manifest_hash) || manifest_hash != result.manifest_sha256 ||
       nt::CountSetFiles(partial) != result.files || result.files != result.pairs * 4) {
     discard_work();
-    return fail(PrepareFailure::ToolFailed);
+    return FailWithSpaceCheck(PrepareFailure::ToolFailed, config_.store, need);
   }
   fs::rename(manifest_tmp, partial / nt::kManifestName, ec);
   if (ec) {
     discard_work();
-    return fail(PrepareFailure::WriteError);
+    return FailWithSpaceCheck(PrepareFailure::WriteError, config_.store, need);
   }
   nt::Receipt receipt;
   receipt.set_key = key;
@@ -624,7 +646,7 @@ void NativeTranslationSession::Work() {
     out.flush();
     if (!out) {
       discard_work();
-      return fail(PrepareFailure::WriteError);
+      return FailWithSpaceCheck(PrepareFailure::WriteError, config_.store, need);
     }
   }
   if (config_.hook) config_.hook("before_rename");
@@ -634,7 +656,7 @@ void NativeTranslationSession::Work() {
   fs::rename(partial, set_dir, ec);
   if (ec) {
     discard_work();
-    return fail(PrepareFailure::WriteError);
+    return FailWithSpaceCheck(PrepareFailure::WriteError, config_.store, need);
   }
   if (!publish()) return;  // the set stays published-but-unselected; harmless
   const nt::SetCheckResult reopened = nt::CheckSetCheap(set_dir, key);
@@ -650,22 +672,66 @@ void NativeTranslationSession::Work() {
 }
 
 
+std::uint64_t NativeTranslationSession::FreeBytes(const fs::path& folder) const {
+  return config_.free_space ? config_.free_space(folder) : platform::FreeSpaceBytes(folder);
+}
+
+void NativeTranslationSession::FailWithSpaceCheck(PrepareFailure failure, const fs::path& folder,
+                                                  std::uint64_t need) {
+  // What is free now, after the partial work was removed. A run that started
+  // with room and failed with less than the step needs ran out of disk.
+  const std::uint64_t free = FreeBytes(folder);
+  const bool full = free != 0 && free < need;
+  if (full || failure == PrepareFailure::WriteError)
+    std::fprintf(stderr, "thps_p8_gui: prepare graphics: %s in %s (free %llu, needed %llu)\n",
+                 full ? "not enough disk space" : "write failed", folder.string().c_str(),
+                 (unsigned long long)free, (unsigned long long)need);
+  SetSnapshot([&](PrepareSnapshot& s) {
+    s.state = PrepareState::Failed;
+    s.failure = full ? PrepareFailure::NoSpace : failure;
+    s.space_folder = folder;
+    if (full) {
+      s.needed_bytes = need;
+      s.free_bytes = free;
+    }
+  });
+}
+
 // --- the pipeline cook (shader cooking) ----------------------------------------------
 
 bool NativeTranslationSession::Cook(const std::string& set_key) {
   namespace pc = pipeline_cook;
   if (!config_.cook.required()) return true;
+  const std::uint64_t need = EstimateCookBytes(config_.cook);
+  // Any cook failure may be a full disk (the driver's own cache, the prewarm
+  // file, the VkPipelineCache): the space check decides what the player reads.
   const auto fail = [&](PrepareFailure failure, const std::string& why) {
     std::fprintf(stderr, "thps_p8_gui: pipeline cook failed: %s\n", why.c_str());
-    SetSnapshot([&](PrepareSnapshot& s) {
-      s.state = PrepareState::Failed;
-      s.failure = failure;
-    });
+    if (failure == PrepareFailure::Internal) {
+      SetSnapshot([&](PrepareSnapshot& s) {
+        s.state = PrepareState::Failed;
+        s.failure = failure;
+      });
+    } else {
+      FailWithSpaceCheck(failure, config_.pipelines_store, need);
+    }
     return false;
   };
   const pc::CookEvaluation eval = pc::EvaluateCook(config_.pipelines_store, set_key, config_.cook);
   if (eval.state == pc::CookState::Ready || eval.state == pc::CookState::NotRequired) return true;
   if (eval.state == pc::CookState::NoDevice) return fail(PrepareFailure::CookFailed, eval.detail);
+  // Room for the cook, before it starts (a set that already existed skipped the
+  // check in Work()).
+  if (const std::uint64_t free = FreeBytes(config_.pipelines_store); free != 0 && free < need) {
+    SetSnapshot([&](PrepareSnapshot& s) {
+      s.state = PrepareState::Failed;
+      s.failure = PrepareFailure::NoSpace;
+      s.needed_bytes = need;
+      s.free_bytes = free;
+      s.space_folder = config_.pipelines_store;
+    });
+    return false;
+  }
   SetSnapshot([&](PrepareSnapshot& s) {
     s.phase = "cook";
     s.done = s.total = 0;

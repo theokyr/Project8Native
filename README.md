@@ -6,7 +6,7 @@
 
 <p align="center">
   A native PC, Mac and Steam Deck port of <b>Tony Hawk's Project 8</b> (Xbox 360, 2006), built by static recompilation.<br>
-  <b>Beta.</b> You need your own copy of the game.
+  You need your own copy of the game.
 </p>
 
 Not an emulator: the game's PowerPC code is translated to C++ ahead of time and
@@ -26,7 +26,7 @@ files are closed without an answer.
   - **Windows 10 or 11**
   - **Mac with Apple Silicon**, macOS 14 or later
 - PC: x86-64 CPU with AVX2, GPU with Vulkan 1.3. Mac: Metal via the included
-  MoltenVK.
+  MoltenVK. The launcher checks the CPU and GPU and names anything missing.
 - About **5 GB** free.
 
 ## Install on Steam Deck (AppImage)

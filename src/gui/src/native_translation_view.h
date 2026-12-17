@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string>
 
+#include "graphics_preflight.h"
 #include "localization_catalog.h"
 #include "native_translation_session.h"
 
@@ -17,8 +18,8 @@ struct PrepareView {
   enum class Mode : std::uint8_t {
     Consent,  // what it does, what it costs, [Prepare] [Not now]
     Running,  // progress, [Stop preparing]
-    Failed,   // the consent view plus the reason, [Try again] [Not now]
-    Blocked,  // the install cannot prepare at all: reason, [Back]
+    Failed,   // the title and the reason (no facts), [Try again] [Not now]
+    Blocked,  // the install or the graphics device cannot prepare at all: reason, [Back]
   };
   Mode mode = Mode::Consent;
   std::string title;
@@ -45,7 +46,8 @@ struct PrepareView {
 [[nodiscard]] PrepareView BuildPrepareView(const PrepareSnapshot& snapshot,
                                            const TranslationEvaluation& evaluation,
                                            std::uint64_t estimated_bytes,
-                                           const LocalizationCatalog& catalog);
+                                           const LocalizationCatalog& catalog,
+                                           const graphics_preflight::Result* preflight = nullptr);
 
 // "130 MB" / "1.2 GB", decimal units to match what a file manager shows.
 [[nodiscard]] std::string PrepareBytesText(std::uint64_t bytes);

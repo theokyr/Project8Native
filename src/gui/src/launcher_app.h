@@ -34,6 +34,7 @@
 #include "environment.h"
 #include "file_locations.h"
 #include "graphics_cleanup.h"
+#include "graphics_preflight.h"
 #include "home_status.h"
 #include "launch_summary.h"
 #include "native_translation_session.h"
@@ -165,6 +166,8 @@ class LauncherApp {
   // --disc-search-dir (before Initialise): one more folder the first-run scan
   // looks in, and the first root of the disc browser. Read only.
   void SetDiscSearchDir(std::filesystem::path dir) { disc_search_dir_ = std::move(dir); }
+  // A CPU without x86-64-v3 (cpu_support.h): the sentence shown on Play; Play and Prepare graphics stay closed.
+  void SetCpuRefusal(std::string sentence) { cpu_refusal_ = std::move(sentence); }
   int ui_scale_percent() const;
   bool high_contrast() const;
   bool reduce_motion() const;
@@ -279,6 +282,9 @@ class LauncherApp {
   // translation dir; otherwise the step does not exist for this install.
   void InitTranslation();
   bool TranslationGateOpen() const;
+  // The graphics preflight (graphics_preflight.h) failed: nothing can be
+  // prepared or played on this device.
+  bool GraphicsBlocked() const;
   // The consent screen, a pushed screen. Opens nothing that runs; running
   // needs prep_start.
   void OpenPrepareScreen();
@@ -419,6 +425,8 @@ class LauncherApp {
   bool translation_initialised_ = false;
   bool translation_required_ = false;
   std::unique_ptr<NativeTranslationSession> translation_;
+  // Run once in InitTranslation on a stage that uses the native renderer.
+  graphics_preflight::Result graphics_preflight_;
   std::string prepare_signature_;
   PrepareView prepare_view_;
   bool play_cleaning_ = false;
@@ -494,6 +502,7 @@ class LauncherApp {
   std::vector<std::string> nearby_discs_;
   // --disc-search-dir: the folder holding the AppImage file (empty otherwise).
   std::filesystem::path disc_search_dir_;
+  std::string cpu_refusal_;  // empty: the CPU runs the game
   LauncherInputSourceSnapshot input_prompt_source_;
   std::string last_run_note_key_;
   std::string adoption_from_;

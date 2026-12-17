@@ -8,10 +8,21 @@
 #include <filesystem>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace thps {
 
-inline constexpr std::uint32_t kSupportReportSchemaVersion = 3;
+inline constexpr std::uint32_t kSupportReportSchemaVersion = 4;
+
+// The launcher's graphics preflight (graphics_preflight.h) as the report
+// carries it: numeric device ids and requirement ids only, no device name.
+struct GraphicsPreflightSummary {
+  enum class Status { NotRun, Passed, Failed };
+  Status status = Status::NotRun;
+  bool device = false;  // a Vulkan device was found (the ids below are valid)
+  std::uint32_t vendor_id = 0, device_id = 0, driver_version = 0, api_version = 0;
+  std::vector<std::string> missing;  // RequirementId values
+};
 
 // The only player-facing distinction retained from the supervisor's typed
 // launch record. Missing, unreadable, malformed, or clean records all require
@@ -46,7 +57,8 @@ class SupportReportPreview final {
   friend SupportReportPreview BuildSupportReportPreview(
       const ResolvedProfilePaths& paths,
       const settings_transaction::Snapshot& settings,
-      const SupportDumpProbeResult& dump_probe);
+      const SupportDumpProbeResult& dump_probe,
+      const GraphicsPreflightSummary& graphics_preflight);
 };
 
 struct SupportExportResult {
@@ -63,7 +75,8 @@ struct SupportExportResult {
 SupportReportPreview BuildSupportReportPreview(
     const ResolvedProfilePaths& paths,
     const settings_transaction::Snapshot& settings,
-    const SupportDumpProbeResult& dump_probe);
+    const SupportDumpProbeResult& dump_probe,
+    const GraphicsPreflightSummary& graphics_preflight = {});
 
 // Strictly classifies the current thps_p8_launch breadcrumb using the same
 // bounded parser as the support report. It never returns raw status, path, or

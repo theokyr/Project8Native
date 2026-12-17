@@ -101,6 +101,16 @@ struct TranslationEvaluation {
 inline constexpr std::uint64_t kBytesPerRecipeRow = 100 * 1000;
 inline constexpr std::uint64_t kSpaceMarginBytes = 64ull * 1024 * 1024;
 
+// Bytes the pipeline cook needs free in the pipelines store: the pipeline
+// recipe's rows at 48 KB (a Steam Deck cook of 815 rows wrote 27.5 MB: the
+// prewarm file 23.1 MB, the VkPipelineCache 4.3 MB) plus a margin for the
+// driver's own shader cache. 0 when the install has no cook step.
+[[nodiscard]] std::uint64_t EstimateCookBytes(const pipeline_cook::CookInstall& cook);
+inline constexpr std::uint64_t kBytesPerPipelineRow = 48 * 1000;
+inline constexpr std::uint64_t kCookMarginBytes = 32ull * 1024 * 1024;
+// What "Prepare graphics" may write in all: the translated set and the cook.
+[[nodiscard]] std::uint64_t EstimatePrepareBytes(const NativeTranslationConfig& config);
+
 // Sets in the store other than `keep_key` (the active one): the old keys left
 // after an update. They are never removed by the step itself (no silent delete);
 // a "free space" action may remove them with RemoveStaleSets.
@@ -174,6 +184,8 @@ struct PrepareSnapshot {
   std::int64_t eta_seconds = -1;
   std::uint64_t pairs = 0, unavailable = 0;
   std::uint64_t needed_bytes = 0, free_bytes = 0;  // NoSpace
+  // NoSpace / WriteError: the folder that ran out of room or could not be written.
+  std::filesystem::path space_folder;
   int tool_exit = -2;                              // -2 never ran, -1 no exit code
   bool adopted = false;  // the expected set already existed; only active.json was written
   std::string key;
@@ -220,6 +232,13 @@ class NativeTranslationSession {
   // The cook phase for the published set `set_key`: false when it failed or was
   // cancelled (the snapshot says which). Called with the store lock held.
   bool Cook(const std::string& set_key);
+  // Ends the run as Failed. A failure that may come from a full disk (a write
+  // error, a tool that stopped, a cook that failed) is reported as NoSpace when
+  // `folder` now has less free than `need`, so a full disk is never called a
+  // tool failure; WriteError and NoSpace name the folder.
+  void FailWithSpaceCheck(PrepareFailure failure, const std::filesystem::path& folder,
+                          std::uint64_t need);
+  [[nodiscard]] std::uint64_t FreeBytes(const std::filesystem::path& folder) const;
   void SetSnapshot(const std::function<void(PrepareSnapshot&)>& edit);
 
   NativeTranslationConfig config_;

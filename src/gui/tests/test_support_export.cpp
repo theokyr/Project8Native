@@ -136,8 +136,45 @@ void TestAllowlistedPreviewAndPrivacy() {
       thps::BuildSupportReportPreview(fixture.paths, settings, dump);
   Check(first.valid() && first.exportable(),
         "collector returns a valid exportable preview");
-  Check(first.bytes().starts_with("{\n  \"schema_version\": 3,"),
-        "support report uses backend-GPU schema 3");
+  Check(first.bytes().starts_with("{\n  \"schema_version\": 4,"),
+        "support report uses graphics-preflight schema 4");
+  Check(first.bytes().find("\"graphics_preflight\": {\"status\": \"not_run\"}") !=
+            std::string::npos,
+        "a preflight that did not run is a typed status");
+
+  // The launcher's graphics preflight: ids and requirement names only.
+  thps::GraphicsPreflightSummary failed;
+  failed.status = thps::GraphicsPreflightSummary::Status::Failed;
+  failed.device = true;
+  failed.vendor_id = 4098;
+  failed.device_id = 5695;
+  failed.driver_version = 8388611;
+  failed.api_version = 4206882;
+  failed.missing = {"scalar_block_layout", "depth_format"};
+  const auto with_preflight =
+      thps::BuildSupportReportPreview(fixture.paths, settings, dump, failed);
+  Check(with_preflight.bytes().find(
+            "\"graphics_preflight\": {\"status\": \"failed\", \"vulkan_vendor_id\": 4098, "
+            "\"vulkan_device_id\": 5695, \"vulkan_driver_version_raw\": 8388611, "
+            "\"vulkan_api_version_packed\": 4206882, "
+            "\"missing\": [\"scalar_block_layout\", \"depth_format\"]}") != std::string::npos,
+        "a failed preflight names what is missing");
+  thps::GraphicsPreflightSummary no_driver;
+  no_driver.status = thps::GraphicsPreflightSummary::Status::Failed;
+  no_driver.missing = {"vulkan_driver"};
+  Check(thps::BuildSupportReportPreview(fixture.paths, settings, dump, no_driver)
+                .bytes()
+                .find("\"graphics_preflight\": {\"status\": \"failed\", "
+                      "\"missing\": [\"vulkan_driver\"]}") != std::string::npos,
+        "no device: no ids");
+  thps::GraphicsPreflightSummary passed = failed;
+  passed.status = thps::GraphicsPreflightSummary::Status::Passed;
+  passed.missing.clear();
+  Check(thps::BuildSupportReportPreview(fixture.paths, settings, dump, passed)
+                .bytes()
+                .find("\"vulkan_api_version_packed\": 4206882, \"missing\": []}") !=
+            std::string::npos,
+        "a passed preflight carries its ids and an empty list");
   Check(first.bytes() == second.bytes(), "preview bytes are deterministic");
   Check(first.bytes().find("\"build_id\": \"bundle-123\"") != std::string::npos &&
             first.bytes().find("\"workspace_rev\": \"revision-789\"") !=

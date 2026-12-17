@@ -109,6 +109,7 @@ file(WRITE ${THPS_GUI_GENERATED_DIR}/launcher_presentation_tsv.inc
 
 add_executable(thps_p8_gui
   src/main.cpp
+  src/cpu_support.cpp
   src/appimage_thumbnail.cpp
   src/layout_report.cpp
   src/home_status.cpp
@@ -139,6 +140,7 @@ add_executable(thps_p8_gui
   src/native_translation_set.cpp
   src/native_pipeline_cook.cpp
   src/native_translation_view.cpp
+  src/graphics_preflight.cpp
   src/shader_preparation_session.cpp
   src/profile_migration.cpp
   src/user_data_root.cpp
@@ -355,6 +357,11 @@ add_executable(thps_p8_gui_launcher_navigation_test
   src/launcher_navigation.cpp)
 target_compile_features(thps_p8_gui_launcher_navigation_test PRIVATE cxx_std_20)
 
+add_executable(thps_p8_gui_cpu_support_test
+  tests/test_cpu_support.cpp
+  src/cpu_support.cpp)
+target_compile_features(thps_p8_gui_cpu_support_test PRIVATE cxx_std_20)
+
 add_executable(thps_p8_gui_launcher_prompts_test
   tests/test_launcher_prompts.cpp
   src/launcher_prompts.cpp
@@ -467,6 +474,7 @@ endif()
 add_executable(thps_p8_gui_native_translation_view_test
   tests/test_native_translation_view.cpp
   src/native_translation_view.cpp
+  src/graphics_preflight.cpp
   src/native_translation_session.cpp
   src/native_translation_set.cpp
   src/native_pipeline_cook.cpp
@@ -484,6 +492,21 @@ target_link_libraries(thps_p8_gui_native_translation_view_test PRIVATE SDL3::SDL
 if(WIN32)
   target_link_libraries(thps_p8_gui_native_translation_view_test PRIVATE shell32)
 endif()
+
+add_executable(thps_p8_gui_graphics_preflight_test
+  tests/test_graphics_preflight.cpp
+  src/graphics_preflight.cpp
+  src/native_pipeline_cook.cpp
+  src/native_translation_set.cpp
+  src/launcher_localization.cpp
+  src/launcher_navigation.cpp
+  src/launcher_prompts.cpp
+  src/launcher_input_source.cpp
+  src/launcher_settings_rows.cpp
+  src/localization_catalog.cpp
+  src/setting_schema.cpp)
+target_compile_features(thps_p8_gui_graphics_preflight_test PRIVATE cxx_std_20)
+target_link_libraries(thps_p8_gui_graphics_preflight_test PRIVATE SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
 
 add_executable(thps_p8_gui_setup_flow_test
   tests/test_setup_flow.cpp
@@ -606,6 +629,7 @@ add_test(NAME launcher_input_policy COMMAND thps_p8_gui_launcher_input_policy_te
 add_test(NAME launcher_stick_navigation COMMAND thps_p8_gui_launcher_stick_navigation_test)
 add_test(NAME launcher_navigation COMMAND thps_p8_gui_launcher_navigation_test)
 add_test(NAME launcher_prompts COMMAND thps_p8_gui_launcher_prompts_test)
+add_test(NAME cpu_support COMMAND thps_p8_gui_cpu_support_test)
 add_test(NAME launcher_settings_rows COMMAND thps_p8_gui_launcher_settings_rows_test)
 add_test(NAME pending_pick COMMAND thps_p8_gui_pending_pick_test)
 add_test(NAME settings_evidence_ledger COMMAND thps_p8_gui_settings_evidence_ledger_test)
@@ -619,7 +643,14 @@ add_test(NAME platform_bounded_run COMMAND thps_p8_gui_platform_bounded_run_test
 add_test(NAME layout_report COMMAND thps_p8_gui_layout_report_test)
 add_test(NAME home_status COMMAND thps_p8_gui_home_status_test)
 add_test(NAME native_translation_session COMMAND thps_p8_gui_native_translation_session_test)
+if(NOT WIN32)
+  add_test(NAME native_translation_disk_full
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/disk_full_tmpfs.sh
+                   $<TARGET_FILE:thps_p8_gui_native_translation_session_test>)
+  set_tests_properties(native_translation_disk_full PROPERTIES SKIP_RETURN_CODE 77)
+endif()
 add_test(NAME native_translation_view COMMAND thps_p8_gui_native_translation_view_test)
+add_test(NAME graphics_preflight COMMAND thps_p8_gui_graphics_preflight_test)
 add_test(NAME launch_summary COMMAND thps_p8_gui_launch_summary_test)
 add_test(NAME launcher_settings_view COMMAND thps_p8_gui_launcher_settings_view_test)
 add_test(NAME player_entry_help COMMAND Project8Recomp --help)

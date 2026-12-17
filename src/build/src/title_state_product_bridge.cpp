@@ -60,6 +60,8 @@ REX_EXTERN(__imp__sub_820D7C08);
 
 #include "frontend_readiness_witness_capture.h"
 #include "thp8_seed_guest_load.h"
+#include "native_exit.h"
+#include "native_exit_guest.h"
 #include "flight_recorder.h"
 #if defined(THPS_NATIVE_REPLACEMENT)
 #include "native_scene_draw.h"
@@ -1375,6 +1377,8 @@ extern "C" REX_FUNC(sub_822109A0) {
     }
     ctx = retail_result;
   }
+  // The native exit's row (native_exit.h): after the stock options pages are built.
+  thps::native_exit::AfterRunScript(key, ctx, base);
 }
 
 extern "C" REX_FUNC(sub_82228628) {
@@ -1389,6 +1393,8 @@ extern "C" REX_FUNC(sub_82228628) {
         event, target, entry_owner);
   }
   __imp__sub_82228628(ctx, base);
+  if (thps::native_exit::IsWatchedEvent(event, target))
+    thps::native_exit::AfterMenuEvent(event, target);
   if (!settings_candidate)
     return;
   const auto retail_result = ctx;

@@ -81,8 +81,9 @@ void TestModes(const LocalizationCatalog& catalog, const std::string& locale) {
     failed.failure = failure;
     failed.needed_bytes = 510'000'000;
     failed.free_bytes = 10'000'000;
+    failed.space_folder = "/data/project8native/native-translations";
     v = BuildPrepareView(failed, needed, 0, catalog);
-    Check(v.mode == PrepareView::Mode::Failed && v.show_problem && v.show_start && Resolved(v.problem_body) &&
+    Check(v.mode == PrepareView::Mode::Failed && v.show_problem && v.show_start && !v.show_facts && Resolved(v.problem_body) &&
               Resolved(v.problem_label) && Resolved(v.start_label),
           std::string("failure ") + PrepareFailureName(failure) + at);
   }
@@ -91,10 +92,54 @@ void TestModes(const LocalizationCatalog& catalog, const std::string& locale) {
   no_space.failure = PrepareFailure::NoSpace;
   no_space.needed_bytes = 510'000'000;
   no_space.free_bytes = 10'000'000;
+  no_space.space_folder = "/data/project8native/native-pipelines";
   v = BuildPrepareView(no_space, needed, 0, catalog);
-  if (locale == "en")
+  if (locale == "en") {
     Check(v.problem_body.find("510 MB") != std::string::npos && v.problem_body.find("10 MB") != std::string::npos,
           "no-space names both numbers: " + v.problem_body);
+    Check(v.problem_body.find("not enough disk space in /data/project8native/native-pipelines") !=
+              std::string::npos,
+          "no-space says disk space and names the folder: " + v.problem_body);
+  }
+  // A write failure (the tool's exit 4) names the folder and the full disk too.
+  PrepareSnapshot write_error = no_space;
+  write_error.failure = PrepareFailure::WriteError;
+  v = BuildPrepareView(write_error, needed, 0, catalog);
+  if (locale == "en")
+    Check(v.problem_body.find("/data/project8native/native-pipelines") != std::string::npos &&
+              v.problem_body.find("disk is full") != std::string::npos,
+          "write error names the folder and the disk: " + v.problem_body);
+
+  // Graphics preflight: a device without what the renderer needs is blocked,
+  // whatever the set's state, and the text names each missing requirement.
+  {
+    const auto caps = graphics_preflight::FakeCapabilities("missing:scalar_block_layout,depth_format");
+    Check(caps.has_value(), "fake capabilities parse");
+    const graphics_preflight::Result failed = graphics_preflight::Evaluate(*caps, false);
+    for (const PrepareState state : {PrepareState::Review, PrepareState::Idle, PrepareState::Failed}) {
+      PrepareSnapshot snap;
+      snap.state = state;
+      v = BuildPrepareView(snap, needed, 510'000'000, catalog, &failed);
+      Check(v.mode == PrepareView::Mode::Blocked && !v.show_start && v.show_problem && !v.show_facts &&
+                Resolved(v.title) && Resolved(v.problem_body),
+            "graphics blocked shape" + at);
+    }
+    if (locale == "en") {
+      Check(v.title == "This graphics device cannot run the game", "graphics title: " + v.title);
+      Check(v.problem_body.find("scalar block layout") != std::string::npos &&
+                v.problem_body.find("D32_SFLOAT_S8_UINT") != std::string::npos &&
+                v.problem_body.find("Test GPU") != std::string::npos &&
+                v.problem_body.find("Update your graphics driver") != std::string::npos,
+            "graphics body names what is missing: " + v.problem_body);
+    }
+    const graphics_preflight::Result passed =
+        graphics_preflight::Evaluate(*graphics_preflight::FakeCapabilities("pass"), false);
+    v = BuildPrepareView(review, needed, 510'000'000, catalog, &passed);
+    Check(v.mode == PrepareView::Mode::Consent, "a passing preflight leaves the consent screen" + at);
+    Check(Resolved(catalog.Translate("launcher.play.graphics.label")) &&
+              Resolved(catalog.Translate("launcher.play.graphics.body")),
+          "graphics play notice resolves" + at);
+  }
 
   TranslationEvaluation unavailable;
   unavailable.status = TranslationStatus::Unavailable;

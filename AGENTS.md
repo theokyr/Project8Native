@@ -10,8 +10,7 @@ shorter version.
 Project8Native is a native port of Tony Hawk's Project 8 (Xbox 360, 2006) for
 the Steam Deck, Linux, Windows and macOS, built by static recompilation: the
 game's PowerPC code is translated to C++ ahead of time and compiled into a
-native program. The release candidates so far are Linux builds; Windows and
-macOS builds come with the beta. Players
+native program. Players
 supply the game from their own retail disc; this repository and its releases
 contain none of it.
 
