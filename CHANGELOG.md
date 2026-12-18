@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+All platforms. **Prepare graphics** runs once after updating.
+
+- Turf War segments are coloured again while the goal runs: black once
+  owned, green for the next one, blue for the rest of the line (#26).
+
 ## 1.0.0
 
 All platforms. From 1.0.0-beta4, **Prepare graphics** does not run again.

@@ -8638,7 +8638,9 @@ Image RenderSession::render_pass_impl(PacketRefs packets, bool continue_attachme
         pd.depthEnabled=packet.depth_test || packet.depth_write;
         pd.depthWriteEnabled=packet.depth_write;
         const RenderComparisonFunction comparisons[]={RenderComparisonFunction::ALWAYS,
-            RenderComparisonFunction::LESS,RenderComparisonFunction::LESS_EQUAL,RenderComparisonFunction::GREATER};
+            RenderComparisonFunction::LESS,RenderComparisonFunction::LESS_EQUAL,RenderComparisonFunction::GREATER,
+            RenderComparisonFunction::NEVER,RenderComparisonFunction::EQUAL,RenderComparisonFunction::NOT_EQUAL,
+            RenderComparisonFunction::GREATER_EQUAL};
         pd.depthFunction=packet.depth_test?comparisons[uint32_t(packet.depth_compare)]:RenderComparisonFunction::ALWAYS;
         if(packet.depth_bias_constant_factor || packet.depth_bias_slope_factor) {
             if(double(packet.depth_bias_constant_factor)<std::numeric_limits<int32_t>::min() ||

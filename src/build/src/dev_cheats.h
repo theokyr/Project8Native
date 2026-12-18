@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <sstream>
@@ -828,17 +829,67 @@ REXCVAR_DEFINE_COMMAND_ARGS(
 REXCVAR_DEFINE_COMMAND_ARGS(
     cheat_spawn_script,
     ([](std::string_view args) {
-      std::string name = thps::cheats::CleanArgument(args);
-      if (name.empty() || name.find_first_of(" \t\r\n") != std::string::npos) {
-        REXLOG_WARN("[cheat] usage: cheat_spawn_script <script-name>");
+      // cheat_spawn_script <name> [key=value ...]: a value that parses whole as an integer is an integer, one with a '.' that parses
+      // whole as a float is a float, anything else is a name checksum (goal_id=m_turf_Houses). Used by goal repro routes, e.g.
+      // `cheat_spawn_script turf_war_check_should_start goal_id=m_turf_Houses` starts the Houses turf war without the first trick.
+      const std::string text(args);
+      std::vector<std::string> tokens;
+      size_t position = 0;
+      while (position < text.size()) {
+        while (position < text.size() && std::isspace(static_cast<unsigned char>(text[position]))) ++position;
+        const size_t begin = position;
+        while (position < text.size() && !std::isspace(static_cast<unsigned char>(text[position]))) ++position;
+        if (position > begin) tokens.push_back(text.substr(begin, position - begin));
+      }
+      std::string name = tokens.empty() ? std::string() : thps::cheats::CleanArgument(tokens[0]);
+      if (name.empty()) {
+        REXLOG_WARN("[cheat] usage: cheat_spawn_script <script-name> [key=value ...]");
         return;
       }
-      thps::guest_call::Post([name = std::move(name)]() {
-        thps::cheats::SpawnScriptOnGuestThread(name);
+      std::vector<std::pair<std::string, std::string>> fields;
+      for (size_t index = 1; index < tokens.size(); ++index) {
+        const std::string pair = thps::cheats::CleanArgument(tokens[index]);
+        const auto equals = pair.find('=');
+        if (equals == std::string::npos || equals == 0 || equals + 1 == pair.size()) {
+          REXLOG_WARN("[cheat] spawn_script: parameter '{}' is not key=value", pair);
+          return;
+        }
+        fields.emplace_back(pair.substr(0, equals), pair.substr(equals + 1));
+      }
+      thps::guest_call::Post([name = std::move(name), fields = std::move(fields)]() {
+        if (fields.empty()) {
+          thps::cheats::SpawnScriptOnGuestThread(name);
+          return;
+        }
+        thps::cheats::GuestStruct params;
+        if (!params.valid()) {
+          REXLOG_WARN("[cheat] spawn_script: could not build parameters");
+          return;
+        }
+        for (const auto& [key, value] : fields) {
+          const uint32_t key_checksum = thps::probe::Checksum(key);
+          const char* begin = value.c_str();
+          char* end = nullptr;
+          bool added = false;
+          const long integer = std::strtol(begin, &end, 10);
+          if (end && *end == '\0' && end != begin) {
+            added = params.AddInteger(key_checksum, static_cast<int32_t>(integer));
+          } else if (value.find('.') != std::string::npos) {
+            const float real = std::strtof(begin, &end);
+            added = end && *end == '\0' && end != begin && params.AddFloat(key_checksum, real);
+          }
+          if (!added && !(end && *end == '\0' && end != begin))
+            added = params.AddChecksum(key_checksum, thps::probe::Checksum(value));
+          if (!added) {
+            REXLOG_WARN("[cheat] spawn_script: could not add {}={}", key, value);
+            return;
+          }
+        }
+        thps::cheats::SpawnScriptOnGuestThread(name, params.address());
       });
     }),
-    "Cheats", "cheat_spawn_script <name> - start a shipped QB script without "
-              "parameters");
+    "Cheats", "cheat_spawn_script <name> [key=value ...] - start a shipped QB script; values are integers, floats or name "
+              "checksums");
 
 // cheat_play_cutscene: the retail PlayCutscene command (sub_82292348) with `name = "<cutscene>"` (the string its start reads,
 // 0xA1DC81F9), e.g. c_pro_mullen_1 (DATA/COMPRESSED/CUTSCENES/<name>_main.pak). A measurement entry for the in-level cutscene clock

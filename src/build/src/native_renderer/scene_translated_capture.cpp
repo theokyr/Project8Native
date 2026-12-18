@@ -26,6 +26,10 @@ DrawPacket::Compare depth_compare(uint32_t depth_control) {
         case 3: return DrawPacket::Compare::less_equal;
         case 4: return DrawPacket::Compare::greater;
         case 7: return DrawPacket::Compare::always;
+        case 0: return DrawPacket::Compare::never;
+        case 2: return DrawPacket::Compare::equal;
+        case 5: return DrawPacket::Compare::not_equal;
+        case 6: return DrawPacket::Compare::greater_equal;
         default: throw Error(ErrorCode::unsupported, "Scene translated depth function");
     }
 }

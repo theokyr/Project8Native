@@ -274,7 +274,7 @@ void validate_packet(const DrawPacket& p, bool first_draw) {
         require(uint32_t(channel.source)<=10 && uint32_t(channel.destination)<=10,"Unknown blend factor");
         require(uint32_t(channel.operation)<=4,"Unknown blend operation");
     }
-    require(uint32_t(p.depth_compare)<=3 && uint32_t(p.alpha_compare)<=3,"Unknown comparison operation");
+    require(uint32_t(p.depth_compare)<=7 && uint32_t(p.alpha_compare)<=3,"Unknown comparison operation");
     // Any packet that tests or writes depth may carry the title's bias (PA_SU_POLY_OFFSET, applied the SDK's way to every draw); the rule
     // used to allow it on the two depth-pass ABIs only, from when the oracle was its one source, and refused the skater's shadow casters.
     require(std::isfinite(p.depth_bias_constant_factor) && std::isfinite(p.depth_bias_slope_factor) &&

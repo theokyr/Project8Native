@@ -9,14 +9,18 @@
 namespace thps::native_renderer {
 namespace {
 // RB_DEPTHCONTROL bits 4-6 are zfunc, given as xenos::CompareFunction. The
-// packet expresses only the four functions a scene draw uses; anything else is
-// refused by name rather than mapped to a near neighbour.
+// packet expresses all eight (EQUAL: the turf-war tint, #26); none is
+// mapped to a near neighbour.
 DrawPacket::Compare depth_compare(uint32_t depth_control) {
     switch((depth_control>>4)&7u) {
     case 1:return DrawPacket::Compare::less;
     case 3:return DrawPacket::Compare::less_equal;
     case 4:return DrawPacket::Compare::greater;
     case 7:return DrawPacket::Compare::always;
+    case 0:return DrawPacket::Compare::never;
+    case 2:return DrawPacket::Compare::equal;
+    case 5:return DrawPacket::Compare::not_equal;
+    case 6:return DrawPacket::Compare::greater_equal;
     default:throw Error(ErrorCode::unsupported,"Scene vertex image depth function");
     }
 }

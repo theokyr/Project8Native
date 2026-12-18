@@ -303,7 +303,9 @@ struct DrawPacket {
     // presenter's resident copy and never read the bytes; write_vertices builds them where a reader needs them. 0: `vertices` holds them.
     struct VerticesPart {const uint8_t* data=nullptr;uint32_t offset=0,bytes=0;};
     struct AttachmentClear {std::array<uint8_t,4> color{};float depth=1.f;uint8_t stencil=0;};
-    enum class Compare : uint32_t { always, less, less_equal, greater };
+    // Depth may also use never / equal / not_equal / greater_equal (appended: the first four keep their values, so recorded keys hold).
+    // The turf-war and tagging tints redraw the tagged mesh with Xenos zfunc EQUAL (#26). Alpha uses only the first four.
+    enum class Compare : uint32_t { always, less, less_equal, greater, never, equal, not_equal, greater_equal };
     // The title's own stencil (RB_DEPTHCONTROL bit 0, its function and operations; RB_STENCILREFMASK), in Xenos codes: compare 0 never .. 7 always,
     // operations 0 keep, 1 zero, 2 replace, 3/4 increment/decrement clamped, 5 invert, 6/7 increment/decrement wrapped. The sun glare marks the
     // visible sun's pixels and colours only those; without it the glare covered the frame.

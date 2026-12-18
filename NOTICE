@@ -2,7 +2,7 @@
 NOTICE
 ================================================================================
 
-Project8Native 1.0.0.
+Project8Native 1.0.1.
 
 Third-party software in, or linked into, the Project8Native binaries, with the
 licence texts those licences require. Each release archive carries this notice;
@@ -2769,7 +2769,7 @@ tools/check_gpl_boundary.sh verifies that on every release build.
 Components of this build not covered above
 ================================================================================
 
-Added by the release packager: components of the 1.0.0 build that the base NOTICE above does not carry.
+Added by the release packager: components of the 1.0.1 build that the base NOTICE above does not carry.
 
 --------------------------------------------------------------------------------
 ExCrypt - BSD-3-Clause
