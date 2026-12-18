@@ -1,13 +1,11 @@
 name: Bug report
-description: Something does not work in Project8Native (Steam Deck, Linux or macOS)
+description: Something does not work in Project8Native (Steam Deck, Linux, Windows or macOS)
 labels: [needs-triage]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a problem with Project8Native. Use this template for
-        the **Steam Deck**, **desktop Linux** and **macOS**. On **Windows**, use the
-        Windows report template instead.
+        Thanks for reporting a problem with Project8Native.
 
         **Do not attach game files, disc images, `default.xex`, or anything copied
         or prepared from your disc**, and do not ask where to obtain the game:
@@ -25,6 +23,8 @@ body:
         - Steam Deck OLED, Game Mode
         - Steam Deck OLED, Desktop Mode
         - Desktop Linux (x86-64)
+        - Windows 11
+        - Windows 10
         - macOS, Apple Silicon
         - macOS, Intel
     validations:
@@ -43,19 +43,29 @@ body:
     id: os
     attributes:
       label: Operating system
-      description: SteamOS version on a Deck; distribution and version on Linux; macOS version on a Mac.
-      placeholder: "e.g. SteamOS 3.7, Ubuntu 24.04, or macOS 15.5"
+      description: SteamOS version on a Deck; distribution and version on Linux; Windows version; macOS version on a Mac.
+      placeholder: "e.g. SteamOS 3.7, Ubuntu 24.04, Windows 11 24H2, or macOS 15.5"
     validations:
       required: true
 
   - type: input
     id: gpu
     attributes:
-      label: Hardware (desktop Linux and macOS)
+      label: Hardware (desktop Linux, Windows and macOS)
       description: >
-        Linux: the GPU by name and the driver version (the support report only
-        carries numeric IDs). macOS: the Mac model and chip.
-      placeholder: "e.g. NVIDIA RTX 3060, driver 580.xx; or MacBook Pro, M1"
+        Linux and Windows: the CPU, the GPU by name and the driver version (the
+        support report only carries numeric IDs). macOS: the Mac model and chip.
+      placeholder: "e.g. Ryzen 5 5600, RTX 4060, NVIDIA 580.xx; or MacBook Pro, M1"
+
+  - type: input
+    id: location
+    attributes:
+      label: Install location (Windows)
+      description: >
+        Where you put Project8Native, and the kind of drive (internal SSD, HDD,
+        external, network). For example whether it is under Program Files, your
+        user folder, or synced by OneDrive.
+      placeholder: "e.g. D:\\Games\\Project8Native (internal SSD)"
 
   - type: dropdown
     id: area
@@ -63,6 +73,7 @@ body:
       label: Where
       options:
         - Installing, updating or rolling back
+        - Windows blocked it (SmartScreen or antivirus)
         - Launcher - disc setup
         - Launcher - Prepare graphics
         - Launcher - everything else
